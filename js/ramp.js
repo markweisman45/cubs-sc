@@ -118,11 +118,12 @@
 
   window.rampPickFiles = function () {
     var f = document.getElementById('ramp-file');
-    if (!f) { f = document.createElement('input'); f.type = 'file'; f.id = 'ramp-file'; f.accept = '.csv,text/csv'; f.multiple = true; f.style.display = 'none'; f.onchange = function () { rampImport(f.files); f.value = ''; }; document.body.appendChild(f); }
+    if (!f) { f = document.createElement('input'); f.type = 'file'; f.id = 'ramp-file'; f.accept = '.csv,text/csv'; f.multiple = true; f.style.display = 'none'; f.onchange = function () { var list = Array.prototype.slice.call(f.files); f.value = ''; rampImport(list); }; document.body.appendChild(f); }
     f.click();
   };
   function readFile(file) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsText(file); }); }
   window.rampImport = async function (files) {
+    files = Array.prototype.slice.call(files || []);
     try {
       var plans = null, athletes = null, seen = [];
       for (var i = 0; i < files.length; i++) {
