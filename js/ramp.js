@@ -54,6 +54,15 @@
     var s = String(v || '').trim(), m;
     if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
     if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/))) { var y = +m[3]; if (y < 100) y += 2000; return y + '-' + pad(+m[1]) + '-' + pad(+m[2]); }
+    // 'Jan 11' / 'Mon, Jan 11' (the Sheet's display format) — no year: take the one within ~6 months of today
+    if ((m = s.match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?\s*$/))) {
+      var mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[1].toLowerCase()) / 3;
+      if (mo >= 0 && mo === Math.floor(mo)) {
+        var yr = m[3] ? +m[3] : new Date().getFullYear(), now = new Date();
+        if (!m[3]) { var cand = new Date(yr, mo, +m[2], 12); if (cand - now > 183 * 864e5) yr--; else if (now - cand > 183 * 864e5) yr++; }
+        return yr + '-' + pad(mo + 1) + '-' + pad(+m[2]);
+      }
+    }
     var d = new Date(s); return isNaN(d) ? '' : iso(d);
   }
   function col(head, names) {
@@ -115,21 +124,26 @@
   function readFile(file) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsText(file); }); }
   window.rampImport = async function (files) {
     try {
-      var plans = null, athletes = null;
+      var plans = null, athletes = null, seen = [];
       for (var i = 0; i < files.length; i++) {
-        var rows = parseCSV(await readFile(files[i])); if (!rows.length) continue;
-        var h = rows[0].map(function (x) { return String(x).trim().toLowerCase(); });
-        if (h.indexOf('throwing') >= 0 && h.indexOf('running') >= 0) plans = parseDailyPlan(rows);
-        else if (h.indexOf('athlete') >= 0 && h.some(function (x) { return x.indexOf('position group') === 0; })) athletes = parseRoster(rows);
+        var rows = parseCSV(await readFile(files[i])), kind = '';
+        // The header may not be the first line (title rows) — look through the first 10
+        for (var j = 0; j < Math.min(10, rows.length) && !kind; j++) {
+          var h = rows[j].map(function (x) { return String(x).trim().toLowerCase(); });
+          if (h.indexOf('throwing') >= 0 && h.indexOf('running') >= 0) { plans = parseDailyPlan(rows.slice(j)); kind = 'Daily Plan'; }
+          else if (h.indexOf('athlete') >= 0 && h.some(function (x) { return x.indexOf('position group') === 0; })) { athletes = parseRoster(rows.slice(j)); kind = 'Roster'; }
+        }
+        seen.push(files[i].name + ' → ' + (kind || 'not recognized (starts: ' + (rows[0] || []).slice(0, 4).join(', ') + ')'));
       }
-      if (!plans && !athletes) { alert('Pick the Daily Plan and/or Roster CSV downloaded from the ramp Sheet.'); return; }
+      if (!plans && !athletes) { alert('Pick the Daily Plan and/or Roster CSV downloaded from the ramp Sheet.\n\n' + seen.join('\n')); return; }
+      if (!plans && !(R && R.plans && Object.keys(R.plans).length)) { alert('The Daily Plan CSV wasn\'t in the files you picked — pick both the Daily Plan and the Roster CSV.\n\n' + seen.join('\n')); return; }
       var old = R || { athletes: {}, plans: {} };
       var next = { v: 1, importedAt: new Date().toISOString(), plans: plans || old.plans || {}, athletes: {} };
       var src = athletes || old.athletes || {};
       Object.keys(src).forEach(function (n) { next.athletes[n] = Object.assign({}, src[n], { track: (old.athletes && old.athletes[n] && old.athletes[n].track) || 'S' }); });
       var groups = Object.keys(next.plans), days = groups.reduce(function (s, g) { return s + next.plans[g].length; }, 0);
       var miss = Object.keys(next.athletes).filter(function (n) { return !next.plans[next.athletes[n].group]; });
-      if (!confirm('Update the baseball ramp?\n\n' + groups.length + ' position groups · ' + days + ' plan days\n' + Object.keys(next.athletes).length + ' athletes: ' + Object.keys(next.athletes).join(', ')
+      if (!confirm('Update the baseball ramp?\n\n' + seen.join('\n') + '\n\n' + groups.length + ' position groups · ' + days + ' plan days\n' + Object.keys(next.athletes).length + ' athletes: ' + Object.keys(next.athletes).join(', ')
         + (miss.length ? '\n\n⚠ No plan for: ' + miss.join(', ') : '') + '\n\nTracks you already set (Spring / Lockout) are kept.')) return;
       R = next; save();
       if (typeof showStatus === 'function') showStatus('✅ Baseball ramp updated — on the annual plan and athletes\' links', 'success');
