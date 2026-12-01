@@ -427,3 +427,9 @@
   var _seen = localStorage.getItem(KEY);
   setInterval(function () { var v = localStorage.getItem(KEY); if (v !== _seen) { _seen = v; load(); rerenderAll(); } }, 3000);
 })();
+
+// Baseball ramp (js/ramp.js) — loaded from here after the page's other scripts, so it can add its rows to the Annual Plan
+(function () {
+  function addRamp() { if (document.getElementById('ramp-js')) return; var s = document.createElement('script'); s.id = 'ramp-js'; s.src = 'js/ramp.js?v=1'; document.body.appendChild(s); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addRamp); else addRamp();
+})();
