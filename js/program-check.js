@@ -249,6 +249,8 @@
       }
       Object.keys(o.sets).forEach(function (k) { if (o.sets[k] > 24) out.push({ lvl: 'yellow', where: where, tag: tag, msg: o.sets[k] + ' ' + k.toLowerCase() + ' sets in the week — over 24' }); });
     });
+    // Week-to-week checks from js/pb-tools.js (dropped exercises, load jumps, methods that stop, no deload)
+    try { if (typeof window.pcWeekChecks === 'function') out = out.concat(window.pcWeekChecks(st)); } catch (e) { console.warn('[week checks]', e); }
     return out;
   }
   function weeklyTable(st) {
