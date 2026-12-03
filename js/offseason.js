@@ -144,7 +144,7 @@ function renderRosterBoard() {
   var rows = Object.keys(names).map(ofStats).filter(Boolean);
   rows.forEach(function (s) { s.score = s.pain * 100 + s.missed * 10 + (s.dupes ? 5 : 0) + (!s.queued && s.daysLeft <= 7 ? 3 : 0); });
   rows.sort(function (a, b) { return b.score - a.score || a.athlete.localeCompare(b.athlete); });
-  var none = Object.keys(typeof PLAYERS !== 'undefined' ? PLAYERS : {}).filter(function (n) { return !names[n]; });
+  var none = Object.keys(typeof PLAYERS !== 'undefined' ? PLAYERS : {}).filter(function (n) { return !names[n] && !PLAYERS[n].inactive; });
   var th = 'padding:6px 8px;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;text-align:left;white-space:nowrap;border-bottom:1px solid var(--border);';
   var td = 'padding:7px 8px;font-size:12px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle;white-space:nowrap;';
   var btn = 'padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer;margin-left:4px;';
@@ -174,13 +174,23 @@ function renderRosterBoard() {
   el.innerHTML = '<div class="card" style="padding:12px 14px;margin-bottom:14px;">'
     + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">'
     + '<div onclick="OF_BOARD_OPEN=!OF_BOARD_OPEN;renderRosterBoard()" style="cursor:pointer;font-size:14px;font-weight:800;color:#fff;">📋 Roster this week <span style="font-size:11px;font-weight:500;color:var(--text3);">' + rows.length + ' on programs' + (none.length ? ' · ' + none.length + ' without one' : '') + ' · ' + (OF_BOARD_OPEN ? 'hide ▲' : 'show ▼') + '</span></div>'
+    + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    + '<button onclick="ofBulkAssign()" title="One template per group, sent to many athletes at once" style="padding:5px 11px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:rgba(99,102,241,.18);border:1px solid rgba(99,102,241,.5);color:#a5b4fc;">📦 Assign a block' + (none.length ? ' (' + none.length + ' need one)' : '') + '</button>'
     + '<label style="font-size:11px;color:var(--text3);">Athlete pages show percentiles: <select onchange="ofSetPct(this.value)" style="background:var(--bg3);border:1px solid var(--border2);border-radius:5px;color:var(--text);font-size:11px;padding:3px 6px;">'
-    + [['all', 'All'], ['50', '50th+ only'], ['off', 'Off']].map(function (o) { return '<option value="' + o[0] + '"' + (mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>'
+    + [['all', 'All'], ['50', '50th+ only'], ['off', 'Off']].map(function (o) { return '<option value="' + o[0] + '"' + (mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div></div>'
     + (OF_BOARD_OPEN ? (rows.length ? '<div style="overflow-x:auto;margin-top:8px;"><table style="width:100%;border-collapse:collapse;"><tr>'
       + ['Athlete', 'Program', 'This week', 'Last logged', 'Missed 14d', 'Pain 14d', 'Readiness', 'Home test', ''].map(function (h) { return '<th style="' + th + '">' + h + '</th>'; }).join('') + '</tr>' + body + '</table></div>'
       : '<div style="color:var(--text3);font-size:12px;padding:10px 0;">No live programs yet.</div>')
       + (none.length ? '<div style="font-size:11px;color:var(--text3);margin-top:8px;">No program: ' + none.map(ofEsc).join(', ') + '</div>' : '') : '')
     + '</div>';
+}
+// 📦 Bulk assign lives in js/bulk-assign.js — loaded the first time it's opened
+function ofBulkAssign() {
+  if (typeof baOpen === 'function') return baOpen();
+  var s = document.createElement('script'); s.src = 'js/bulk-assign.js?v=1';
+  s.onload = function () { baOpen(); };
+  s.onerror = function () { alert('Couldn\'t load the bulk-assign tool — check your connection and try again.'); };
+  document.head.appendChild(s);
 }
 async function ofFixDupes(athlete) {
   var st = ofStats(athlete); if (!st || !st.dupes) return;
