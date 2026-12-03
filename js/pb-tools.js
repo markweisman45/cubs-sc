@@ -223,7 +223,7 @@
   }
 
   // ── 6. 👁 View as athlete ──────────────────────────────────────────────────
-  var VIEW_KEY = 'cubs_sc_draft_preview';
+  var VIEW_KEY = 'mw_draft_preview';   // not cubs_sc_* — the dashboard compresses and cloud-syncs those keys
   function nextMonday() { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return typeof TC !== 'undefined' && TC.localISO ? TC.localISO(d) : d.toISOString().slice(0, 10); }
   function prepped(ath, loc, start) {
     var p = prepareForAthlete(st(), ath, { location: loc });
@@ -301,6 +301,11 @@
     var _t = pbRenderWeekTabs;
     pbRenderWeekTabs = function () { var x = _t.apply(this, arguments); try { buttons(); } catch (e) {} return x; };
   }
-  record(); buttons(); addViewButton();
-  setInterval(addViewButton, 2000);
+  // The week tabs can draw before these scripts load (or not at all after a reload) — keep them filled in
+  function ensureTabs() {
+    var t = document.getElementById('pb-week-tabs');
+    if (t && t.offsetParent && weeks().length && !t.querySelector('button[onclick^="pbSelectWeek"]') && typeof pbRenderWeekTabs === 'function') pbRenderWeekTabs();
+  }
+  record(); buttons(); addViewButton(); ensureTabs();
+  setInterval(function () { addViewButton(); ensureTabs(); }, 1000);
 })();
