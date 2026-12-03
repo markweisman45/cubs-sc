@@ -420,3 +420,10 @@ function xwPropagate(bi, ei) {
   });
   try { if (xwWeeks().length) pbRenderWeekTabs(); } catch (e) {}
 })();
+
+// ── Undo, week-to-week checks, weekly totals, View as athlete (js/pb-tools.js) ──
+(function () {
+  if (typeof pbUndo === 'function') return;
+  var s = document.createElement('script'); s.src = 'js/pb-tools.js?v=1';
+  document.head.appendChild(s);
+})();
