@@ -1340,7 +1340,7 @@ async function init(){
   var cacheKey = 'cprog_' + id, row = null, cloudLog = null;
   if (DRAFT) {
     try { SUPA = window.supabase.createClient(SUPA_URL, SUPA_KEY); } catch(e) {}
-    try { row = JSON.parse(localStorage.getItem('cubs_sc_draft_preview') || 'null'); } catch(e) {}
+    try { row = JSON.parse(localStorage.getItem('mw_draft_preview') || 'null'); } catch(e) {}
     if (!row) { document.getElementById('root').innerHTML = '<div class="err">No draft to preview — open 👁 View as athlete in the Program Builder again.</div>'; return; }
   } else try {
     SUPA = window.supabase.createClient(SUPA_URL, SUPA_KEY);
