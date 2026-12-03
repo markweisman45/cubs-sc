@@ -532,7 +532,7 @@ function showPreviewBanner(){
       + '<a href="' + backToCurrentURL() + '" style="color:#000;text-decoration:underline;">← Back to current program</a>';
   } else {
     b.style.cssText = 'position:sticky;top:0;z-index:50;background:#f59e0b;color:#000;font:700 12px/1.3 system-ui,sans-serif;text-align:center;padding:7px 10px;';
-    b.textContent = '👁 Coach preview — this is his exact view. Nothing you tap is saved.';
+    b.textContent = /[?&]draft=1/.test(location.search) ? '👁 Draft preview — not sent yet. This is how his page will look. Nothing you tap is saved.' : '👁 Coach preview — this is his exact view. Nothing you tap is saved.';
   }
   document.body.insertBefore(b, document.body.firstChild);
 }
@@ -1331,12 +1331,18 @@ function saveFinish(){
 
 // ── Load ────────────────────────────────────────────────────────────────────
 async function init(){
-  var id = new URLSearchParams(window.location.search).get('id');
-  if (!id && LINK_TOK) id = await resolveAthleteLink(LINK_TOK);
-  if (PEEK_ID) { if (LINK_TOK && UPCOMING.indexOf(String(PEEK_ID)) >= 0) id = PEEK_ID; else { location.replace(LINK_TOK ? backToCurrentURL() : './program.html'); return; } }
+  // Draft preview from the dashboard's 👁 View as athlete — read from this browser only, never saved
+  var DRAFT = /[?&]draft=1/.test(location.search);
+  var id = DRAFT ? 'draft' : new URLSearchParams(window.location.search).get('id');
+  if (!DRAFT && !id && LINK_TOK) id = await resolveAthleteLink(LINK_TOK);
+  if (!DRAFT && PEEK_ID) { if (LINK_TOK && UPCOMING.indexOf(String(PEEK_ID)) >= 0) id = PEEK_ID; else { location.replace(LINK_TOK ? backToCurrentURL() : './program.html'); return; } }
   if (!id) { document.getElementById('root').innerHTML = '<div class="err">' + (LINK_TOK ? 'No program here yet — your coach will send it to this link. Check back soon.' : 'No program ID in this link.') + '</div>'; return; }
   var cacheKey = 'cprog_' + id, row = null, cloudLog = null;
-  try {
+  if (DRAFT) {
+    try { SUPA = window.supabase.createClient(SUPA_URL, SUPA_KEY); } catch(e) {}
+    try { row = JSON.parse(localStorage.getItem('cubs_sc_draft_preview') || 'null'); } catch(e) {}
+    if (!row) { document.getElementById('root').innerHTML = '<div class="err">No draft to preview — open 👁 View as athlete in the Program Builder again.</div>'; return; }
+  } else try {
     SUPA = window.supabase.createClient(SUPA_URL, SUPA_KEY);
     var res = await dbProgram(id);
     if (res.error) throw new Error(res.error.message);
