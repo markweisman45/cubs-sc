@@ -1122,3 +1122,10 @@ function mtDecorateDay() {
   var _od = pbOpenDay;
   pbOpenDay = function () { var r = _od.apply(this, arguments); try { mtDecorateDay(); } catch (e) { console.error(e); } return r; };
 })();
+
+// ── ▦ Day across weeks + method scope + progression re-apply (js/pb-weeks.js) ──
+(function () {
+  if (typeof xwToggle === 'function') return;
+  var s = document.createElement('script'); s.src = 'js/pb-weeks.js?v=1';
+  document.head.appendChild(s);
+})();
