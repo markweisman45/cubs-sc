@@ -1,0 +1,12 @@
+{
+  "name": "mw-sc-dashboard",
+  "private": true,
+  "description": "Mark Weisman S&C dashboard — static site; this file is only for the automated tests",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "acorn": "^8.14.0",
+    "acorn-walk": "^8.3.4"
+  }
+}
