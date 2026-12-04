@@ -27,6 +27,12 @@ Athlete readiness, performance and programming dashboard for professional athlet
 - One-page athlete profile across seasons — speed, jump, bat/arm, injuries & RTP, programs & consistency — printable to PDF (`js/athlete-profile.js`)
 - Value Added: physical tools, defense, baserunning and WAR over the last 3 seasons — each vs the typical change for the player's age and vs league average. Baseball Savant is pulled live; FanGraphs is cached compactly in the cloud (key `cache:fangraphs`) (`js/savant.js`, `js/value-added.js`)
 
+## Code layout & checks
+
+- The dashboard core lives in `js/app/01-…21-*.js` (split out of `index.html`, which used to hold one 1.2 MB inline script). `index.html` loads them in order with plain `<script>` tags; **order matters** — code that runs while the page loads must not call a function defined in a later file. Add new features as their own file in `js/` rather than growing these.
+- **Tests:** `npm install && npm test` (Node 22). They load the real dashboard code and check ACWR (EWMA), monotony / strain, ACWR zones, Epley 1RM, 5-lb rounding, progression models, % load scaling, Day across weeks alignment, the week-to-week Program Check, method waves, and the `js/app` structure (every file loaded once, in order; nothing calls ahead at load time). GitHub runs them on every push (`.github/workflows/tests.yml`) — a red ✗ on a commit means something broke.
+- **Error logging:** `js/error-log.js` loads first on the dashboard and athlete page and saves uncaught errors to the Supabase table `client_errors` (page path only — never the query string or any athlete data; max 15 per page load). Anyone can add a report, only signed-in coaches can read. See them in **🩺 Data Check → App errors** (`js/error-view.js`).
+
 ## Athlete groups
 
 | Group | Sees | Team views |
