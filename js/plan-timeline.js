@@ -117,7 +117,7 @@
     var rowsHtml = names.map(function (n) {
       var list = by[n];
       var nl = lanes(list);
-      var h = Math.max(1, nl) * 26 + 8;
+      var h = Math.max(48, nl * 26 + 8);
       var bars = list.map(function (p) {
         if (p.end < w0 || p.start >= wEnd) return '';
         var x = Math.max(0, (p.start - w0) / WEEK_MS * COL_W);
@@ -143,14 +143,14 @@
         '<div class="ptl-head"><div style="width:' + NAME_W + 'px" class="ptl-hl">MONTH</div><div class="ptl-mos">' + months + '</div></div>' +
         '<div class="ptl-head"><div style="width:' + NAME_W + 'px" class="ptl-hl">WEEK OF</div><div class="ptl-wks">' + weeksRow + '</div></div>' +
         '<div class="ptl-rows">' + (rowsHtml || '<div class="ptl-empty">No athletes match.</div>') +
-          (todayX >= 0 && todayX <= gridW ? '<div class="ptl-today" style="left:' + (NAME_W + todayX) + 'px"><span>TODAY</span></div>' : '') +
+          (todayX >= 0 && todayX <= gridW ? '<div class="ptl-today" style="left:' + (NAME_W + todayX) + 'px"></div>' : '') +
         '</div>' +
       '</div></div>' +
       '<div class="ptl-legend">' + [['Intensification', '#FF6A13'], ['Accumulation', '#9B6BFF'], ['In-Season', '#2FBF71'], ['Deload / Restore', '#4C8DFF'], ['RTP / Rehab', '#E04F5F'], ['Running / Speed', '#F2C14E'], ['Other', '#8892AA']].map(function (l) { return '<span><i style="background:' + l[1] + '"></i>' + l[0] + '</span>'; }).join('') + '</div>';
 
     body.querySelectorAll('.ptl-bar').forEach(function (el) { el.addEventListener('click', function (ev) { showPop(el.getAttribute('data-id'), ev); }); });
     var sc = body.querySelector('.ptl-scroll');
-    if (sc && ptl._scrollToday) { sc.scrollLeft = Math.max(0, todayX - 3 * COL_W); ptl._scrollToday = false; }
+    if (sc && ptl._scrollToday) { sc.scrollLeft = Math.max(0, todayX - 6 * COL_W); ptl._scrollToday = false; }
   }
 
   function showPop(id, ev) {
