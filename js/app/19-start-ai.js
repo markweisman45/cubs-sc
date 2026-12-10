@@ -15,6 +15,11 @@ function saveCMJ() {
   lsSave(ABCMJ_KEY, JSON.stringify(importedData.abcmj||{}), 'ABCMJ data');
 }
 function loadAllData() {
+  var r = loadAllDataCore.apply(this, arguments);
+  Hooks.emit('data:loaded');
+  return r;
+}
+function loadAllDataCore() {
   var sc=localStorage.getItem(STATCAST_KEY), hit=localStorage.getItem(HITTING_KEY);
   var cmj=localStorage.getItem(CMJ_KEY), ab=localStorage.getItem(ABCMJ_KEY);
   var old=null; try{old=JSON.parse(localStorage.getItem(IMPORTED_DATA_KEY)||'{}');}catch(e){}
@@ -350,6 +355,7 @@ async function supaGet(key) {
 }
 
 async function supaSet(key, value) {
+  syncSizeCheck(key, typeof value === 'string' ? value : JSON.stringify(value));
   const db = getSupaClient();
   if (!db) throw new Error('Supabase not loaded');
   // supabase-js returns errors instead of throwing them — check explicitly,

@@ -439,18 +439,10 @@ async function siPushSummaries(manual) {
 // ── Hooks ──
 (function () {
   if (typeof document === 'undefined') return;
-  if (typeof renderHERuns === 'function') {
-    var _r = renderHERuns;
-    renderHERuns = function () { var x = _r.apply(this, arguments); try { renderSpeedIntel(); } catch (e) { console.warn('[speed-intel]', e); } return x; };
-  }
-  if (typeof saveHERuns === 'function') {
-    var _s = saveHERuns, _t = null;
-    saveHERuns = function () { var x = _s.apply(this, arguments); _siCache.key = null; clearTimeout(_t); _t = setTimeout(function () { siPushSummaries(false); if (typeof updateInboxBadge === 'function') updateInboxBadge(); }, 4000); return x; };
-  }
-  if (typeof renderBriefCheckins === 'function') {
-    var _b = renderBriefCheckins;
-    renderBriefCheckins = function () { try { renderBriefSpeed(); } catch (e) { console.warn('[speed-intel brief]', e); } return _b.apply(this, arguments); };
-  }
+  Hooks.on('data:heRuns', renderSpeedIntel, 'speed intel · HE runs');
+  var _t = null;
+  Hooks.on('data:heRunsSaved', function () { _siCache.key = null; clearTimeout(_t); _t = setTimeout(function () { siPushSummaries(false); if (typeof updateInboxBadge === 'function') updateInboxBadge(); }, 4000); }, 'speed intel · push summaries');
+  Hooks.on('brief:beforeCheckins', renderBriefSpeed, 'speed intel · brief');
   // siPbAdvice is added to the builder checks by pbCheckRules (js/coach-loop.js)
   // Keep athlete pages current: once per dashboard load, after program rows arrive
   setTimeout(function () { siPushSummaries(false); }, 15000);
@@ -460,12 +452,7 @@ async function siPushSummaries(manual) {
 if (typeof module !== 'undefined') module.exports = SI;
 
 // Flipping the season toggle updates the Inbox right away
-(function () {
-  if (typeof toggleSeasonMode !== 'function') return;
-  var _t = toggleSeasonMode;
-  toggleSeasonMode = function () {
-    var r = _t.apply(this, arguments);
-    try { if (typeof updateInboxBadge === 'function') updateInboxBadge(); if (typeof currentPage !== 'undefined' && currentPage === 'inbox' && typeof renderInbox === 'function') renderInbox(); } catch (e) {}
-    return r;
-  };
-})();
+Hooks.on('season:toggled', function () {
+  if (typeof updateInboxBadge === 'function') updateInboxBadge();
+  if (typeof currentPage !== 'undefined' && currentPage === 'inbox') renderInbox();
+}, 'inbox · season toggle');

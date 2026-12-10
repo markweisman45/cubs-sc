@@ -399,23 +399,9 @@ function loadProgToBuilderCore(id) {
     return;
   }
 
-  // No structured data (an older drop, or one built outside the grid
-  // builder) — fall back to the flat read-only HTML view, same as before.
-  document.querySelectorAll('.nav-btn, .sidebar-btn, [onclick*="switchTab"]').forEach(b => {
-    if ((b.textContent||'').toLowerCase().includes('program builder') ||
-        (b.getAttribute('onclick')||'').includes("'program'")) {
-      b.click();
-    }
-  });
-  setTimeout(() => {
-    const out = document.getElementById('programOutput');
-    if (out) {
-      out.innerHTML = prog.content.trim().startsWith('<') ? prog.content
-        : `<pre style="font-family:\'DM Mono\',monospace;font-size:12px;color:var(--text);white-space:pre-wrap;">${prog.content}</pre>`;
-      afterGenerate();
-      showStatus(`✅ "${prog.name}" loaded (read-only view — no week data was saved for this one)`);
-    }
-  }, 200);
+  // No structured data (an older drop, or one built outside the builder): it can't
+  // open in the builder — it's read-only, viewed from this list.
+  showStatus(`ℹ "${prog.name}" is an older read-only program (no week data) — view or print it from this list; it can't open in the builder`);
 }
 
 // ══════════════════════════════════════════════════════════════════════════

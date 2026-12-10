@@ -84,24 +84,19 @@ function switchTabCore(page, btn) {
 }
 
 // Picking an athlete in the roster updates Jump Profile / Value Added when that tab is open
-(function () {
-  var hook = function () {
-    if (typeof selectPlayer !== 'function' || selectPlayer.__jpva) return;
-    var _sp = selectPlayer;
-    selectPlayer = function (name) {
-      var x = _sp.apply(this, arguments);
-      try {
-        if (currentDashTab === 'jumps' && typeof JP !== 'undefined') { JP.sel = name; renderJumpProfile(); }
-        if (currentDashTab === 'value' && typeof VA !== 'undefined') { VA.sel = (typeof vaRoster !== 'function' || vaRoster().indexOf(name) >= 0) ? name : null; renderValueAdded(); }
-      } catch (e) { console.error(e); }
-      return x;
-    };
-    selectPlayer.__jpva = 1;
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else setTimeout(hook, 0);
-})();
+Hooks.on('player:selected', function (name) {
+  if (currentDashTab === 'jumps' && typeof JP !== 'undefined') { JP.sel = name; renderJumpProfile(); }
+  if (currentDashTab === 'value' && typeof VA !== 'undefined') { VA.sel = (typeof vaRoster !== 'function' || vaRoster().indexOf(name) >= 0) ? name : null; renderValueAdded(); }
+}, 'jumps / value added · follow pick');
 
+// Listeners on dash:beforeTab run first (e.g. hide a pane the core doesn't know about), then dash:tab after
 function switchDashTab(tab, btn) {
+  Hooks.emit('dash:beforeTab', tab);
+  var r = switchDashTabCore(tab, btn);
+  Hooks.emit('dash:tab', tab);
+  return r;
+}
+function switchDashTabCore(tab, btn) {
   currentDashTab = tab;
   document.querySelectorAll('#dashTabs .tab-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
@@ -691,16 +686,12 @@ function init() {
   addMissingAthleteOptions();
   buildPlayerList();
   buildTeamList();
-  buildWeekView();
   selectPlayer("Nico Hoerner");
   addHittingRow();
   render1RMTable();
   const cl = document.getElementById('calc-lift');
   if (cl) cl.innerHTML = RM_LIFTS.map(l=>`<option value="${l}">${l}</option>`).join('');
   update1RMStrip('Nico Hoerner');
-  // Init day structure editors with defaults
-  updateDayStructure();
-  updateMesoDayStructure();
 } // end init
 
 function nameToId(name) { return name.replace(/[^a-zA-Z0-9]/g, '-'); }
@@ -720,6 +711,11 @@ function applySeasonMode() {
   var b = document.getElementById('seasonToggle'); if (b) b.textContent = off ? '🌙 Off-season' : '⚾ In-season';
 }
 function toggleSeasonMode() {
+  var r = toggleSeasonModeCore.apply(this, arguments);
+  Hooks.emit('season:toggled');
+  return r;
+}
+function toggleSeasonModeCore() {
   lsSave(SEASON_KEY, isOffseason() ? 'in' : 'off');
   applySeasonMode();
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800);
@@ -748,7 +744,12 @@ function addMissingAthleteOptions() {
 }
 // Pitchers: jumps + programming only — hide the baseball-metric tabs
 var PITCHER_HIDDEN_TABS = ['review','overview','heruns','value'];
-function applyPitcherTabs(name) {
+function applyPitcherTabs() {
+  var r = applyPitcherTabsCore.apply(this, arguments);
+  Hooks.emit('dash:pitcherTabs');
+  return r;
+}
+function applyPitcherTabsCore(name) {
   var pit = !!(PLAYERS[name] && isPitcherPos(PLAYERS[name].pos)), cli = isClient(name), jumpsBtn = null, progBtn = null;
   var hide = cli ? CLIENT_HIDDEN_TABS : pit ? PITCHER_HIDDEN_TABS : [];
   document.querySelectorAll('#dashTabs .tab-btn').forEach(function(b) {
@@ -760,37 +761,10 @@ function applyPitcherTabs(name) {
   if (hide.indexOf(currentDashTab) >= 0) { var to = cli ? progBtn : jumpsBtn; if (to) switchDashTab(cli ? 'programs' : 'jumps', to); }
 }
 
+// The athlete list is the picker in the top bar (js/ui-refresh.js draws it on players:list).
+// The old sidebar list this used to build is gone.
 function buildPlayerList() {
-  const el = document.getElementById('playerList');
-  if (!el) return;
-  // Position players first, then pitchers under their own label
-  // Position players, then pitchers, then private clients — each under its own label
-  const act = Object.entries(PLAYERS).filter(([,p]) => !p.inactive);
-  const posPlayers = act.filter(([,p]) => !isPitcherPos(p.pos) && !isClientPos(p.pos))
-    .concat(act.filter(([,p]) => isPitcherPos(p.pos)))
-    .concat(act.filter(([,p]) => isClientPos(p.pos)))
-    .concat(Object.entries(PLAYERS).filter(([,p]) => p.inactive));
-  let pitcherHdr = false, clientHdr = false, inactiveHdr = false;
-
-  el.innerHTML = posPlayers.map(([name, p]) => {
-    const hdr = (!inactiveHdr && p.inactive) ? (inactiveHdr = true, '<div class="sidebar-label" style="margin:10px 0 4px;">Inactive</div>')
-      : p.inactive ? ''
-      : (!pitcherHdr && isPitcherPos(p.pos)) ? (pitcherHdr = true, '<div class="sidebar-label" style="margin:10px 0 4px;">Pitchers</div>')
-      : (!clientHdr && isClientPos(p.pos)) ? (clientHdr = true, '<div class="sidebar-label" style="margin:10px 0 4px;">Private Clients</div>') : '';
-    const init = name.split(' ').map(n=>n[0]).join('');
-    // Single source of truth for status — matches Team Summary, Dashboard, Daily Brief
-    const as = getAthleteStatus(name);
-    const sc = athleteStatusClass(as.status);
-    const reasonTitle = as.reasons && as.reasons.length ? as.reasons.join(', ') : 'Within normal range';
-    return hdr + `<button class="player-btn" ${p.inactive ? 'style="opacity:.5;" ' : ''}id="pbtn-${nameToId(name)}" onclick="selectPlayer('${jsq(name)}')">
-      <div class="player-avatar">${init}</div>
-      <div class="player-info">
-        <div class="player-name">${name}</div>
-        <div class="player-pos">${posLabel(p)}</div>
-      </div>
-      <div class="status-dot ${sc}" title="${reasonTitle}"></div>
-    </button>`;
-  }).join('');
+  Hooks.emit('players:list');
 }
 
 // ── Program Compliance — planned vs. actual, pulled from the athlete's own
@@ -823,7 +797,11 @@ function checkinHTML(c) {
     + '</div>';
 }
 // Daily Brief: every athlete's check-ins from the last 7 days, pain first
-async function renderBriefCheckins() {
+function renderBriefCheckins() {
+  Hooks.emit('brief:beforeCheckins');
+  return renderBriefCheckinsCore.apply(this, arguments);
+}
+async function renderBriefCheckinsCore() {
   var el = document.getElementById('brief-checkins');
   if (!el) return;
   try {
@@ -901,6 +879,11 @@ async function renderProgramCompliance() {
 }
 
 function selectPlayer(name) {
+  var r = selectPlayerCore.apply(this, arguments);
+  Hooks.emit('player:selected', name);
+  return r;
+}
+function selectPlayerCore(name) {
   currentPlayer = name;
   if (PLAYERS[name]) PLAYERS[name]._name = name; // for chart lookups
   document.querySelectorAll('.player-btn').forEach(b => b.classList.remove('active'));
@@ -910,7 +893,6 @@ function selectPlayer(name) {
   document.getElementById('topbarPlayer').textContent = name;
   const _ls = playerLoadSeries(name);
   document.getElementById('topbarMeta').innerHTML = `${escHtml(posLabel(p))} · ` + (_ls.last !== null ? `Data through <span>${fmtDate(new Date(_ls.last))}</span>` : `<span>No load data</span>`);
-  document.getElementById('prog-athlete').value = name;
   renderDashboard();
   applyPitcherTabs(name);
   if (typeof renderProgramCompliance === 'function') renderProgramCompliance();
@@ -941,7 +923,12 @@ function selectPlayer(name) {
 // ══════════════════════════════════════════════
 // DASHBOARD RENDER
 // ══════════════════════════════════════════════
+// dash:beforeRender: data clean-ups (js/data-fixes.js) run before the dashboard draws
 function renderDashboard() {
+  Hooks.emit('dash:beforeRender');
+  return renderDashboardCore.apply(this, arguments);
+}
+function renderDashboardCore() {
   const p = PLAYERS[currentPlayer];
   renderACWR(p);          // compute live ACWR first — updates p.acwr for hero
   renderReadinessHero(p); // now reads updated p.acwr

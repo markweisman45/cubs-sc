@@ -37,6 +37,9 @@ var JP_ASYM = [
 // VALD stores some results in base units; multiply to display units (syncs from now on arrive scaled)
 var JP_SCALE = { bw: 2.20462, rsi: 0.01, ct: 1000, bpd: 1000 };
 function jpScale(D) {
+  return Hooks.run('jumps:scale', jpScaleCore(D));
+}
+function jpScaleCore(D) {
   if (!D || D.scaled) return D;
   Object.keys(D.players || {}).forEach(function (n) { (D.players[n] || []).forEach(function (t) { Object.keys(JP_SCALE).forEach(function (k) { if (t.v && t.v[k] != null) t.v[k] = t.v[k] * JP_SCALE[k]; }); }); });
   D.scaled = true; return D;
@@ -223,6 +226,9 @@ function jpYoyCard(r, keys) {
     + head + rows.join('') + '</div>';
 }
 function jpAthleteHTML(name) {
+  return Hooks.run('jumps:athleteHTML', jpAthleteHTMLCore(name), name);
+}
+function jpAthleteHTMLCore(name) {
   var R = JP.rows.filter(function (r) { return r.name === name; }), r = R.find(function (x) { return x.type === JP.type; }) || R[0];
   var names = jpNames(), i = names.indexOf(name), q = function (n) { return n.replace(/'/g, "\\'"); };
   var prev = names[(i - 1 + names.length) % names.length], next = names[(i + 1) % names.length];
@@ -301,7 +307,11 @@ function jpTeamHTML() {
   return tiles + '<div style="font-size:11px;color:var(--text3);margin:0 2px 8px;">Sorted by this season\'s best CMJ height · bars = rank among athletes on the roster tested this season (100 = best) · click an athlete</div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;">' + names.map(jpCardHTML).join('') + '</div>';
 }
+// jumps:render gates can draw another view instead (js/jump-kpi.js: KPI links, Latest · Max · Avg)
 function renderJumpProfile() {
+  return Hooks.pass('jumps:render', this, arguments, renderJumpProfileCore);
+}
+function renderJumpProfileCore() {
   var el = document.getElementById('jp-body'); if (!el) return;
   if (!JP.data && !JP.err) { el.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text3);">Loading VALD jump data…</div>'; jpLoad().then(renderJumpProfile); return; }
   if (JP.err) { el.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text3);">Couldn\'t load jump data (' + jpEsc(JP.err) + ').</div>'; return; }

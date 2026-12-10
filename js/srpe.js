@@ -124,7 +124,7 @@ async function renderSRPECard(force) {
 (function () {
   if (typeof document === 'undefined') return;
   var onWorkload = function () { var p = document.getElementById('dash-workload'); return p && p.classList.contains('active'); };
-  if (typeof switchDashTab === 'function') { var _sw = switchDashTab; switchDashTab = function (tab) { var x = _sw.apply(this, arguments); if (tab === 'workload') renderSRPECard(); return x; }; }
-  if (typeof selectPlayer === 'function') { var _sp = selectPlayer; selectPlayer = function () { var x = _sp.apply(this, arguments); if (onWorkload()) renderSRPECard(); return x; }; }
+  Hooks.on('dash:tab', function (tab) { if (tab === 'workload') renderSRPECard(); }, 'session RPE · workload tab');
+  Hooks.on('player:selected', function () { if (onWorkload()) renderSRPECard(); }, 'session RPE · follow pick');
   if (onWorkload()) renderSRPECard();
 })();

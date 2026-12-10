@@ -518,10 +518,7 @@ function mtApplyPlan(p, rows, pitcher) {
       }
   }, 'annual block · load template');
   // Block modal: show which template the button will load
-  if (typeof annualEditBlock === 'function') {
-    var _e = annualEditBlock;
-    annualEditBlock = function (id) {
-      var r = _e.apply(this, arguments);
+  Hooks.on('annual:editBlock', function (id) {
       try {
         var plan = ANNUAL_PLANS[annualPlanKey()], b = plan && plan.blocks.find(function (x) { return x.id === id; });
         if (b && b.tplKey) mtEnsure(function () {
@@ -531,9 +528,7 @@ function mtApplyPlan(p, rows, pitcher) {
           });
         });
       } catch (e) {}
-      return r;
-    };
-  }
+  }, 'annual block · template name');
   // Buttons
   function addButtons() {
     var last = 'tpl'; try { last = localStorage.getItem('mt_start_tab') || 'tpl'; } catch (e) {}

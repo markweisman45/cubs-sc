@@ -41,16 +41,6 @@
     var old = document.getElementById('ev-errors'); if (old) old.remove();
     var d = document.createElement('div'); d.id = 'ev-errors'; d.innerHTML = html(); box.appendChild(d);
   }
-  if (typeof dcRender === 'function') {
-    var _r = dcRender;
-    dcRender = function () {
-      var x = _r.apply(this, arguments);
-      try { paint(); if (EV.rows === null && !EV.loading) load().then(paint); } catch (e) { console.warn('[errors view]', e); }
-      return x;
-    };
-  }
-  if (typeof dcOpen === 'function') {
-    var _o = dcOpen;
-    dcOpen = function (recheck) { if (recheck) EV.rows = null; return _o.apply(this, arguments); };
-  }
+  Hooks.on('dc:rendered', function () { paint(); if (EV.rows === null && !EV.loading) load().then(paint); }, 'errors view');
+  Hooks.on('dc:beforeOpen', function (recheck) { if (recheck) EV.rows = null; }, 'errors view · recheck');
 })();

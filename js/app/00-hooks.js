@@ -13,6 +13,9 @@
 //                               whether it continues: fn(next, args) calls next()
 //                               to continue (now or later), or returns without it
 //   Hooks.pass(name, self, args, core)   runs the gates, then core
+//   Hooks.transform(name, fn)   a step that can change a value the core returns:
+//                               fn(value, …args) returns the new value (or nothing to keep it)
+//   Hooks.run(name, value, …args)   called by the core: passes value through every transform
 //   Hooks.list()                what's registered (for debugging in the console)
 //
 // Names in use (owner → listeners):
@@ -38,7 +41,7 @@
 //   annual:beforeStart / annual:start (blockId, ctx)   annualStartProgramForBlock (14-annual-plan)
 //   nav:tab (page)                     switchTab              (05-nav-init-dashboard)
 var Hooks = (function () {
-  var after = {}, gates = {};
+  var after = {}, gates = {}, transforms = {};
   function on(name, fn, label) {
     (after[name] = after[name] || []).push({ fn: fn, label: label || fn.name || '' });
   }
@@ -62,11 +65,23 @@ var Hooks = (function () {
     }
     return next();
   }
+  function transform(name, fn, label) {
+    (transforms[name] = transforms[name] || []).push({ fn: fn, label: label || fn.name || '' });
+  }
+  function run(name, value) {
+    var args = Array.prototype.slice.call(arguments, 2);
+    (transforms[name] || []).forEach(function (h) {
+      try { var v = h.fn.apply(null, [value].concat(args)); if (v !== undefined) value = v; }
+      catch (e) { console.error('[hook ' + name + (h.label ? ' · ' + h.label : '') + ']', e); }
+    });
+    return value;
+  }
   function list() {
     var out = {};
+    Object.keys(transforms).forEach(function (k) { out[k + ' (transforms)'] = transforms[k].map(function (h) { return h.label || '(anonymous)'; }); });
     Object.keys(after).forEach(function (k) { out[k] = after[k].map(function (h) { return h.label || '(anonymous)'; }); });
     Object.keys(gates).forEach(function (k) { out[k + ' (gates)'] = gates[k].map(function (g) { return g.order + ' ' + (g.label || '(anonymous)'); }); });
     return out;
   }
-  return { on: on, emit: emit, gate: gate, pass: pass, list: list };
+  return { on: on, emit: emit, gate: gate, pass: pass, transform: transform, run: run, list: list };
 })();

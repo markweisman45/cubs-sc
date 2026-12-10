@@ -8,10 +8,7 @@ var AP_ORDER = ['sprint', 'str', 'cur', 'jh', 'rsi', 'ppbm', 'cppbm', 'bw'];
 // Pitchers: jumps only — no sprint KPIs, sprint goals, speed card or sprint home tests
 var AP_PIT_KEYS = ['jh', 'rsi', 'ppbm', 'cppbm', 'bw'];
 function apIsPitcher(name) { return typeof PLAYERS !== 'undefined' && typeof isPitcherPos === 'function' && !!(PLAYERS[name] && (isPitcherPos(PLAYERS[name].pos) || isClientPos(PLAYERS[name].pos))); }
-if (typeof yrSuggest === 'function') {
-  var _apYrSuggest = yrSuggest;
-  yrSuggest = function (name) { var S = _apYrSuggest.apply(this, arguments) || []; return apIsPitcher(name) ? S.filter(function (s) { return s.m.src === 'cmj'; }) : S; };
-}
+Hooks.transform('yr:suggest', function (S, name) { return apIsPitcher(name) ? S.filter(function (s) { return s.m.src === 'cmj'; }) : S; }, 'pitchers · jump goals only');
 
 function apProfile(name) {
   if (typeof yrSuggest !== 'function' || typeof yrYears !== 'function') return null;
@@ -89,15 +86,9 @@ async function apPushProfiles(onlyName, force) {
   // After live programs load (gives VALD / Savant / HE data time to load first)
   Hooks.on('programs:rowsLoaded', function () { soon(8000); }, 'athlete profiles · push');
   // Publishing goals in Year in Review pushes that athlete's profile right away
-  if (typeof yrSaveNote === 'function') {
-    var _y = yrSaveNote;
-    yrSaveNote = function (publish) {
-      var who = typeof currentPlayer !== 'undefined' ? currentPlayer : null;
-      var r = _y.apply(this, arguments);
-      if (publish && who) apPushProfiles(who, true).then(function (n) { if (n && typeof showStatus === 'function') showStatus('📲 Goals updated on ' + who.split(' ')[0] + '\'s program'); });
-      return r;
-    };
-  }
+  Hooks.on('yr:saved', function (publish, who) {
+    if (publish && who) apPushProfiles(who, true).then(function (n) { if (n && typeof showStatus === 'function') showStatus('📲 Goals updated on ' + who.split(' ')[0] + '\'s program'); });
+  }, 'athlete profiles · publish goals');
   // A new send → profile follows a few seconds later
   var reload = null;
   Hooks.on('programs:saved', function () { clearTimeout(reload); reload = setTimeout(loadProgramRows, 4000); }, 'live programs · reload');

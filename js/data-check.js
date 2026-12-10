@@ -155,6 +155,11 @@ function dcFlagHTML(f, showWho) {
 }
 
 function dcRender() {
+  var r = dcRenderCore.apply(this, arguments);
+  Hooks.emit('dc:rendered');
+  return r;
+}
+function dcRenderCore() {
   var box = document.getElementById('dc-body'); if (!box) return;
   var D = DC.last; if (!D) { box.innerHTML = '<div style="color:var(--text2);">Checking…</div>'; return; }
   var cnt = function (l) { return D.flags.filter(function (f) { return f.lvl === l; }).length; };
@@ -186,6 +191,10 @@ function dcRender() {
 }
 
 async function dcOpen(recheck) {
+  Hooks.emit('dc:beforeOpen', recheck);
+  return dcOpenCore(recheck);
+}
+async function dcOpenCore(recheck) {
   var m = document.getElementById('dc-modal');
   if (!m) {
     m = document.createElement('div'); m.id = 'dc-modal';

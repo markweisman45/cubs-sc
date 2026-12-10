@@ -145,13 +145,6 @@ function calcLoad() {
   brk.textContent = `${pct}% × ${oneRM} lbs = ${(pct/100*oneRM).toFixed(1)} → rounded to ${load}`;
 }
 
-function onAthleteChange() {
-  const athlete = document.getElementById('prog-athlete').value;
-  update1RMStrip(athlete);
-  // Sync rm-athlete-select
-  const rmSel = document.getElementById('rm-athlete-select');
-  if (rmSel) rmSel.value = athlete;
-}
 
 // ══════════════════════════════════════════════
 // EXERCISE LIBRARY

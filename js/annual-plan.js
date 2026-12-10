@@ -101,7 +101,11 @@ function apWeekMetrics(wk) {
 }
 
 // ── Auto-blocks: a live program on open weeks gets its own block ──
+// annual:syncLive gates can skip it (a group's shared outline gets no auto-blocks)
 function apSyncLiveBlocks() {
+  return Hooks.pass('annual:syncLive', this, arguments, apSyncLiveBlocksCore);
+}
+function apSyncLiveBlocksCore() {
   var athlete = apAthlete(), year = apYear(), rows = apLiveRows(athlete);
   if (!rows.length) return;
   var yStart = apYStart(year), yEnd = new Date(year + 1, 9, 31);
@@ -173,7 +177,11 @@ function apModel(athlete, year, plan) {
 
 // ── Grid HTML (screen + print share it) ──
 // opts: { from, to, print, coach }
+// annual:grid transforms add rows (throwing, baseball ramp) to the plan grid
 function apGridHTML(M, opts) {
+  return Hooks.run('annual:grid', apGridHTMLCore(M, opts), M, opts);
+}
+function apGridHTMLCore(M, opts) {
   var W = M.weeks.slice(opts.from || 0, opts.to || M.weeks.length), P = !!opts.print, coach = opts.coach !== false;
   var vr = (typeof ANNUAL_SETTINGS !== 'undefined' && ANNUAL_SETTINGS.visibleRows) || {};
   var show = function (k) { return P ? true : vr[k] !== false; };
@@ -291,7 +299,7 @@ function apGridHTML(M, opts) {
 })();
 
 // ── Render ──
-renderAnnualPlan = function () {
+function renderAnnualPlan() {
   var grid = document.getElementById('annual-grid');
   if (!grid) return;
   try { if (typeof alSync === 'function') alSync(true); } catch (e) {}
@@ -308,10 +316,15 @@ renderAnnualPlan = function () {
   if (t && !grid._apScrolled) { grid._apScrolled = true; var sc = grid.parentElement; if (sc) sc.scrollLeft = Math.max(0, t.offsetLeft - 260); }
 
   apRenderBelow(M);
-};
+}
 
 // Live status line + plan notes + block cards under the grid
 function apRenderBelow(M) {
+  var r = apRenderBelowCore.apply(this, arguments);
+  Hooks.emit('annual:below', M);
+  return r;
+}
+function apRenderBelowCore(M) {
   var host = document.getElementById('annual-below');
   if (!host) {
     host = document.createElement('div'); host.id = 'annual-below'; host.style.cssText = 'margin-top:14px;display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,2fr);gap:14px;';
@@ -395,7 +408,7 @@ function apAddQuality(btn) {
   var tmp = document.createElement('div'); tmp.innerHTML = apChipHTML(apSQ(key), 1); btn.parentElement.insertBefore(tmp.firstChild, btn);
 }
 
-annualShowBlockModal = function (existing, startDateStr) {
+function annualShowBlockModal(existing, startDateStr) {
   existing = existing || {};
   var isEdit = !!existing.id, athlete = apAthlete();
   var spd = existing.speed || [40, 30, 15, 10, 5], esd = existing.esd || [50, 30, 20];
@@ -473,10 +486,10 @@ annualShowBlockModal = function (existing, startDateStr) {
   };
   m.querySelector('#ab-cancel').onclick = function () { m.remove(); };
   m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
-};
+}
 
 // ── Settings: new rows ──
-annualRenderRowsPanel = function () {
+function annualRenderRowsPanel() {
   var panel = document.getElementById('as-panel-rows'); if (!panel) return;
   var options = [
     { key: 'seasonPhase', label: 'Season Phase bar' }, { key: 'liveProgram', label: '📡 Live Program row' }, { key: 'linkedProgram', label: 'Linked Program row' },
@@ -487,19 +500,13 @@ annualRenderRowsPanel = function () {
     + options.map(function (o) {
       return '<label style="display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;font-size:12px;color:#fff;"><input type="checkbox" ' + (ANNUAL_SETTINGS.visibleRows[o.key] !== false ? 'checked' : '') + ' onchange="annualToggleRowSetting(\'' + o.key + '\', this.checked)">' + o.label + '</label>';
     }).join('');
-};
+}
 
 // ── Always pull fresh live programs when the tab opens ──
-(function () {
-  if (typeof initAnnualPlan !== 'function') return;
-  var _i = initAnnualPlan;
-  initAnnualPlan = function () {
-    var r = _i.apply(this, arguments);
-    var g = document.getElementById('annual-grid'); if (g) g._apScrolled = false;
-    if (typeof loadProgramRows === 'function') { try { Promise.resolve(loadProgramRows()).then(function () { renderAnnualPlan(); }); } catch (e) {} }
-    return r;
-  };
-})();
+Hooks.on('annual:init', function () {
+  var g = document.getElementById('annual-grid'); if (g) g._apScrolled = false;
+  Promise.resolve(loadProgramRows()).then(function () { renderAnnualPlan(); });
+}, 'annual plan · fresh live programs');
 
 // ═══ PRINT / PDF ═══════════════════════════════════════════════════════════
 function apOpenPrint() {

@@ -234,21 +234,13 @@ function vaProfileHTML(name) {
 (function () {
   if (typeof document === 'undefined') return;
   var css = document.createElement('style'); css.textContent = '.va-card:hover{transform:translateY(-2px);border-color:rgba(96,165,250,.45)!important;}'; document.head.appendChild(css);
-  if (typeof AP !== 'undefined' && AP.render) {
-    var _r = AP.render;
-    AP.render = function (d, opts) {
-      var h = _r.apply(this, arguments);
+  Hooks.transform('profile:html', function (h, d) {
       var sec = VA.data ? vaProfileHTML(d.name) : '<section><h2>On-field · Baseball Savant</h2><div class="muted">Loading from Baseball Savant…</div></section>';
       return h.replace('<div class="two">', sec + '<div class="two">');
-    };
-  }
-  if (typeof openAthleteProfile === 'function') {
-    var _o = openAthleteProfile;
-    openAthleteProfile = function (name, opts) {
-      var w = _o.apply(this, arguments);
-      if (!VA.data && w) vaLoad().then(function () { try { if (!w.closed) _o(name, Object.assign({}, opts || {}, { win: w })); } catch (e) {} });
-      return w;
-    };
-  }
+  }, 'value added · on-field section');
+  // Opened before Savant data arrived → redraw the same window once it lands
+  Hooks.on('profile:opened', function (w, name, opts) {
+    if (!VA.data && w) vaLoad().then(function () { try { if (!w.closed) openAthleteProfile(name, Object.assign({}, opts || {}, { win: w })); } catch (e) {} });
+  }, 'value added · redraw when loaded');
   Hooks.on('nav:tab', function (page) { if (page === 'value') renderValueAdded(); }, 'value added · render');
 })();

@@ -114,56 +114,20 @@ function getSeasonPhases(year) {
   ];
 }
 
-function annualPlanKey() {
-  var athlete = (document.getElementById('annual-athlete')||{}).value || 'Team';
-  var year    = (document.getElementById('annual-year')||{}).value    || '2026';
-  return athlete + '_' + year;
-}
+// annualPlanKey() lives in js/annual-groups.js (group-aware: members share their group's plan) — it replaced the older version that was here.
 
-// ── Pull REAL per-week sets/reps/load/TUT from a block's linked saved program ──
-// Replaces the old calcBlockMetrics(), which read whatever program happened to be
-// open in PB_STATE — no date or athlete check, so it silently showed unrelated data.
-// This looks up the specific program linked to THIS block, then reads the specific
-// week within that program's own weekData that corresponds to the calendar week
-// being rendered (wkInBlock = 1-indexed week number within the block).
-function annualGetLinkedWeekMetrics(block, wkInBlock) {
-  if (!block || !block.linkedProgramId) return null;
-  var prog = (typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : [])
-    .find(function(p){ return String(p.id) === String(block.linkedProgramId); });
-  if (!prog || !prog.pbState || !prog.pbState.weekData) return null;
-  var wk = prog.pbState.weekData[wkInBlock - 1];
-  if (!wk || !wk.days) return null;
 
-  var setsSum=0, repsSum=0, exCount=0, loadSum=0, loadCount=0, tutSum=0, tutCount=0;
-  wk.days.forEach(function(day) {
-    if (day.type !== 'lift') return;
-    (day.blocks||[]).forEach(function(blk) {
-      (blk.exercises||[]).forEach(function(ex) {
-        var sets = parseInt(ex.sets)||0;
-        var reps = parseInt(ex.reps)||0;
-        if (sets && reps) {
-          setsSum += sets; repsSum += reps; exCount++;
-          var tempoFirst = parseInt((ex.tempo||'3').split('-')[0])||3;
-          tutSum += reps * tempoFirst; tutCount++;
-        }
-        var loadMatch = String(ex.load||'').match(/(\d+)\s*%/);
-        if (loadMatch) { loadSum += parseInt(loadMatch[1]); loadCount++; }
-      });
-    });
-  });
+// annualGetLinkedWeekMetrics() lives in js/annual-link.js — it replaced the older version that was here.
 
-  if (!exCount) return null;
-  return {
-    sets: Math.round(setsSum/exCount),
-    reps: Math.round(repsSum/exCount),
-    load: loadCount ? Math.round(loadSum/loadCount) : null,
-    tut:  tutCount  ? Math.round(tutSum/tutCount)   : null,
-    programName: prog.name,
-  };
-}
 
 // ── RENDER ANNUAL PLAN ────────────────────────────────────────────────────────
 function initAnnualPlan() {
+  Hooks.emit('annual:beforeInit');
+  var r = initAnnualPlanCore.apply(this, arguments);
+  Hooks.emit('annual:init');
+  return r;
+}
+function initAnnualPlanCore() {
   var sel = document.getElementById('annual-athlete');
   if (!sel) return;
   // Populate from PLAYERS — always refresh
@@ -190,346 +154,26 @@ function initAnnualPlan() {
   renderAnnualPlan();
 }
 
-function renderAnnualPlan() {
-  var grid   = document.getElementById('annual-grid');
-  if (!grid) return;
+// renderAnnualPlan() lives in js/annual-plan.js — it replaced the older version that was here.
 
-  var legendEl = document.getElementById('annual-legend');
-  if (legendEl) {
-    legendEl.innerHTML = Object.keys(BLOCK_TYPES).map(function(key) {
-      var t = BLOCK_TYPES[key];
-      return '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+t.color+';margin-right:3px;vertical-align:middle;"></span>'+t.label+'</span>';
-    }).join('');
-  }
-  var key    = annualPlanKey();
-  var year   = parseInt((document.getElementById('annual-year')||{}).value||'2026');
-  var plan   = ANNUAL_PLANS[key] || { blocks:[] };
-  var phases = getSeasonPhases(year);
-
-  // Build 52 weeks starting Nov 1
-  var yearStart = new Date(year, 10, 1);
-  var weeks = [];
-  for (var i=0; i<52; i++) {
-    var d = new Date(yearStart); d.setDate(d.getDate() + i*7);
-    weeks.push(d);
-  }
-
-  // Find which block each week belongs to
-  function getBlockForWeek(w) {
-    return (plan.blocks||[]).find(function(b) {
-      return w >= new Date(b.startDate) && w <= new Date(b.endDate);
-    });
-  }
-  function getPhaseForWeek(w) {
-    return phases.find(function(p) { return w >= p.start && w <= p.end; });
-  }
-
-  // Row builder helpers — sizing responds to the Density setting
-  var isComfy = ANNUAL_SETTINGS.density === 'comfortable';
-  var cellW = isComfy ? 40 : 28;
-  var cellFont = isComfy ? 10 : 9;
-  var CELL = 'style="border:1px solid rgba(255,255,255,0.06);padding:'+(isComfy?'5px 3px':'3px 2px')+';text-align:center;white-space:nowrap;font-size:'+cellFont+'px;min-width:'+cellW+'px;max-width:'+cellW+'px;"';
-  var CELL_WIDE = 'style="border:1px solid rgba(255,255,255,0.08);padding:'+(isComfy?'6px 10px':'4px 8px')+';font-size:'+(isComfy?11:10)+'px;font-weight:600;color:var(--text3);text-align:right;white-space:nowrap;min-width:'+(isComfy?130:110)+'px;background:var(--bg3);"';
-
-  function rowLabel(txt) { return '<td '+CELL_WIDE+'>'+txt+'</td>'; }
-
-  // Build month groups for header
-  var monthHdrs = '';
-  var curMonth = -1; var span = 0;
-  weeks.forEach(function(w, i) {
-    if (w.getMonth() !== curMonth) {
-      if (span > 0) monthHdrs += '<th colspan="'+span+'" style="border:1px solid rgba(255,255,255,0.08);padding:3px;text-align:center;font-size:9px;font-weight:700;color:var(--text3);background:var(--bg2);">'+new Date(weeks[i-span]).toLocaleDateString('en-US',{month:'short'})+'</th>';
-      curMonth = w.getMonth(); span = 1;
-    } else { span++; }
-  });
-  monthHdrs += '<th colspan="'+span+'" style="border:1px solid rgba(255,255,255,0.08);padding:3px;text-align:center;font-size:9px;font-weight:700;color:var(--text3);background:var(--bg2);">'+weeks[weeks.length-1].toLocaleDateString('en-US',{month:'short'})+'</th>';
-
-  // Row 1: Week numbers
-  var weekNums = weeks.map(function(w,i) {
-    return '<td '+CELL+' style="border:1px solid rgba(255,255,255,0.06);padding:2px;text-align:center;font-size:8px;font-family:\'DM Mono\',monospace;color:var(--text3);min-width:'+cellW+'px;max-width:'+cellW+'px;">'+(i+1)+'</td>';
-  }).join('');
-
-  // Row 2: Season phase bar
-  var phaseCells = weeks.map(function(w) {
-    var ph = getPhaseForWeek(w);
-    return '<td style="border:1px solid rgba(255,255,255,0.04);min-width:'+cellW+'px;max-width:'+cellW+'px;height:6px;background:'+(ph?ph.color:'transparent')+';padding:0;"></td>';
-  }).join('');
-
-  // Row 3: Block phase
-  var blockCells = weeks.map(function(w, wi) {
-    var b = getBlockForWeek(w);
-    var cfg = b ? (BLOCK_TYPES[b.type]||{}) : null;
-    var wkInBlock = b ? (Math.floor((w - new Date(b.startDate))/(7*86400000))+1) : 0;
-    var totalWks  = b ? b.weeks : 0;
-    var isDeload  = b && (b.type === 'restore' || (b.weeks===4&&wkInBlock===3) || (b.weeks===6&&wkInBlock===4));
-    var bg = cfg ? cfg.color+(isDeload?'44':'22') : 'transparent';
-    var border = cfg ? '1px solid '+cfg.color+(isDeload?'88':'44') : '1px solid rgba(255,255,255,0.04)';
-    var txt = cfg ? (isDeload?'DL':cfg.short) : '+';
-    var click = b ? 'annualEditBlock(\''+b.id+'\')' : 'annualAddBlockAt(\''+isoDate(w)+'\')';
-    return '<td onclick="'+click+'" style="border:'+border+';min-width:'+cellW+'px;max-width:'+cellW+'px;padding:2px 1px;text-align:center;cursor:pointer;background:'+bg+';font-size:8px;font-weight:700;color:'+(cfg?cfg.color:'#444')+';font-family:\'DM Mono\',monospace;">'+txt+'</td>';
-  }).join('');
-
-  // Row 3b: Linked Program (real program tied to this block, if any)
-  var linkCells = weeks.map(function(w) {
-    var b = getBlockForWeek(w);
-    if (!b) return '<td style="border:1px solid rgba(255,255,255,0.03);min-width:'+cellW+'px;max-width:'+cellW+'px;padding:2px;"></td>';
-    var linked = !!b.linkedProgramId;
-    var stale = linked && typeof alIsStale === 'function' && alIsStale(b, (document.getElementById('annual-athlete')||{}).value||'');
-    return '<td onclick="annualLinkProgramModal(\''+b.id+'\')" style="border:1px solid rgba(255,255,255,0.06);min-width:'+cellW+'px;max-width:'+cellW+'px;padding:2px;text-align:center;cursor:pointer;font-size:9px;" title="'+(stale?('“'+(b.linkedProgramName||'Program')+'” was deleted — click to relink'):linked?('Linked: '+(b.linkedProgramName||'')+' — click to change'):'No program linked — click to link one')+'">'
-      +(stale?'⚠️':linked?'🔗':'<span style="color:#333;">＋</span>')+'</td>';
-  }).join('');
-
-  // Row 4: Training Method
-  var methodCells = weeks.map(function(w) {
-    var b = getBlockForWeek(w);
-    if (!b) return '<td '+CELL+' style="color:#333;min-width:'+cellW+'px;max-width:'+cellW+'px;border:1px solid rgba(255,255,255,0.03);">—</td>';
-    var prog = b.progression||'linear';
-    var abbr = {linear:'Lin',wave:'Wave',dup:'DUP',block:'Blk'}[prog]||prog;
-    return '<td '+CELL+' style="color:var(--text3);min-width:'+cellW+'px;max-width:'+cellW+'px;">'+abbr+'</td>';
-  }).join('');
-
-  // Row 5: Rep Scheme
-  var repCells = weeks.map(function(w, wi) {
-    var b = getBlockForWeek(w);
-    if (!b) return '<td '+CELL+' style="color:#333;min-width:'+cellW+'px;max-width:'+cellW+'px;border:1px solid rgba(255,255,255,0.03);">—</td>';
-    var wkInBlock = Math.floor((w - new Date(b.startDate))/(7*86400000))+1;
-    var real = annualGetLinkedWeekMetrics(b, wkInBlock, w);
-    var sets, reps, isReal = false;
-    if (real) {
-      sets = real.sets; reps = real.reps; isReal = true;
-    } else {
-      var def = PHASE_DEFAULTS[b.type] || PHASE_DEFAULTS.inseason;
-      var m = (typeof pbGetProgression==='function') ? pbGetProgression(b.progression||'linear', wkInBlock, b.weeks||4, false) : {sets:1,reps:1,load:1};
-      sets = Math.round((def.sets?def.sets[0]:3) * m.sets);
-      reps = Math.round((def.repsLo||8) * m.reps);
-    }
-    var style = isReal
-      ? 'color:#fff;font-weight:700;min-width:'+cellW+'px;max-width:'+cellW+'px;background:rgba(34,197,94,0.14);'
-      : 'color:var(--text2);font-size:8px;min-width:'+cellW+'px;max-width:'+cellW+'px;';
-    var title = isReal ? ('From "'+real.programName+'" — '+sets+'×'+reps) : ('Projected (no program linked) — '+sets+'×'+reps);
-    return '<td '+CELL+' style="'+style+'" title="'+title+'">'+sets+'×'+reps+'</td>';
-  }).join('');
-
-  // Row 6: Intensity %
-  var intCells = weeks.map(function(w) {
-    var b = getBlockForWeek(w);
-    if (!b) return '<td '+CELL+' style="color:#333;min-width:'+cellW+'px;max-width:'+cellW+'px;border:1px solid rgba(255,255,255,0.03);">—</td>';
-    var wkInBlock = Math.floor((w - new Date(b.startDate))/(7*86400000))+1;
-    var real = annualGetLinkedWeekMetrics(b, wkInBlock, w);
-    var load, isReal = false;
-    if (real && real.load !== null) {
-      load = real.load; isReal = true;
-    } else {
-      var def = PHASE_DEFAULTS[b.type] || PHASE_DEFAULTS.inseason;
-      var m = (typeof pbGetProgression==='function') ? pbGetProgression(b.progression||'linear', wkInBlock, b.weeks||4, false) : {sets:1,reps:1,load:1};
-      load = Math.round((def.loadStart||70) * m.load);
-    }
-    var col = load>=90?'#ef4444':load>=80?'#f59e0b':load>=70?'#22c55e':'#60a5fa';
-    var title = isReal ? ('From "'+real.programName+'" — '+load+'%') : ('Projected (no program linked) — '+load+'%');
-    return '<td '+CELL+' style="color:'+col+';font-weight:'+(isReal?'800':'600')+';min-width:'+cellW+'px;max-width:'+cellW+'px;'+(isReal?'text-decoration:underline;text-decoration-style:dotted;':'')+'" title="'+title+'">'+load+'%</td>';
-  }).join('');
-
-  // Rows 7-11: Strength quality bands — driven by each block type's qualityBand
-  // assignment (set in Annual Plan Settings), so custom phase types automatically
-  // show up here if the coach assigns them to a band, with no code changes needed.
-  var strengthRows = Object.keys(QUALITY_BANDS).map(function(bandKey) {
-    var band = QUALITY_BANDS[bandKey];
-    var cells = weeks.map(function(w) {
-      var b = getBlockForWeek(w);
-      var active = b && BLOCK_TYPES[b.type] && BLOCK_TYPES[b.type].qualityBand === bandKey;
-      return '<td style="min-width:'+cellW+'px;max-width:'+cellW+'px;padding:1px;border:1px solid rgba(255,255,255,0.03);">'
-        +(active?'<div style="height:8px;border-radius:2px;background:'+band.color+';opacity:0.85;"></div>':'')+'</td>';
-    }).join('');
-    return '<tr><td '+CELL_WIDE+'>'+band.label+'</td>'+cells+'</tr>';
-  }).join('');
-
-  // Speed quality sliders (5 qualities, sum to 100%)
-  var speedRows = SPEED_QUALS.map(function(qual, qi) {
-    var cells = weeks.map(function(w) {
-      var b = getBlockForWeek(w);
-      if (!b || !b.speed) return '<td style="min-width:'+cellW+'px;max-width:'+cellW+'px;padding:1px;border:1px solid rgba(255,255,255,0.03);"></td>';
-      var pct = b.speed[qi]||0;
-      return '<td style="min-width:'+cellW+'px;max-width:'+cellW+'px;padding:1px;border:1px solid rgba(255,255,255,0.03);" title="'+pct+'%">'
-        +(pct>0?'<div style="height:8px;border-radius:2px;background:'+SPEED_COLORS[qi]+';opacity:'+(0.3+pct/100*0.7).toFixed(2)+';width:'+pct+'%;margin:auto;"></div>':'')+'</td>';
-    }).join('');
-    return '<tr><td '+CELL_WIDE+'>'+qual+'</td>'+cells+'</tr>';
-  }).join('');
-
-  // ESD rows
-  var esdRows = ESD_QUALS.map(function(qual, qi) {
-    var cells = weeks.map(function(w) {
-      var b = getBlockForWeek(w);
-      if (!b || !b.esd) return '<td style="min-width:'+cellW+'px;max-width:'+cellW+'px;padding:1px;border:1px solid rgba(255,255,255,0.03);"></td>';
-      var pct = b.esd[qi]||0;
-      return '<td style="min-width:'+cellW+'px;max-width:'+cellW+'px;padding:1px;border:1px solid rgba(255,255,255,0.03);" title="'+pct+'%">'
-        +(pct>0?'<div style="height:8px;border-radius:2px;background:'+ESD_COLORS[qi]+';opacity:'+(0.3+pct/100*0.7).toFixed(2)+';width:'+pct+'%;margin:auto;"></div>':'')+'</td>';
-    }).join('');
-    return '<tr><td '+CELL_WIDE+'>'+qual+'</td>'+cells+'</tr>';
-  }).join('');
-
-  // Section divider rows
-  function sectionHeader(label) {
-    return '<tr><td colspan="'+(weeks.length+1)+'" style="padding:3px 8px;background:rgba(255,255,255,0.04);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text3);">'+label+'</td></tr>';
-  }
-
-  var vr = ANNUAL_SETTINGS.visibleRows || {};
-  grid.innerHTML = '<table style="border-collapse:collapse;font-family:\'DM Mono\',monospace;">'
-    // Month header
-    +'<thead><tr><td '+CELL_WIDE+'></td>'+monthHdrs+'</tr></thead>'
-    +'<tbody>'
-    // Weeks
-    +'<tr><td '+CELL_WIDE+'>Week</td>'+weekNums+'</tr>'
-    // Season phase
-    +(vr.seasonPhase !== false ? '<tr><td '+CELL_WIDE+'>Season Phase</td>'+phaseCells+'</tr>' : '')
-    // Block
-    +'<tr><td '+CELL_WIDE+'>Block Phase</td>'+blockCells+'</tr>'
-    // Linked Program
-    +(vr.linkedProgram !== false ? '<tr><td '+CELL_WIDE+'>Linked Program</td>'+linkCells+'</tr>' : '')
-    // Training method
-    +(vr.method !== false ? '<tr><td '+CELL_WIDE+'>Method</td>'+methodCells+'</tr>' : '')
-    // Rep scheme + Intensity
-    +(vr.repsIntensity !== false ? '<tr><td '+CELL_WIDE+'>Sets × Reps</td>'+repCells+'</tr>' : '')
-    +(vr.repsIntensity !== false ? '<tr><td '+CELL_WIDE+'>Intensity %</td>'+intCells+'</tr>' : '')
-    // Strength qualities
-    +(vr.strengthQuality !== false ? sectionHeader('Strength Quality')+strengthRows : '')
-    // Speed emphasis
-    +(vr.speedEmphasis !== false ? sectionHeader('Speed Emphasis')+speedRows : '')
-    // ESD
-    +(vr.esdEmphasis !== false ? sectionHeader('ESD Emphasis')+esdRows : '')
-    +'</tbody></table>';
-}
 
 // ── BLOCK MODAL ───────────────────────────────────────────────────────────────
 function annualAddBlock() { annualShowBlockModal(null); }
 function annualAddBlockAt(dateStr) { annualShowBlockModal(null, dateStr); }
 function annualEditBlock(id) {
+  var r = annualEditBlockCore.apply(this, arguments);
+  Hooks.emit('annual:editBlock', id);
+  return r;
+}
+function annualEditBlockCore(id) {
   var key = annualPlanKey();
   var plan = ANNUAL_PLANS[key]||{blocks:[]};
   var b = plan.blocks.find(function(b){return b.id===id;});
   if (b) annualShowBlockModal(b);
 }
 
-function annualShowBlockModal(existing, startDateStr) {
-  existing = existing || {};
-  var isEdit = !!existing.id;
+// annualShowBlockModal() lives in js/annual-plan.js — it replaced the older version that was here.
 
-  // Speed defaults
-  var spd = existing.speed || [40,30,15,10,5];
-  var esd = existing.esd   || [50,30,20];
-
-  var typeOpts = Object.entries(BLOCK_TYPES).map(function(e) {
-    return '<option value="'+e[0]+'"'+(existing.type===e[0]?' selected':'')+'>'+e[1].label+'</option>';
-  }).join('');
-
-  var progOpts = ['linear','wave','dup','block'].map(function(p) {
-    return '<option value="'+p+'"'+(existing.progression===p?' selected':'')+'>'+p.charAt(0).toUpperCase()+p.slice(1)+'</option>';
-  }).join('');
-
-  var weekOpts = [1,2,3,4,5,6,8,12,16].map(function(w) {
-    return '<option value="'+w+'"'+((existing.weeks||4)===w?' selected':'')+'>'+w+' wks</option>';
-  }).join('');
-
-  var startVal = existing.startDate || startDateStr || localISODate();
-
-  // Speed sliders HTML
-  var speedSliders = SPEED_QUALS.map(function(q,i) {
-    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">'
-      +'<div style="width:100px;font-size:10px;color:'+SPEED_COLORS[i]+';font-weight:600;">'+q+'</div>'
-      +'<input type="range" min="0" max="100" value="'+spd[i]+'" id="spd-'+i+'" oninput="annualNormalizeSliders(\'spd\',5,this,'+i+')" style="flex:1;">'
-      +'<div id="spd-'+i+'-val" style="width:32px;text-align:right;font-size:10px;color:var(--text2);font-family:\'DM Mono\',monospace;">'+spd[i]+'%</div>'
-      +'</div>';
-  }).join('');
-
-  // ESD sliders HTML
-  var esdSliders = ESD_QUALS.map(function(q,i) {
-    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">'
-      +'<div style="width:100px;font-size:10px;color:'+ESD_COLORS[i]+';font-weight:600;">'+q+'</div>'
-      +'<input type="range" min="0" max="100" value="'+esd[i]+'" id="esd-'+i+'" oninput="annualNormalizeSliders(\'esd\',3,this,'+i+')" style="flex:1;">'
-      +'<div id="esd-'+i+'-val" style="width:32px;text-align:right;font-size:10px;color:var(--text2);font-family:\'DM Mono\',monospace;">'+esd[i]+'%</div>'
-      +'</div>';
-  }).join('');
-
-  var modal = document.createElement('div');
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
-  modal.innerHTML = '<div style="background:#1a1f2e;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:22px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;">'
-    +'<div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:14px;">'+(isEdit?'Edit Block':'Add Block')+'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">'
-    +'<div><label style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:3px;">Block Type</label>'
-    +'<select id="ab-type" style="width:100%;background:#0d1117;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px 8px;color:#fff;font-size:12px;">'+typeOpts+'</select></div>'
-    +'<div><label style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:3px;">Progression</label>'
-    +'<select id="ab-prog" style="width:100%;background:#0d1117;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px 8px;color:#fff;font-size:12px;">'+progOpts+'</select></div>'
-    +'<div><label style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:3px;">Start Date</label>'
-    +'<input type="date" id="ab-start" value="'+startVal+'" style="width:100%;background:#0d1117;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px 8px;color:#fff;font-size:12px;box-sizing:border-box;"></div>'
-    +'<div><label style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:3px;">Duration</label>'
-    +'<select id="ab-weeks" style="width:100%;background:#0d1117;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px 8px;color:#fff;font-size:12px;">'+weekOpts+'</select></div>'
-    +'</div>'
-    +(isEdit ? (
-      '<div style="margin-bottom:12px;padding:10px;border-radius:6px;background:'+(existing.linkedProgramId?'rgba(34,197,94,0.08)':'rgba(255,255,255,0.03)')+';border:1px solid '+(existing.linkedProgramId?'rgba(34,197,94,0.25)':'rgba(255,255,255,0.08)')+';display:flex;align-items:center;justify-content:space-between;gap:10px;">'
-      +'<div style="font-size:11px;color:'+(existing.linkedProgramId?'#4ade80':'var(--text3)')+';">'+(existing.linkedProgramId?((typeof alIsStale==='function'&&alIsStale(existing,(document.getElementById('annual-athlete')||{}).value||''))?('⚠️ "'+existing.linkedProgramName+'" was deleted — relink'):('🔗 Linked: '+existing.linkedProgramName)):'No program linked — this block shows a generic projection')+'</div>'
-      +'<button onclick="annualLinkProgramModal(\''+existing.id+'\')" style="padding:5px 10px;background:rgba(96,165,250,0.15);border:1px solid rgba(96,165,250,0.4);border-radius:5px;color:#60a5fa;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">'+(existing.linkedProgramId?'Change':'Link Program')+'</button>'
-      +'</div>'
-      +(existing.linkedProgramId ? '' :
-        '<button onclick="annualStartProgramForBlock(\''+existing.id+'\')" style="width:100%;margin-bottom:12px;padding:9px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:6px;color:#f59e0b;font-size:12px;font-weight:700;cursor:pointer;">🚀 Start Program for This Block</button>'
-      )
-    ) : '')
-    // Speed sliders
-    +'<div style="margin-bottom:12px;">'
-    +'<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Speed Emphasis <span id="spd-total" style="color:#f59e0b;">'+spd.reduce(function(a,b){return a+b;},0)+'%</span></div>'
-    +speedSliders+'</div>'
-    // ESD sliders
-    +'<div style="margin-bottom:14px;">'
-    +'<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">ESD Emphasis <span id="esd-total" style="color:#22c55e;">'+esd.reduce(function(a,b){return a+b;},0)+'%</span></div>'
-    +esdSliders+'</div>'
-    // Notes
-    +'<div style="margin-bottom:14px;"><label style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:3px;">Notes</label>'
-    +'<input type="text" id="ab-notes" value="'+(existing.notes||'')+'" placeholder="Optional..." style="width:100%;background:#0d1117;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px 8px;color:#fff;font-size:12px;box-sizing:border-box;"></div>'
-    // Buttons
-    +'<div style="display:flex;gap:8px;justify-content:flex-end;">'
-    +(isEdit?'<button id="ab-del" style="padding:7px 14px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);border-radius:6px;color:#ef4444;font-size:12px;cursor:pointer;">Delete</button>':'')
-    +'<button id="ab-cancel" style="padding:7px 14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#94a3b8;font-size:12px;cursor:pointer;">Cancel</button>'
-    +'<button id="ab-save" style="padding:7px 18px;background:#6366f1;border:none;border-radius:6px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Save Block</button>'
-    +'</div></div>';
-
-  document.body.appendChild(modal);
-
-  modal.querySelector('#ab-save').onclick = function() {
-    var type   = modal.querySelector('#ab-type').value;
-    var prog   = modal.querySelector('#ab-prog').value;
-    var start  = modal.querySelector('#ab-start').value;
-    var weeks  = parseInt(modal.querySelector('#ab-weeks').value)||4;
-    var notes  = modal.querySelector('#ab-notes').value;
-    var startD = new Date(start+'T12:00:00');
-    var endD   = new Date(startD); endD.setDate(endD.getDate()+weeks*7-1);
-    // Read sliders
-    var spdVals = SPEED_QUALS.map(function(_,i){ return parseInt(modal.querySelector('#spd-'+i).value)||0; });
-    var esdVals = ESD_QUALS.map(function(_,i){ return parseInt(modal.querySelector('#esd-'+i).value)||0; });
-    var planKey = annualPlanKey();
-    ANNUAL_PLANS[planKey] = ANNUAL_PLANS[planKey]||{blocks:[]};
-    var b = { id:existing.id||'blk_'+Date.now(), type:type, progression:prog,
-              startDate:start, endDate:isoDate(endD),
-              weeks:weeks, notes:notes, speed:spdVals, esd:esdVals,
-              linkedProgramId: existing.linkedProgramId, linkedProgramName: existing.linkedProgramName };
-    if (isEdit) {
-      var idx = ANNUAL_PLANS[planKey].blocks.findIndex(function(x){return x.id===existing.id;});
-      if (idx>=0) ANNUAL_PLANS[planKey].blocks[idx]=b;
-    } else {
-      ANNUAL_PLANS[planKey].blocks.push(b);
-    }
-    saveAnnualData();
-    modal.remove();
-    renderAnnualPlan();
-  };
-  if (isEdit && modal.querySelector('#ab-del')) {
-    modal.querySelector('#ab-del').onclick = function() {
-      if (!confirm('Delete this block?')) return;
-      var planKey = annualPlanKey();
-      ANNUAL_PLANS[planKey].blocks = ANNUAL_PLANS[planKey].blocks.filter(function(x){return x.id!==existing.id;});
-      saveAnnualData(); modal.remove(); renderAnnualPlan();
-    };
-  }
-  modal.querySelector('#ab-cancel').onclick = function(){modal.remove();};
-  modal.addEventListener('click', function(e){if(e.target===modal)modal.remove();});
-}
 
 // ── Link a saved Program Builder program to an Annual Plan block ────────────
 // This is what makes the calendar's Sets×Reps / Intensity rows real instead of
@@ -594,49 +238,8 @@ function annualStartProgramForBlockCore(blockId) {
   }, 100);
 }
 
-function annualLinkProgramModal(blockId) {
-  var key  = annualPlanKey();
-  var plan = ANNUAL_PLANS[key];
-  var b    = plan && plan.blocks.find(function(x){ return x.id === blockId; });
-  if (!b) return;
+// annualLinkProgramModal() lives in js/annual-link.js — it replaced the older version that was here.
 
-  var athlete = (document.getElementById('annual-athlete')||{}).value || '';
-  var athletePrograms = (typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : [])
-    .filter(function(p){ return p && p.id && !p.isTemplate && p.athlete === athlete; });
-
-  var modal = document.createElement('div');
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
-
-  if (!athletePrograms.length) {
-    modal.innerHTML = '<div style="background:#1a1f2e;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:22px;width:380px;max-width:95vw;">'
-      + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:8px;">🔗 Link Program</div>'
-      + '<div style="font-size:12px;color:var(--text3);margin-bottom:16px;">No saved programs for '+athlete+' yet. Build and save one in Program Builder first, then come back and link it here.</div>'
-      + '<div style="display:flex;justify-content:flex-end;"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="padding:7px 14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#94a3b8;font-size:12px;cursor:pointer;">Close</button></div>'
-      + '</div>';
-    document.body.appendChild(modal);
-    modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
-    return;
-  }
-
-  var options = '<option value="">— Unlink —</option>' + athletePrograms.map(function(p) {
-    return '<option value="'+p.id+'"'+(String(b.linkedProgramId)===String(p.id)?' selected':'')+'>'+p.name+'</option>';
-  }).join('');
-
-  modal.innerHTML = '<div style="background:#1a1f2e;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:22px;width:420px;max-width:95vw;">'
-    + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;">🔗 Link Program to Block</div>'
-    + '<div style="font-size:11px;color:var(--text3);margin-bottom:16px;">'+((BLOCK_TYPES[b.type]||{}).label||b.type)+' · '+b.startDate+' → '+b.endDate+'</div>'
-    + '<div style="margin-bottom:14px;">'
-    + '<label style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Program (for '+athlete+')</label>'
-    + '<select id="ap-link-sel" style="width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:8px 10px;color:var(--text);font-size:13px;">'+options+'</select></div>'
-    + '<div style="font-size:11px;color:var(--text2);background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);border-radius:6px;padding:10px;margin-bottom:14px;">Once linked, this block\'s Sets×Reps and Intensity rows will pull the program\'s actual per-week prescription (matched by week number) instead of the generic phase projection.</div>'
-    + '<div style="display:flex;gap:8px;justify-content:flex-end;">'
-    + '<button onclick="this.closest(\'div[style*=fixed]\').remove()" style="padding:8px 14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#94a3b8;font-size:12px;cursor:pointer;">Cancel</button>'
-    + '<button onclick="annualConfirmLinkProgram(\''+blockId+'\', this)" style="padding:8px 18px;background:#22c55e;border:none;border-radius:6px;color:#000;font-size:12px;font-weight:700;cursor:pointer;">Save</button>'
-    + '</div></div>';
-
-  document.body.appendChild(modal);
-  modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
-}
 
 function annualConfirmLinkProgram(blockId, btn) {
   var key  = annualPlanKey();
@@ -815,27 +418,8 @@ function annualDeleteType(key) {
   showStatus('🗑 Deleted phase type "'+t.label+'"');
 }
 
-// ── Visible Rows panel ───────────────────────────────────────────────────────
-function annualRenderRowsPanel() {
-  var panel = document.getElementById('as-panel-rows');
-  if (!panel) return;
-  var options = [
-    {key:'seasonPhase',     label:'Season Phase bar'},
-    {key:'linkedProgram',   label:'Linked Program row'},
-    {key:'method',          label:'Training Method row'},
-    {key:'repsIntensity',   label:'Sets × Reps / Intensity % rows'},
-    {key:'strengthQuality', label:'Strength Quality section'},
-    {key:'speedEmphasis',   label:'Speed Emphasis section'},
-    {key:'esdEmphasis',     label:'ESD Emphasis section'},
-  ];
-  panel.innerHTML = '<div style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Week and Block Phase rows are always shown. Toggle everything else on or off.</div>'
-    + options.map(function(o) {
-      var checked = ANNUAL_SETTINGS.visibleRows[o.key] !== false;
-      return '<label style="display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;font-size:12px;color:#fff;">'
-        + '<input type="checkbox" '+(checked?'checked':'')+' onchange="annualToggleRowSetting(\''+o.key+'\', this.checked)">'
-        + o.label + '</label>';
-    }).join('');
-}
+// annualRenderRowsPanel() lives in js/annual-plan.js — it replaced the older version that was here.
+
 
 function annualToggleRowSetting(key, checked) {
   ANNUAL_SETTINGS.visibleRows[key] = checked;
@@ -1071,12 +655,6 @@ function extractPct(loadStr) {
   return m ? parseFloat(m[1]) : null;
 }
 
-// Load modifier by readiness
-function loadMod(readiness) {
-  if (readiness === 'green') return 1.0;
-  if (readiness === 'yellow') return 0.80;
-  return 0.0; // red = bodyweight/recovery only
-}
 
 // Volume modifier by readiness
 function volMod(readiness) {

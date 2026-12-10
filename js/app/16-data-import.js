@@ -373,6 +373,11 @@ function jumpRows(name, type) {
   return out.sort(function (a, b) { return safeParseDate(a.date) - safeParseDate(b.date); });
 }
 function rebuildCMJTrends() {
+  var r = rebuildCMJTrendsCore.apply(this, arguments);
+  Hooks.emit('data:cmjTrends');
+  return r;
+}
+function rebuildCMJTrendsCore() {
   // Rebuild each player's cmjTrends from importedData.cmj + importedData.abcmj
   // so real data is always used, overriding any hardcoded placeholder values
   Object.keys(PLAYERS).forEach(name => {

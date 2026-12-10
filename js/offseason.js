@@ -204,10 +204,7 @@ async function ofFixDupes(athlete) {
 
 // ── Inbox items: block ending, new home test ─────────────────────────────────
 (function () {
-  if (typeof inboxItems === 'function') {
-    var _i = inboxItems;
-    inboxItems = function () {
-      var items = _i.apply(this, arguments);
+  Hooks.transform('inbox:items', function (items) {
       try {
         var names = {}; (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) { names[r.athlete] = 1; });
         Object.keys(names).forEach(function (n) {
@@ -221,12 +218,8 @@ async function ofFixDupes(athlete) {
         });
       } catch (e) { console.warn('[offseason inbox]', e); }
       return items;
-    };
-  }
-  if (typeof renderInbox === 'function') {
-    var _r = renderInbox;
-    renderInbox = function () { var x = _r.apply(this, arguments); try { renderRosterBoard(); } catch (e) { console.warn('[roster board]', e); } return x; };
-  }
+  }, 'off-season · block ending, home tests');
+  Hooks.on('inbox:rendered', renderRosterBoard, 'roster board');
   // Next-block send: Week 1 defaults to the Monday after his current block
   Hooks.on('pb:pushModal', function (progId) {
     var p = (SAVED_PROGRAMS || []).find(function (x) { return String(x.id) === String(progId); });

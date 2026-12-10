@@ -80,10 +80,8 @@ function buildProgramLoad() {
 // Days after an athlete's last game/Statcast day come from their program logs,
 // so ACWR, strain and the status light keep working through the offseason
 // without any toggle. In-season, game data wins on every day it covers.
-var _basePlayerLoadSeries = playerLoadSeries;
 var _progSeriesCache = {};
-playerLoadSeries = function (name) {
-  var base = _basePlayerLoadSeries(name);
+Hooks.transform('load:series', function (base, name) {
   var prog = PROGRAM_LOAD[name];
   if (!prog) return base;
   var sig = base.sig + '#p' + PROGRAM_LOAD_VER;
@@ -104,7 +102,7 @@ playerLoadSeries = function (name) {
   c = { byDay: byDay, first: first, last: last, sig: sig, programDays: added, programFrom: fromDay };
   _progSeriesCache[name] = c;
   return c;
-};
+}, 'program-log days after his last game');
 // Workload tab: run stream from the full series (games + logged running), lift stream from logged sets
 function wlAutoRunLogs(name) {
   var s = playerLoadSeries(name), out = [];
@@ -873,6 +871,9 @@ var INBOX_FILTER = 'open';
 function saveInboxDone() { lsSave(INBOX_DONE_KEY, JSON.stringify(INBOX_DONE), 'Inbox checkmarks'); }
 function exNameAt(pb, wi, di, bi, ei) { var b = ((pb.weekData[wi] || {}).days || [])[di]; b = b && b.blocks && b.blocks[bi]; var e = b ? TC.namedExs(b)[ei] : null; return e ? e.name : 'exercise'; }
 function inboxItems() {
+  return Hooks.run('inbox:items', inboxItemsCore.apply(this, arguments));
+}
+function inboxItemsCore() {
   var items = [], today = TC.localISO(), since = new Date(); since.setDate(since.getDate() - 21);
   var sinceISO = TC.localISO(since);
   PROGRAM_ROWS.forEach(function (row) {
@@ -938,6 +939,11 @@ function updateInboxBadge() {
   el.style.cssText = n.length ? 'margin-left:6px;font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px;background:' + (urgent ? 'var(--red)' : 'rgba(255,255,255,0.12)') + ';color:#fff;' : 'display:none;';
 }
 function renderInbox() {
+  var r = renderInboxCore.apply(this, arguments);
+  Hooks.emit('inbox:rendered');
+  return r;
+}
+function renderInboxCore() {
   var el = document.getElementById('inbox-body'); if (!el) return;
   var all = inboxItems();
   var list = all.filter(function (i) { return INBOX_FILTER === 'all' ? true : INBOX_FILTER === 'done' ? INBOX_DONE[i.id] : !INBOX_DONE[i.id]; });

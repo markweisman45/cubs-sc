@@ -78,14 +78,31 @@ function saveFailed(what, err, key) {
   var full = err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''));
   var msg = '⚠ Couldn\'t save ' + what + (full ? ' — this browser\'s storage is full.' : (err && err.message ? ' — ' + err.message : '.'))
     + ' Your change is still on screen; nothing was lost yet. Try again, or use ☁ Sync / Export Data.';
+  storageNotice(msg, 'error');
+}
+// A notice in the bottom-right corner that stays until dismissed. tone: 'error' (red) or 'warn' (amber)
+function storageNotice(msg, tone) {
+  if (typeof document === 'undefined' || !document.body) return;
+  var c = tone === 'warn' ? ['#3b2a0d', '#f59e0b', '#fde68a', '#fcd34d'] : ['#3b0d0d', '#ef4444', '#fecaca', '#fca5a5'];
   var box = document.getElementById('save-error-toast');
   if (!box) {
     box = document.createElement('div'); box.id = 'save-error-toast'; box.setAttribute('role', 'alert');
-    box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:100001;max-width:420px;padding:12px 36px 12px 14px;border-radius:10px;background:#3b0d0d;border:1px solid #ef4444;color:#fecaca;font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.5);';
     document.body.appendChild(box);
   }
-  box.innerHTML = '<button onclick="this.parentNode.remove()" title="Dismiss" style="position:absolute;top:6px;right:8px;background:none;border:none;color:#fca5a5;font-size:16px;cursor:pointer;">×</button><div></div>';
+  box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:100001;max-width:420px;padding:12px 36px 12px 14px;border-radius:10px;background:' + c[0] + ';border:1px solid ' + c[1] + ';color:' + c[2] + ';font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.5);';
+  box.innerHTML = '<button onclick="this.parentNode.remove()" title="Dismiss" style="position:absolute;top:6px;right:8px;background:none;border:none;color:' + c[3] + ';font-size:16px;cursor:pointer;">×</button><div></div>';
   box.lastChild.textContent = msg;
+}
+// Cloud size check (Dec 2026: whole database 25 MB of the 500 MB free plan; My Programs ~0.3 MB).
+// Any one synced item past 3 MB is the point to split it into smaller records — say so once.
+var SYNC_SIZE_WARN = 3 * 1024 * 1024;
+var _syncSizeWarned = {};
+function syncSizeCheck(key, value) {
+  if (!value || value.length < SYNC_SIZE_WARN || _syncSizeWarned[key]) return;
+  _syncSizeWarned[key] = 1;
+  var mb = (value.length / 1048576).toFixed(1);
+  console.warn('[sync] ' + key + ' is ' + mb + ' MB');
+  storageNotice('ℹ "' + key + '" is now ' + mb + ' MB in the cloud. Everything still saves — but it\'s time to split it into smaller records so pages keep loading fast. (Ask Claude: "split ' + key + '".)', 'warn');
 }
 
 var _origLSSet = Storage.prototype.setItem;

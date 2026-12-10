@@ -21,6 +21,9 @@ var YG_RANK = { Restore: 0, Build: 1, Hold: 2, Maintain: 3 };
 var YG_COL = { Restore: '#fbbf24', Build: '#22c55e', Maintain: '#93c5fd', Hold: '#f472b6' };
 function ygNormAt(k, grp, p) { var q = typeof MLB_NORMS !== 'undefined' && MLB_NORMS[k] && MLB_NORMS[k][grp]; if (!q) return null; var i = [5, 25, 50, 75, 95].indexOf(p); return i >= 0 ? q[i] : null; }
 function yrSuggest(name) {
+  return Hooks.run('yr:suggest', yrSuggestCore(name) || [], name);
+}
+function yrSuggestCore(name) {
   var ys = yrYears(), cy = ys[2], grp = typeof mlbAutoGroup === 'function' ? mlbAutoGroup(name) : 'g2';
   var sv = typeof VA !== 'undefined' && VA.data && VA.data.rows ? VA.data.rows.find(function (x) { return x.roster === name; }) : null;
   var age = sv && sv.age;
@@ -125,12 +128,8 @@ function yrUseSug(i) {
   alert('All 10 target rows are full — clear one first.');
 }
 // Show suggestions inside the note editor, under the target rows
-(function () {
-  if (typeof yrNote !== 'function') return;
-  var _n = yrNote;
-  yrNote = function (name, y) {
-    var h = _n.apply(this, arguments), mark = '<div style="display:flex;gap:8px;margin-top:8px;align-items:center;"><button onclick="yrSaveNote(false)"';
-    var i = h.indexOf(mark);
-    return i >= 0 ? h.slice(0, i) + yrSugHTML(name) + h.slice(i) : h;
-  };
-})();
+Hooks.transform('yr:noteHTML', function (h, name) {
+  var mark = '<div style="display:flex;gap:8px;margin-top:8px;align-items:center;"><button onclick="yrSaveNote(false)"';
+  var i = h.indexOf(mark);
+  return i >= 0 ? h.slice(0, i) + yrSugHTML(name) + h.slice(i) : h;
+}, 'goal suggestions');
