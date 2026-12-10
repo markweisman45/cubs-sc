@@ -251,19 +251,6 @@ var CMJ_OVERLAY_METRIC_DEFS = {
 var CMJ_OVERLAY_TYPE = 'CMJ';
 var CMJ_OVERLAY_METRICS = ['jump', 'ppbm']; // default selection
 
-function cmjSetOverlayType(type) {
-  CMJ_OVERLAY_TYPE = type;
-  ['CMJ','ABCMJ'].forEach(function(t) {
-    var b = document.getElementById('cmj-overlay-type-' + t);
-    if (!b) return;
-    var active = t === type;
-    b.style.background = active ? 'rgba(59,122,196,0.15)' : 'transparent';
-    b.style.color = active ? 'var(--cubs-light-blue)' : 'var(--text3)';
-    b.style.fontWeight = active ? '700' : '400';
-    b.style.borderColor = active ? 'rgba(59,122,196,0.4)' : 'var(--border2)';
-  });
-  if (PLAYERS[currentPlayer]) renderAllCharts(PLAYERS[currentPlayer]);
-}
 
 function cmjToggleOverlayMetric(key) {
   var i = CMJ_OVERLAY_METRICS.indexOf(key);
@@ -463,7 +450,6 @@ function normalizeName(n) {
 }
 
 const ROSTER_NAMES = () => Object.keys(PLAYERS);
-const PITCHERS_LIST = () => [];
 const POSITION_PLAYERS_LIST = () => Object.keys(PLAYERS);
 
 function findRosterMatch(name) {
@@ -823,7 +809,6 @@ async function handleStatcastUploadBatch(input) {
   // Refresh anything currently on screen that depends on this data
   buildPlayerList();
   renderDashboard();
-  if (typeof buildTeamList === 'function') buildTeamList();
   if (typeof showStatus === 'function') showStatus('✅ Batch import complete — ' + totalRecords + ' records merged');
 }
 
@@ -1150,35 +1135,7 @@ function applyHittingData() {
   renderDashboard();
 }
 
-// ════════════════════════════════
-// MANUAL ENTRY — PITCHERS
-// ════════════════════════════════
-function addPitcherRow(data={}) {
-  const container = document.getElementById('manualPitcherRows');
-  if (!container) return; // pitcher section removed
-  const id = Date.now();
-  const pitcherOpts = PITCHERS_LIST().map(n=>`<option value="${n}" ${data.pitcher===n?'selected':''}>${n}</option>`).join('');
-  const div = document.createElement('div');
-  div.id = 'prow-'+id;
-  div.style.cssText = 'display:grid;grid-template-columns:160px 120px 100px 100px 100px 130px 80px;gap:10px;align-items:center;margin-bottom:8px;';
-  div.innerHTML = `
-    <select class="control-select" style="font-size:12px;padding:7px 10px;">${pitcherOpts}</select>
-    <input class="control-input" type="date" value="${data.date||localISODate()}" style="font-size:12px;padding:7px 10px;">
-    <input class="control-input" type="number" placeholder="Avg mph" step="0.1" value="${data.avgVelo||''}" style="font-size:12px;padding:7px 10px;">
-    <input class="control-input" type="number" placeholder="Max mph" step="0.1" value="${data.maxVelo||''}" style="font-size:12px;padding:7px 10px;">
-    <input class="control-input" type="number" placeholder="Count" step="1" value="${data.pitchCount||''}" style="font-size:12px;padding:7px 10px;">
-    <select class="control-select" style="font-size:12px;padding:7px 10px;">
-      <option value="start" ${data.type==='start'?'selected':''}>Start</option>
-      <option value="bullpen" ${data.type==='bullpen'?'selected':''}>Bullpen</option>
-      <option value="live_bp" ${data.type==='live_bp'?'selected':''}>Live BP</option>
-      <option value="flat_ground" ${data.type==='flat_ground'?'selected':''}>Flat Ground</option>
-      <option value="rehab" ${data.type==='rehab'?'selected':''}>Rehab</option>
-    </select>
-    <button onclick="document.getElementById('prow-${id}').remove()" style="background:rgba(239,68,68,0.1);border:none;border-radius:6px;padding:7px 10px;color:var(--red);cursor:pointer;font-size:12px;">✕</button>`;
-  container.appendChild(div);
-}
 
-function applyPitcherData() { /* pitcher section removed */ }
 function clearAllImportedData() {
   if (!confirm('Reset all imported data? This clears CMJ, statcast, hitting, and wellness data and reloads the page. 1RM, coach notes, and the exercise library are preserved.')) return;
   importedData = { cmj:{}, abcmj:{}, statcast:{}, hitting:{} };

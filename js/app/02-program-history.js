@@ -161,36 +161,6 @@ function dropProgram() {
 // ── EDIT ATHLETE PROGRAM ─────────────────────────────────────
 let _editingProgId = null;
 
-function editAthleteProgram(id) {
-  const progs = athletePrograms[currentPlayer] || [];
-  const prog  = progs.find(p => p.id === id);
-  if (!prog) return;
-
-  _editingProgId = id;
-
-  document.getElementById('edit-prog-name').value  = prog.name  || '';
-  document.getElementById('edit-prog-notes').value = prog.notes || '';
-
-  const typeSel  = document.getElementById('edit-prog-type');
-  const phaseSel = document.getElementById('edit-prog-phase');
-  if (typeSel)  typeSel.value  = prog.type  || 'Session';
-  if (phaseSel) phaseSel.value = prog.phase || 'In-Season';
-
-  // Load content into both views
-  const rendered = document.getElementById('edit-prog-rendered');
-  const raw      = document.getElementById('edit-prog-raw');
-  const isHTML   = (prog.content || '').trim().startsWith('<');
-
-  if (rendered) {
-    rendered.innerHTML = isHTML ? prog.content
-      : '<pre style="font-family:DM Mono,monospace;font-size:11px;white-space:pre-wrap;">' + prog.content + '</pre>';
-  }
-  if (raw) raw.value = prog.content || '';
-
-  // Default to rendered view
-  editProgToggleView('rendered');
-  openModal('editProgramModal');
-}
 
 function editProgToggleView(view) {
   const rendered    = document.getElementById('edit-prog-rendered');

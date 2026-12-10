@@ -1896,14 +1896,10 @@ function switchProgTab(tab, btn) {
   document.querySelectorAll('.prog-tab').forEach(t => { t.style.display='none'; t.classList.remove('active'); });
   document.querySelectorAll('#page-program .tab-btn').forEach(b => b.classList.remove('active'));
   const el = document.getElementById('prog-tab-'+tab);
-  if (el) { el.style.display = (tab==='grid') ? 'flex' : 'block'; el.classList.add('active'); }
+  if (el) { el.style.display = 'block'; el.classList.add('active'); }
   if (btn && btn.classList) btn.classList.add('active');
   if (tab === 'library') renderLibrary();
   if (tab === '1rm') render1RMTable();
-  if (tab === 'session') { calcLoad(); initTemplateContextDropdown(); }
-  if (tab === 'grid' || tab === 'perio') initTemplateContextDropdown();
-  if (tab === 'grid') initGridBuilder();
-  if (tab === 'perio') initPeriodization();
   if (tab === 'rtp') { if (!_rtpInited) { rtpInit(); _rtpInited = true; } else { rtpRenderLists(); } }
   if (tab === 'workload') { wlInit(); }
   if (tab === 'annual') { initAnnualPlan(); }

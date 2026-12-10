@@ -492,50 +492,6 @@ function swAthleteChanged() {
   populateScheduleWorkoutProgramPicker();
 }
 
-function viewAthleteProgramInline(progId, athlete) {
-  var all  = Object.values(athletePrograms).flat();
-  var prog = all.find(function(p) { return p.id === progId; });
-  if (!prog) return;
-
-  var existing = document.getElementById('cal-prog-view-modal');
-  if (existing) existing.remove();
-
-  var modal = document.createElement('div');
-  modal.id = 'cal-prog-view-modal';
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
-  modal.onclick = function(e) { if (e.target===modal) modal.remove(); };
-
-  var box = document.createElement('div');
-  box.style.cssText = 'background:var(--bg2);border:1px solid var(--border);border-radius:12px;width:100%;max-width:720px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;';
-
-  var hdr = document.createElement('div');
-  hdr.style.cssText = 'padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;';
-  hdr.innerHTML = '<div><div style="font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:1px;">' + prog.name + '</div>' +
-    '<div style="font-size:10px;color:var(--text3);font-family:DM Mono,monospace;margin-top:2px;">' + athlete + ' · ' + (prog.type||'') + ' · ' + (prog.phase||'') + '</div></div>' +
-    '<button style="background:none;border:none;color:var(--text3);font-size:20px;cursor:pointer;" id="cal-prog-close-btn">✕</button>';
-  box.appendChild(hdr);
-
-  var body = document.createElement('div');
-  body.style.cssText = 'flex:1;overflow-y:auto;padding:16px 18px;';
-  var isHTML = (prog.content||'').trim().startsWith('<');
-  body.innerHTML = isHTML ? prog.content : '<pre style="font-family:DM Mono,monospace;font-size:11px;white-space:pre-wrap;color:var(--text);">' + prog.content + '</pre>';
-  box.appendChild(body);
-
-  var ftr = document.createElement('div');
-  ftr.style.cssText = 'padding:10px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-shrink:0;';
-  ftr.innerHTML = '<button onclick="printAthleteProgram(\'' + progId + '\')" style="background:rgba(255,255,255,0.08);border:1px solid var(--border);border-radius:6px;padding:7px 14px;color:var(--text2);font-size:12px;cursor:pointer;">🖨 Print</button>';
-  var doneBtn = document.createElement('button');
-  doneBtn.style.cssText = 'background:var(--blue);border:none;border-radius:6px;padding:7px 16px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;';
-  doneBtn.textContent = 'Done';
-  doneBtn.onclick = function() { modal.remove(); };
-  ftr.appendChild(doneBtn);
-  box.appendChild(ftr);
-
-  modal.appendChild(box);
-  document.body.appendChild(modal);
-
-  document.getElementById('cal-prog-close-btn').onclick = function() { modal.remove(); };
-}
 
 
 function scheduleWorkout() {
@@ -577,13 +533,6 @@ function scheduleWorkout() {
   setTimeout(()=>{ msg.textContent=''; closeModal('scheduleWorkoutModal'); renderCalendar(); }, 1000);
 }
 
-function scheduleFromLibrary(id) {
-  populateScheduleWorkoutProgramPicker();
-  document.getElementById('sw-date').value = dateKey(new Date());
-  document.getElementById('sw-program-select').value = id;
-  setWorkoutSource('saved', document.getElementById('sw-src-saved'));
-  openModal('scheduleWorkoutModal');
-}
 
 
 // ══════════════════════════════════════════════

@@ -71,15 +71,6 @@ const DAY_TYPES = {
 };
 
 
-// Weekly volume/intensity progression per week number
-const WEEK_PROGRESSIONS = [
-  { label:'Loading',       ballPct:80, primPct:80, accPct:75, volMult:1.0 },
-  { label:'Accumulation',  ballPct:83, primPct:83, accPct:78, volMult:1.1 },
-  { label:'Intensification',ballPct:87,primPct:87, accPct:82, volMult:1.05 },
-  { label:'Deload',        ballPct:65, primPct:65, accPct:60, volMult:0.6 },
-  { label:'Peak',          ballPct:90, primPct:90, accPct:85, volMult:1.0 },
-  { label:'Deload',        ballPct:60, primPct:60, accPct:55, volMult:0.55 },
-];
 
 
 

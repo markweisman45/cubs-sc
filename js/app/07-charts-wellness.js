@@ -517,108 +517,14 @@ function renderAllCharts(p) {
   ]},options:{...cloneOpts(),plugins:{...cloneOpts().plugins,legend:{display:true,labels:{color:C.text2,font:{family:'DM Mono',size:10}}}}}});
 
   // ── Swing Workload 30-day chart
-  renderSwingWorkloadChart();
 }
 
 // ══════════════════════════════════════════════
 // WELLNESS
 // ══════════════════════════════════════════════
 
-function renderSwingWorkloadChart() {
-  const canvas = document.getElementById('swingWorkloadChart');
-  if (!canvas) return;
-
-  const SWING_NUM = { low:1, normal:2, high:3, extreme:4 };
-  const SWING_COLORS = { 1:'#3B7AC4', 2:'#22c55e', 3:'#f59e0b', 4:'#ef4444' };
-
-  // Build 30-day window
-  const today = new Date();
-  const labels = [];
-  const data   = [];
-  const pointColors = [];
-  const pointRadii  = [];
-
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
-    labels.push(dateStr);
-
-    const entry = (wellnessLog[currentPlayer] || []).find(w => w.date === dateStr);
-    const swVal = entry && entry.swingWorkload ? SWING_NUM[entry.swingWorkload] : null;
-    data.push(swVal);
-    pointColors.push(swVal ? SWING_COLORS[swVal] : 'transparent');
-    pointRadii.push(swVal ? 8 : 0);
-  }
-
-  const C = getCSSColors ? getCSSColors() : { text2:'rgba(255,255,255,0.5)', bg2:'#111318' };
-
-  mkChart('swingWorkloadChart', {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [{
-        label: 'Swing Workload',
-        data,
-        backgroundColor: data.map(v => ({
-          1:'rgba(59,122,196,0.7)',
-          2:'rgba(34,197,94,0.7)',
-          3:'rgba(245,158,11,0.7)',
-          4:'rgba(239,68,68,0.7)',
-        }[v] || 'transparent')),
-        borderColor: data.map(v => ({
-          1:'#3B7AC4', 2:'#22c55e', 3:'#f59e0b', 4:'#ef4444',
-        }[v] || 'transparent')),
-        borderWidth: 1,
-        borderRadius: 4,
-      }],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: function(ctx) {
-              return { 1:'📉 Low', 2:'⚾ Normal', 3:'📈 High', 4:'🔥 Extreme' }[ctx.raw] || '';
-            }
-          }
-        }
-      },
-      scales: {
-        x: { ticks: { color:'rgba(255,255,255,0.4)', font:{ family:'DM Mono', size:9 }, maxRotation:45 }, grid: { display:false } },
-        y: {
-          min: 0.5, max: 4.5,
-          ticks: {
-            color: 'rgba(255,255,255,0.5)',
-            font: { family:'DM Mono', size:10 },
-            stepSize: 1,
-            callback: function(v) {
-              return { 1:'📉 Low', 2:'⚾ Normal', 3:'📈 High', 4:'🔥 Extreme' }[v] || '';
-            }
-          },
-          grid: { color:'rgba(255,255,255,0.05)' }
-        }
-      }
-    }
-  });
-}
 
 
-function populateBWInput() {
-  // Show last known BW as a label but leave input BLANK
-  // so we don't accidentally save a pre-filled value as a manual entry
-  const latestBW = getLatestBW(currentPlayer);
-  const bwInput  = document.getElementById('bwInput');
-  const bwLabel  = document.getElementById('bwLatestLabel');
-  if (bwInput) bwInput.value = ''; // always blank — user types only if updating
-  if (bwLabel) {
-    bwLabel.textContent = latestBW
-      ? 'Last CMJ: ' + latestBW.toFixed(1) + ' lbs'
-      : 'No CMJ weight on record';
-  }
-}
 
 
 
@@ -669,30 +575,9 @@ function getAthleteStatus(playerName) {
   return Object.assign(base, { status: status, reasons: reasons });
 }
 function athleteStatusClass(status) { return status === 'GREEN' ? 'green' : status === 'RED' ? 'red' : status === 'NODATA' ? 'nodata' : 'yellow'; }
-function athleteStatusColorVar(status) { return status === 'GREEN' ? 'var(--green)' : status === 'RED' ? 'var(--red)' : status === 'NODATA' ? 'var(--text3)' : 'var(--yellow)'; }
 
-// ── SWING WORKLOAD TRACKING ───────────────────────────────────
-const SWING_VALS = { 1:'low', 2:'normal', 3:'high', 4:'extreme' };
-const SWING_DISPLAY = {
-  low:     { label:'📉 Low',     color:'var(--blue)',   pct:'16%'  },
-  normal:  { label:'⚾ Normal',  color:'var(--green)',  pct:'49%'  },
-  high:    { label:'📈 High',    color:'var(--yellow)', pct:'83%'  },
-  extreme: { label:'🔥 Extreme', color:'var(--red)',    pct:'100%' },
-};
 
-function updateSwingSlider(val) {
-  var key = SWING_VALS[val] || 'normal';
-  var sw  = SWING_DISPLAY[key];
-  var valEl  = document.getElementById('swingVal');
-  var fillEl = document.getElementById('swingFill');
-  if (valEl)  { valEl.textContent = sw.label; valEl.style.color = sw.color; }
-  if (fillEl) { fillEl.style.width = sw.pct; fillEl.style.background = sw.color; }
-}
 
-function getSwingWorkloadFromSlider() {
-  var inp = document.getElementById('swingInput');
-  return SWING_VALS[inp ? inp.value : 2] || 'normal';
-}
 
 
 

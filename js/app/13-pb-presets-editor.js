@@ -541,13 +541,6 @@ function pbRenderSessionTimeHTML(data) {
     + '</div>';
 }
 
-function pbSetExCat(bi, ei, cat) {
-  if (!PB_ACTIVE_DAY) return;
-  var day = PB_STATE.weekData[PB_ACTIVE_DAY.weekIdx].days[PB_ACTIVE_DAY.dayIdx];
-  day.blocks[bi].exercises[ei].cat = cat;
-  day.blocks[bi].exercises[ei].name = '';
-  pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
-}
 function pbSetExField(bi, ei, field, val) {
   if (!PB_ACTIVE_DAY) return;
   var day = PB_STATE.weekData[PB_ACTIVE_DAY.weekIdx].days[PB_ACTIVE_DAY.dayIdx];

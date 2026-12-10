@@ -46,37 +46,6 @@ function pbSetMode(mode) {
   }
 }
 
-function pbSaveDraft() {
-  if (!PB_STATE.weekData.length) { showStatus('⚠️ Build a program first'); return; }
-  var name = (document.getElementById('pb-program-name')||{}).value.trim();
-  if (!name) {
-    name = (pbMode==='sandbox'?'Sandbox':'') + ' ' + PB_STATE.phase + ' ' + PB_STATE.weeks + 'wk draft';
-  }
-
-  // Check if updating existing draft
-  var existingIdx = pbDrafts.findIndex(function(d){ return d.name === name; });
-  var draft = {
-    id: existingIdx >= 0 ? pbDrafts[existingIdx].id : Date.now(),
-    name: name,
-    athlete: pbMode==='sandbox' ? '(Sandbox)' : PB_STATE.athlete,
-    phase: PB_STATE.phase,
-    weeks: PB_STATE.weeks,
-    progression: PB_STATE.progression,
-    pbState: JSON.parse(JSON.stringify(PB_STATE)),
-    updated: new Date().toISOString(),
-    isDraft: true,
-  };
-
-  if (existingIdx >= 0) {
-    pbDrafts[existingIdx] = draft;
-    showStatus('✅ Draft updated: "'+name+'"');
-  } else {
-    pbDrafts.unshift(draft);
-    showStatus('✅ Draft saved: "'+name+'"');
-  }
-  savePBDrafts();
-  renderPBDrafts();
-}
 
 function pbLoadDraft(id) {
   // Coerce ID to match stored type (could be number or string)
@@ -166,19 +135,6 @@ function pbPromoteToProgram(id) {
   pbSave();
 }
 
-// "Load phase templates" button: copies your built-in phases into Saved Drafts
-function loadPhaseTemplates() {
-  if (!confirm('Load Intensification, Realization, In-Season, and Deload templates into Saved Drafts? Existing drafts are not affected.')) return;
-  var injected = 0;
-  buildPhaseTemplates().forEach(function (t) {
-    pbDrafts = pbDrafts.filter(function (d) { return d.name !== t.name; });   // replace an older copy
-    pbDrafts.unshift({ id: Date.now() + injected, name: t.name, athlete: t.athlete, pbState: t.pbState, updated: Date.now() });
-    injected++;
-  });
-  savePBDrafts();
-  renderPBDrafts();
-  showStatus('✅ Loaded ' + injected + ' phase templates — click Load & Edit on any to use');
-}
 
 // Your built-in phase templates (Intensification / Realization / In-Season / Deload),
 // built fresh each call. Used by loadPhaseTemplates and the Phase Templates library.
@@ -861,10 +817,6 @@ function pbGetCustomDeload(weeks) {
   return parseInt(val) || weeks;
 }
 
-function pbGetCustomDeloadFactor() {
-  var val = parseInt((document.getElementById('pb-deload-factor')||{}).value || 60);
-  return val / 100;
-}
 
 function pbGetDays(phase) {
   var isInseason = phase === 'inseason' || phase === 'restore';
@@ -978,14 +930,6 @@ function pbExpandSetup() {
   full.style.display = 'block';
 }
 
-function pbToggleDraftsList() {
-  var list = document.getElementById('pb-drafts-list');
-  var btn = document.getElementById('pb-drafts-toggle');
-  if (!list) return;
-  var open = list.style.display !== 'none';
-  list.style.display = open ? 'none' : 'block';
-  if (btn) btn.textContent = open ? '📂 My Drafts / Templates ▾' : '📂 My Drafts / Templates ▴';
-}
 
 function pbRenderWeekTabs() {
   var r = pbRenderWeekTabsCore();
