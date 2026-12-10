@@ -6,6 +6,7 @@
 <title>Mark Weisman S&amp;C</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="js/error-log.js?v=1"></script>
+<script src="js/app/00-hooks.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script src="js/training-core.js?v=8"></script>
 <style>
@@ -869,7 +870,8 @@ setInterval(function(){ if (document.visibilityState === 'visible') { checkForUp
   + '.chg-ok{margin-top:8px;padding:7px 14px;border-radius:100px;border:none;background:#f59e0b;color:#111;font-weight:800;font-size:12px;cursor:pointer;}';
   document.head.appendChild(st); })();
 
-function renderHero(){
+function renderHero(){ var r = renderHeroCore.apply(this, arguments); Hooks.emit('page:hero'); return r; }
+function renderHeroCore(){
   var d = PROG, dt, label;
   var sel = dayDate(S.week, S.day);
   var isToday = TODAY && TODAY.wi === S.week && TODAY.di === S.day;
@@ -894,7 +896,8 @@ function renderHero(){
 }
 // ── Tabs: 📋 Today (training, default) · 📊 Profile (KPIs, goals, home tests, speed) ──
 var TAB = 'today'; try { TAB = localStorage.getItem('ctab') === 'profile' ? 'profile' : 'today'; } catch(e) {}
-function setTab(t){
+function setTab(t){ var r = setTabCore.apply(this, arguments); Hooks.emit('page:setTab', t); return r; }
+function setTabCore(t){
   TAB = t; try { localStorage.setItem('ctab', t); } catch(e) {}
   if (t === 'profile') markProfileSeen();
   renderAll(); window.scrollTo({ top: 0 });
@@ -911,7 +914,8 @@ function profileDot(){
     return due && localStorage.getItem('cprof_day') !== localISO();   // test due — nudge once a day
   } catch(e) { return false; }
 }
-function applyTab(){
+function applyTab(){ Hooks.emit('page:beforeTab'); var r = applyTabCore.apply(this, arguments); Hooks.emit('page:tab'); return r; }
+function applyTabCore(){
   var prof = TAB === 'profile';
   var nav = document.querySelector('.nav'), ses = document.getElementById('session'), bot = document.getElementById('bottom'), bar = document.getElementById('tabbar');
   if (nav) nav.style.display = prof ? 'none' : '';
@@ -1087,7 +1091,8 @@ function dayMessagesHTML(wi, di){
   return msgs.map(function(m){ return '<div class="coach-note" style="margin:0 4px 12px;"><b>Coach:</b> ' + esc(m.text) + '</div>'; }).join('');
 }
 function blockIcon(bt){ return { speed: '⚡', mobility: '🧘', esd: '❤️', prep: '🔥' }[bt] || '🏋️'; }
-function renderSession(){
+function renderSession(){ var r = renderSessionCore.apply(this, arguments); Hooks.emit('page:session'); return r; }
+function renderSessionCore(){
   var wi = S.week, di = S.day, day = PROG.weekData[wi].days[di];
   var el = document.getElementById('session');
   if (!dayHasWork(day)) {
@@ -1533,19 +1538,15 @@ var THROW = null, THROW_LOADED = false;
       + '<div class="g"><div><b>' + a[5] + '</b><span>THROWS</span></div>' + (a[4] ? '<div><b>' + a[4] + '</b><span>PITCHES</span></div>' : '<div><b>' + Number(a[2]).toFixed(1) + '</b><span>VELO CAP</span></div>') + '<div><b>' + a[3] + '</b><span>LOAD</span></div></div>'
       + stripHTML(dt) + '</div>';
   }
-  var _rs = renderSession;
-  renderSession = function(){
-    _rs.apply(this, arguments);
+  Hooks.on('page:session', function(){
     if (!THROW_LOADED) loadThrow();
-    try {
-      var dt = dayDate(S.week, S.day); if (!dt) return;
-      var html = cardHTML(dt); if (!html) return;
-      var el = document.getElementById('session'), t = el && el.querySelector('.sess-title');
-      if (t) t.insertAdjacentHTML('afterend', html); else if (el) el.insertAdjacentHTML('afterbegin', html);
-    } catch(e) { console.warn('[throwing]', e); }
-  };
+    var dt = dayDate(S.week, S.day); if (!dt) return;
+    var html = cardHTML(dt); if (!html) return;
+    var el = document.getElementById('session'), t = el && el.querySelector('.sess-title');
+    if (t) t.insertAdjacentHTML('afterend', html); else if (el) el.insertAdjacentHTML('afterbegin', html);
+  }, 'throwing card');
 })();
 </script>
-<script src="js/ramp-athlete.js?v=1"></script>
+<script src="js/ramp-athlete.js?v=2"></script>
 </body>
 </html>

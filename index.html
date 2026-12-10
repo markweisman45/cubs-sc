@@ -1493,274 +1493,7 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
       </div>
 
       <!-- ── SESSION BUILDER ── -->
-      <div id="prog-tab-session" class="prog-tab" style="display:none;">
-
-        <!-- ── SCOPE SELECTOR ── -->
-        <div class="card section-mb">
-          <div class="card-title">📐 Program Scope</div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:0;">
-            <button class="scope-btn active" id="scope-day"  onclick="setScope('day',this)">
-              <div style="font-size:22px;margin-bottom:4px;">1️⃣</div>
-              <div style="font-weight:700;font-size:14px;">Single Session</div>
-              <div style="font-size:11px;color:var(--text2);margin-top:4px;">One day, fully detailed</div>
-            </button>
-            <button class="scope-btn" id="scope-week" onclick="setScope('week',this)">
-              <div style="font-size:22px;margin-bottom:4px;">📅</div>
-              <div style="font-weight:700;font-size:14px;">Weekly Plan</div>
-              <div style="font-size:11px;color:var(--text2);margin-top:4px;">2–7 days, full schedule</div>
-            </button>
-            <button class="scope-btn" id="scope-meso" onclick="setScope('meso',this)">
-              <div style="font-size:22px;margin-bottom:4px;">🗓</div>
-              <div style="font-weight:700;font-size:14px;">Mesocycle</div>
-              <div style="font-size:11px;color:var(--text2);margin-top:4px;">4–6 weeks, full block</div>
-            </button>
-          </div>
-        </div>
-
-        <!-- ── SHARED PARAMETERS ── -->
-        <div class="card section-mb">
-          <div class="card-title">⚙️ Parameters</div>
-          <div class="program-controls" style="grid-template-columns:repeat(4,1fr);">
-            <div class="control-group">
-              <div class="control-label">Athlete</div>
-              <select class="control-select" id="prog-athlete" onchange="onAthleteChange()">
-                <option>Nico Hoerner</option><option>Dansby Swanson</option><option>Ian Happ</option><option>Pete Crow-Armstrong</option><option>Matt Shaw</option><option>Carson Kelly</option><option>Miguel Amaya</option><option>Michael Busch</option><option>Alex Bregman</option><option>Tyrone Taylor</option><option>Seiya Suzuki</option><option>Michael Conforto</option><option>Pedro Ramirez</option><option>BJ Murray</option><option>James Triantos</option><option>Kevin Alcantara</option><option>Matthew Boyd</option><option>Colin Rea</option><option>Ben Brown</option><option>Justin Steele</option><option>Daniel Palencia</option><option>Ryan Rolison</option>
-              </select>
-            </div>
-            <div class="control-group">
-              <div class="control-label">Context</div>
-              <select class="control-select" id="prog-macro" onchange="updateDayStructure()">
-                <option value="in-season" selected>In-Season</option>
-                <option value="spring">Spring Training</option>
-                <option value="offseason">Off-Season</option>
-                <option value="rehab">Return-to-Play</option>
-              </select>
-            </div>
-            <div class="control-group">
-              <div class="control-label">Mesocycle Phase</div>
-              <select class="control-select" id="prog-meso">
-                <option value="inseason" selected>In-Season</option>
-                <option value="hyp1">Hypertrophy 1</option>
-                <option value="hyp2">Hypertrophy 2</option>
-                <option value="relstr">Relative Strength</option>
-                <option value="maxstr">Maximum Strength</option>
-                <option value="power1" selected>Power 1 (Str-Speed)</option>
-                <option value="power2">Power 2 (Spd-Str)</option>
-                <option value="power3">Power 3 (Accel)</option>
-                <option value="restore">Restoration</option>
-              </select>
-            </div>
-            <div class="control-group">
-              <div class="control-label">Readiness</div>
-              <select class="control-select" id="prog-readiness">
-                <option value="auto" selected>Auto (from dashboard)</option>
-                <option value="green">🟢 Green — Full Load</option>
-                <option value="yellow">🟡 Yellow — Modified</option>
-                <option value="red">🔴 Red — Recovery Only</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- SINGLE SESSION options -->
-          <div id="scope-opts-day" style="margin-top:14px;">
-            <div class="program-controls" style="grid-template-columns:repeat(4,1fr);">
-              <div class="control-group">
-                <div class="control-label">Session Type</div>
-                <select class="control-select" id="prog-day">
-                  <optgroup label="Strength">
-                    <option value="day1">Day 1 — Lift (Squat)</option>
-                    <option value="day2">Day 2 — Bullpen/Speed</option>
-                    <option value="day3">Day 3 — Lift (Power)</option>
-                    <option value="day4">Day 4 — Primer/Sled</option>
-                    <option value="lift1">Lift 1</option>
-                    <option value="lift2">Lift 2</option>
-                    <option value="lift3">Lift 3</option>
-                    <option value="lift4">Lift 4</option>
-                    <option value="tblift">TB Lift</option>
-                  </optgroup>
-                  <optgroup label="On-Field / Prep">
-                    <option value="primer">Primer</option>
-                    <option value="movement">Movement</option>
-                    <option value="dailyprep">Daily Prep</option>
-                    <option value="gameday">Game Day Primer</option>
-                    <option value="travel">Travel Day</option>
-                  </optgroup>
-                  <optgroup label="Speed / Conditioning">
-                    <option value="acceleration">Acceleration</option>
-                    <option value="topspeed">Top Speed</option>
-                    <option value="agility">Agility</option>
-                    <option value="baserunning">Base Running</option>
-                    <option value="esd">ESD</option>
-                  </optgroup>
-                </select>
-              </div>
-              <div class="control-group">
-                <div class="control-label">Week in Phase</div>
-                <select class="control-select" id="prog-week">
-                  <option value="1">Week 1 — Loading</option>
-                  <option value="2">Week 2 — Accumulation</option>
-                  <option value="3">Week 3 — Intensification</option>
-                  <option value="4">Week 4 — Deload</option>
-                </select>
-              </div>
-              <div class="control-group">
-                <div class="control-label">Days Since CMJ</div>
-                <select class="control-select" id="prog-cmj">
-                  <option value="0">0–1 days (fresh)</option>
-                  <option value="2">2–3 days</option>
-                  <option value="4" selected>4–6 days</option>
-                  <option value="7">7+ days (stale)</option>
-                </select>
-              </div>
-              <div class="control-group">
-                <div class="control-label">ACWR</div>
-                <select class="control-select" id="prog-acwr">
-                  <option value="low">Under 0.8 — Undertrained</option>
-                  <option value="optimal" selected>0.8–1.2 — Optimal</option>
-                  <option value="high">Over 1.2 — Overreach</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- WEEKLY options -->
-          <div id="scope-opts-week" style="display:none;margin-top:14px;">
-            <div class="program-controls" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px;">
-              <div class="control-group">
-                <div class="control-label">Training Days Per Week</div>
-                <select class="control-select" id="prog-days-per-week" onchange="updateDayStructure()">
-                  <option value="2">2 Days</option>
-                  <option value="3">3 Days</option>
-                  <option value="4" selected>4 Days</option>
-                  <option value="5">5 Days</option>
-                  <option value="6">6 Days</option>
-                  <option value="7">7 Days</option>
-                </select>
-              </div>
-              <div class="control-group">
-                <div class="control-label">Week Number</div>
-                <select class="control-select" id="prog-week-num">
-                  <option value="1" selected>Week 1</option>
-                  <option value="2">Week 2</option>
-                  <option value="3">Week 3</option>
-                  <option value="4">Week 4</option>
-                </select>
-              </div>
-              <div class="control-group">
-                <div class="control-label">ACWR</div>
-                <select class="control-select" id="prog-acwr-week">
-                  <option value="low">Under 0.8</option>
-                  <option value="optimal" selected>0.8–1.2 Optimal</option>
-                  <option value="high">Over 1.2</option>
-                </select>
-              </div>
-            </div>
-            <!-- Day structure editor -->
-            <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:var(--text3);margin-bottom:8px;">Day Structure — select session type for each training day:</div>
-            <div id="day-structure-editor" style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;"></div>
-          </div>
-
-          <!-- MESOCYCLE options -->
-          <div id="scope-opts-meso" style="display:none;margin-top:14px;">
-            <div class="program-controls" style="grid-template-columns:repeat(4,1fr);margin-bottom:12px;">
-              <div class="control-group">
-                <div class="control-label">Training Days Per Week</div>
-                <select class="control-select" id="prog-days-per-week-meso" onchange="updateMesoDayStructure()">
-                  <option value="2">2 Days</option>
-                  <option value="3">3 Days</option>
-                  <option value="4" selected>4 Days</option>
-                  <option value="5">5 Days</option>
-                  <option value="6">6 Days</option>
-                  <option value="7">7 Days</option>
-                </select>
-              </div>
-              <div class="control-group">
-                <div class="control-label">Block Length</div>
-                <select class="control-select" id="prog-meso-weeks">
-                  <option value="4" selected>4 Weeks</option>
-                  <option value="5">5 Weeks</option>
-                  <option value="6">6 Weeks</option>
-                </select>
-              </div>
-              <div class="control-group">
-                <div class="control-label">Periodization</div>
-                <select class="control-select" id="prog-meso-periodization">
-                  <option value="linear" selected>Linear — load ↑ each week</option>
-                  <option value="undulating">Daily Undulating (DUP)</option>
-                  <option value="block">Block — accumulate then deload</option>
-                </select>
-              </div>
-              <div class="control-group">
-                <div class="control-label">Deload Week</div>
-                <select class="control-select" id="prog-meso-deload">
-                  <option value="last" selected>Final week</option>
-                  <option value="none">No deload</option>
-                  <option value="mid">Mid-block</option>
-                </select>
-              </div>
-            </div>
-            <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:var(--text3);margin-bottom:8px;">Weekly Day Template — applies across all weeks:</div>
-            <div id="meso-day-structure-editor" style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;"></div>
-          </div>
-
-          <!-- 1RM strip -->
-          <div id="oneRMStrip" style="margin-top:14px;padding:10px 14px;background:var(--bg3);border-radius:var(--radius-sm);font-size:12px;color:var(--text2);display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <span style="color:var(--text3);">1RM Status:</span>
-            <span id="oneRMStripContent">Select an athlete to see 1RM data</span>
-            <button onclick="switchProgTab('1rm',document.getElementById('ptab-1rm'))" style="margin-left:auto;background:rgba(59,122,196,0.15);border:1px solid var(--border2);border-radius:6px;padding:4px 10px;color:var(--cubs-light-blue);font-size:11px;cursor:pointer;">Edit 1RMs →</button>
-          </div>
-
-          <!-- Generate buttons -->
-          <div style="display:flex;gap:10px;margin-top:16px;align-items:center;flex-wrap:wrap;">
-            <!-- Template context for AI -->
-            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
-              <label style="font-size:11px;color:var(--text3);white-space:nowrap;">Base Program</label>
-              <select id="prog-template-context" onchange="loadTemplateContext()"
-                style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-size:11px;font-family:\'DM Mono\',monospace;">
-                <option value="">— None (generate from scratch) —</option>
-              </select>
-              <button onclick="loadProgramToSession()" 
-                style="padding:6px 12px;background:rgba(59,122,196,0.2);border:1px solid rgba(59,122,196,0.4);border-radius:6px;color:var(--blue);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">
-                📥 Load to Edit
-              </button>
-              <span id="prog-template-status" style="font-size:10px;color:var(--text3);"></span>
-            </div>
-
-            <button id="generateBtn" onclick="generateByScope_smart()"
-              style="background:linear-gradient(135deg,#0E3386,#3B7AC4);border:none;border-radius:8px;color:#fff;font-size:14px;font-weight:700;padding:12px 28px;cursor:pointer;letter-spacing:.5px;">
-              ⚡ Smart Generate
-            </button>
-            <button onclick="generateTemplate()"
-              style="background:rgba(245,158,11,0.15);color:var(--yellow);border:1px solid rgba(245,158,11,0.3);border-radius:8px;font-size:13px;font-weight:600;padding:11px 20px;cursor:pointer;">
-              📋 Manual Template
-            </button>
-            <button onclick="buildAndShowPrompt(currentScope)"
-              style="background:rgba(168,85,247,0.15);color:var(--purple);border:1px solid rgba(168,85,247,0.3);border-radius:8px;font-size:13px;font-weight:600;padding:11px 20px;cursor:pointer;">
-              ✨ AI Generate
-            </button>
-            <button class="generate-btn" style="background:rgba(34,197,94,0.15);color:var(--green);" onclick="exportPDF()">🖨 Print / PDF</button>
-            <button class="generate-btn" style="background:rgba(59,122,196,0.15);color:var(--cubs-light-blue);" onclick="copyToClipboard()">📋 Copy Text</button>
-            <div id="exportMsg" style="font-size:11px;color:var(--green);min-height:16px;"></div>
-            <div style="margin-left:auto;font-size:11px;color:var(--text3);">Tempo: Ecc–Pause–Con–Reset · Loads = MROUND(% × 1RM, 5 lbs)</div>
-          </div>
-        </div>
-
-        <!-- OUTPUT AREA -->
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
-          <div style="display:flex;gap:8px;">
-            <button onclick="sendToPeriodization()" style="background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.4);border-radius:6px;color:var(--purple);font-size:11px;font-weight:600;padding:6px 14px;cursor:pointer;">📈 Send to Periodization</button>
-            <button onclick="saveLoadedProgram()" style="background:rgba(34,197,94,0.15);border:1px solid rgba(34,197,94,0.4);border-radius:6px;color:var(--green);font-size:11px;font-weight:600;padding:6px 14px;cursor:pointer;">💾 Save Program</button>
-          </div>
-          <button onclick="printSession()" style="background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:6px;color:var(--text2);font-size:11px;font-weight:600;padding:6px 14px;cursor:pointer;">🖨️ Print / Save PDF</button>
-        </div>
-        <div id="programOutput"></div>
-
-        <!-- Static week view -->
-        <div class="card" id="weekGridCard">
-          <div class="card-title">📅 In-Season Week Reference</div>
-          <div class="week-grid" id="weekGrid"></div>
-        </div>
-      </div>
+      <!-- The old session generator tab (prog-tab-session) was removed on Dec 10, 2026: it had no tab button and had been broken since May 9. Recoverable from Git history. -->
 
       <!-- ── GRID BUILDER ── -->
       <div id="prog-tab-grid" class="prog-tab" style="display:none;">
@@ -3529,26 +3262,26 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script src="js/lz-string.min.js"></script>
 <script src="data/oc-programs.js"></script>
-<script src="js/app/00-hooks.js?v=2"></script>
-<script src="js/app/01-sync-storage.js?v=2"></script>
-<script src="js/app/02-program-history.js?v=2"></script>
+<script src="js/app/00-hooks.js?v=3"></script>
+<script src="js/app/01-sync-storage.js?v=3"></script>
+<script src="js/app/02-program-history.js?v=3"></script>
 <script src="js/app/03-grid-builder.js?v=2"></script>
 <script src="js/app/04-periodization.js?v=2"></script>
-<script src="js/app/05-nav-init-dashboard.js?v=2"></script>
-<script src="js/app/06-flags-load-core.js?v=1"></script>
+<script src="js/app/05-nav-init-dashboard.js?v=3"></script>
+<script src="js/app/06-flags-load-core.js?v=2"></script>
 <script src="js/app/07-charts-wellness.js?v=1"></script>
 <script src="js/app/08-team-brief-pdf.js?v=2"></script>
-<script src="js/app/09-speed.js?v=2"></script>
-<script src="js/app/10-1rm-exercise-library.js?v=2"></script>
-<script src="js/app/11-program-engine.js?v=1"></script>
+<script src="js/app/09-speed.js?v=3"></script>
+<script src="js/app/10-1rm-exercise-library.js?v=3"></script>
+<script src="js/app/11-program-engine.js?v=2"></script>
 <script src="js/app/12-program-builder.js?v=2"></script>
 <script src="js/app/13-pb-presets-editor.js?v=2"></script>
-<script src="js/app/14-annual-plan.js?v=2"></script>
-<script src="js/app/15-exercise-db.js?v=2"></script>
-<script src="js/app/16-data-import.js?v=1"></script>
-<script src="js/app/17-print-pitchers-storage.js?v=2"></script>
-<script src="js/app/18-calendar-teams.js?v=1"></script>
-<script src="js/app/19-start-ai.js?v=2"></script>
+<script src="js/app/14-annual-plan.js?v=3"></script>
+<script src="js/app/15-exercise-db.js?v=3"></script>
+<script src="js/app/16-data-import.js?v=2"></script>
+<script src="js/app/17-print-pitchers-storage.js?v=3"></script>
+<script src="js/app/18-calendar-teams.js?v=2"></script>
+<script src="js/app/19-start-ai.js?v=3"></script>
 <script src="js/app/20-links-editor-export.js?v=1"></script>
 <script src="js/app/21-rtp-workload.js?v=2"></script>
 
@@ -3683,39 +3416,39 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
 <script src="js/training-core.js?v=8"></script>
 <script src="js/load-ratios.js?v=6"></script>
 <script src="js/ratio-table.js?v=3"></script>
-<script src="js/coach-loop.js?v=9"></script>
+<script src="js/coach-loop.js?v=10"></script>
 <script src="js/coach-style.js?v=2"></script>
-<script src="js/speed-intel.js?v=4"></script>
+<script src="js/speed-intel.js?v=5"></script>
 <script src="js/program-edit.js?v=3"></script>
 <script src="js/program-history.js?v=3"></script>
-<script src="js/annual-link.js?v=2"></script>
-<script src="js/annual-plan.js?v=5"></script>
-<script src="js/annual-groups.js?v=2"></script>
+<script src="js/annual-link.js?v=3"></script>
+<script src="js/annual-plan.js?v=6"></script>
+<script src="js/annual-groups.js?v=3"></script>
 <script src="js/live-links.js?v=6"></script>
-<script src="js/program-calendar.js?v=4"></script>
-<script src="js/athlete-profile.js?v=3"></script>
+<script src="js/program-calendar.js?v=5"></script>
+<script src="js/athlete-profile.js?v=4"></script>
 <script src="js/savant.js?v=3"></script>
-<script src="js/value-added.js?v=5"></script>
+<script src="js/value-added.js?v=6"></script>
 <script src="js/vald-sync.js?v=7"></script>
-<script src="js/jump-profile.js?v=12"></script>
+<script src="js/jump-profile.js?v=13"></script>
 <script src="js/mlb-norms.js?v=1"></script>
-<script src="js/jump-kpi.js?v=6"></script>
+<script src="js/jump-kpi.js?v=7"></script>
 <script src="js/jump-lma.js?v=1"></script>
-<script src="js/data-fixes.js?v=3"></script>
-<script src="js/year-review.js?v=8"></script>
-<script src="js/year-goals.js?v=5"></script>
-<script src="js/athlete-kpi.js?v=6"></script>
-<script src="js/data-check.js?v=5"></script>
-<script src="js/error-view.js?v=1"></script>
-<script src="js/offseason.js?v=2"></script>
-<script src="js/year-writeup.js?v=3"></script>
+<script src="js/data-fixes.js?v=4"></script>
+<script src="js/year-review.js?v=9"></script>
+<script src="js/year-goals.js?v=6"></script>
+<script src="js/athlete-kpi.js?v=7"></script>
+<script src="js/data-check.js?v=6"></script>
+<script src="js/error-view.js?v=2"></script>
+<script src="js/offseason.js?v=3"></script>
+<script src="js/year-writeup.js?v=4"></script>
 <script src="js/roster.js?v=1"></script>
-<script src="js/srpe.js?v=1"></script>
-<script src="js/ui-refresh.js?v=3"></script>
+<script src="js/srpe.js?v=2"></script>
+<script src="js/ui-refresh.js?v=4"></script>
 <script src="js/throwing-parse.js?v=1"></script>
-<script src="js/throwing.js?v=3"></script>
+<script src="js/throwing.js?v=4"></script>
 <script src="js/kilo-gen.js?v=7"></script>
-<script src="js/method-library.js?v=5"></script>
+<script src="js/method-library.js?v=6"></script>
 <script src="js/program-check.js?v=5"></script>
 <script src="js/plan-timeline.js?v=2"></script>
 </body>
