@@ -59,7 +59,11 @@ function parseGameDate(str) {
   return isNaN(d) ? null : d;
 }
 
+// cal:events transforms add events from other sources (live programs) to a day
 function getEventsForDate(dk) {
+  return Hooks.run('cal:events', getEventsForDateCore.apply(this, arguments), dk);
+}
+function getEventsForDateCore(dk) {
   const athleteFilter = document.getElementById('cal-athlete-filter')?.value || '';
   const events = [];
 
@@ -117,6 +121,11 @@ function hexToRgb(hex) {
 }
 
 function renderCalendar() {
+  var r = renderCalendarCore.apply(this, arguments);
+  Hooks.emit('cal:rendered');
+  return r;
+}
+function renderCalendarCore() {
   calView === 'month' ? renderMonthView() : renderWeekView();
   const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   if (calView === 'month') {
@@ -135,7 +144,13 @@ function renderCalendar() {
 // ── drag state
 let dragGame = null; // { type:'game'|'workout', index, sourceDate }
 
+// cal:month / cal:week: throwing chips and program chips are added to the drawn grid
 function renderMonthView() {
+  var r = renderMonthViewCore.apply(this, arguments);
+  Hooks.emit('cal:month');
+  return r;
+}
+function renderMonthViewCore() {
   const grid = document.getElementById('calendarGrid');
   const today = dateKey(new Date());
   const first = new Date(calYear, calMonth, 1);
@@ -210,6 +225,11 @@ function renderMonthView() {
 }
 
 function renderWeekView() {
+  var r = renderWeekViewCore.apply(this, arguments);
+  Hooks.emit('cal:week');
+  return r;
+}
+function renderWeekViewCore() {
   const grid = document.getElementById('calendarGrid');
   const now = new Date();
   const today = dateKey(now);
@@ -253,6 +273,11 @@ function renderWeekView() {
 }
 
 function showDayDetail(dk) {
+  var r = showDayDetailCore.apply(this, arguments);
+  Hooks.emit('cal:dayDetail', dk);
+  return r;
+}
+function showDayDetailCore(dk) {
   const panel = document.getElementById('dayDetailPanel');
   const content = document.getElementById('dayDetailContent');
   if (!panel||!content) return;

@@ -509,7 +509,11 @@ function _byDayFromRows(rows) {
 
 // Per-player daily load series from the game log, cached until the log changes.
 var _loadCache = {};
-function playerLoadSeries(playerName) {
+// load:series transforms extend the series (js/coach-loop.js adds program-log days after his last game)
+function playerLoadSeries(name) {
+  return Hooks.run('load:series', playerLoadSeriesCore(name), name);
+}
+function playerLoadSeriesCore(playerName) {
   var p = PLAYERS[playerName];
   var games = (p && p.recentGames) || [];
   var sum = 0;

@@ -11,6 +11,11 @@ var heSortDir   = -1; // -1 = desc
 var heTopOnly   = false;
 
 function loadHERuns() {
+  var r = loadHERunsCore.apply(this, arguments);
+  Hooks.emit('data:heRunsLoaded');
+  return r;
+}
+function loadHERunsCore() {
   try {
     var stored = localStorage.getItem(HE_RUNS_KEY);
     if (stored) heRunsData = JSON.parse(stored);
@@ -18,6 +23,11 @@ function loadHERuns() {
 }
 
 function saveHERuns() {
+  var r = saveHERunsCore.apply(this, arguments);
+  Hooks.emit('data:heRunsSaved');
+  return r;
+}
+function saveHERunsCore() {
   lsSave(HE_RUNS_KEY, JSON.stringify(heRunsData), 'HE runs');
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000);
 }
@@ -1359,6 +1369,12 @@ function heRenderYearOptions(runs) {
 }
 
 function renderHERuns() {
+  Hooks.emit('data:beforeHERuns');
+  var r = renderHERunsCore.apply(this, arguments);
+  Hooks.emit('data:heRuns');
+  return r;
+}
+function renderHERunsCore() {
   var runs = heRunsData[currentPlayer] || [];
   if (!runs.length) {
     var tbody = document.getElementById('he-tbody');
