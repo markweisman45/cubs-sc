@@ -349,7 +349,13 @@ function getReadiness(override) {
   return athleteStatusClass(getAthleteStatus(currentPlayer).status);
 }
 
+// Session generator (Program tab): afterGenerate (17-print-pitchers-storage) adds the Save / Print / Copy bar
 function generateProgram() {
+  var r = generateProgramCore();
+  afterGenerate();
+  return r;
+}
+function generateProgramCore() {
   console.log('[generateProgram] called');
   const athlete   = document.getElementById('prog-athlete').value;
   const dayKey    = document.getElementById('prog-day').value;
@@ -460,7 +466,7 @@ function generateProgram() {
 }
 
 
-function generateWeek() { return generateWeeklyPlan(); }
+function generateWeek() { var r = generateWeeklyPlan(); afterGenerate(); return r; }
 function generateWeeklyPlan() {
   const athlete    = document.getElementById('prog-athlete').value;
   const rdOverride = document.getElementById('prog-readiness').value;

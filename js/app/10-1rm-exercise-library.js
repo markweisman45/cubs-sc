@@ -20,7 +20,7 @@ const ATHLETE_1RM = {};
 const RM_KEY = 'cubs_sc_1rm_v1';
 
 function persist1RM() {
-  try { localStorage.setItem(RM_KEY, JSON.stringify(ATHLETE_1RM)); } catch(e) {}
+  lsSave(RM_KEY, JSON.stringify(ATHLETE_1RM), '1RMs');
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000);   // back up to the cloud right away
 }
 

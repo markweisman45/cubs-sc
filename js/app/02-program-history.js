@@ -14,7 +14,7 @@ function loadAthletePrograms() {
 }
 
 function persistAthletePrograms() {
-  try { localStorage.setItem(ATHLETE_PROGRAMS_KEY, JSON.stringify(athletePrograms)); } catch(e) {}
+  lsSave(ATHLETE_PROGRAMS_KEY, JSON.stringify(athletePrograms), 'program history');
   // Async sync to Supabase (non-blocking)
   syncProgramsToSupabase();
 }
@@ -251,6 +251,11 @@ function saveEditedProgram() {
 
 
 function renderAthletePrograms() {
+  var r = renderAthleteProgramsCore();
+  Hooks.emit('programs:athleteList');
+  return r;
+}
+function renderAthleteProgramsCore() {
   const container = document.getElementById('athlete-programs-list');
   if (!container) return;
   const all    = (athletePrograms[currentPlayer] || []);
@@ -355,7 +360,11 @@ function toggleProgCard(id) {
   if (chevron) chevron.textContent = open ? '▼' : '▲';
 }
 
+// Opening a saved program: pb:openSaved gates (e.g. "edit his live copy?") run first.
 function loadProgToBuilder(id) {
+  return Hooks.pass('pb:openSaved', this, arguments, loadProgToBuilderCore);
+}
+function loadProgToBuilderCore(id) {
   const progs = athletePrograms[currentPlayer] || [];
   const prog  = progs.find(p => p.id === id);
   if (!prog) return;

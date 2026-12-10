@@ -24,7 +24,7 @@ function loadGridState() {
 }
 
 function saveGridState() {
-  try { localStorage.setItem(GRID_KEY, JSON.stringify(gridState)); } catch(e) {}
+  lsSave(GRID_KEY, JSON.stringify(gridState), 'grid builder');
 }
 
 // Currently open session key

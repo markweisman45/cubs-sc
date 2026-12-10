@@ -23,7 +23,7 @@ function loadPBDrafts() {
 }
 
 function savePBDrafts() {
-  try { localStorage.setItem(PB_DRAFTS_KEY, JSON.stringify(pbDrafts)); } catch(e) {}
+  lsSave(PB_DRAFTS_KEY, JSON.stringify(pbDrafts), 'drafts');
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000);
 }
 
@@ -166,9 +166,23 @@ function pbPromoteToProgram(id) {
   pbSave();
 }
 
+// "Load phase templates" button: copies your built-in phases into Saved Drafts
 function loadPhaseTemplates() {
   if (!confirm('Load Intensification, Realization, In-Season, and Deload templates into Saved Drafts? Existing drafts are not affected.')) return;
+  var injected = 0;
+  buildPhaseTemplates().forEach(function (t) {
+    pbDrafts = pbDrafts.filter(function (d) { return d.name !== t.name; });   // replace an older copy
+    pbDrafts.unshift({ id: Date.now() + injected, name: t.name, athlete: t.athlete, pbState: t.pbState, updated: Date.now() });
+    injected++;
+  });
+  savePBDrafts();
+  renderPBDrafts();
+  showStatus('✅ Loaded ' + injected + ' phase templates — click Load & Edit on any to use');
+}
 
+// Your built-in phase templates (Intensification / Realization / In-Season / Deload),
+// built fresh each call. Used by loadPhaseTemplates and the Phase Templates library.
+function buildPhaseTemplates() {
   // ── Shared speed prep by day type ─────────────────────────────
   // Each returns an array of speed exercises for the prep portion
   function accelPrepExes(phase) {
@@ -605,35 +619,10 @@ function loadPhaseTemplates() {
     }],
   };
 
-  // ── Inject all templates as drafts ─────────────────────────────
-  var templates = [intensification, realization, inseason, deload];
-  var injected = 0;
-  templates.forEach(function(t) {
-    var exists = pbDrafts.find(function(d){ return d.name === t.name; });
-    if (exists) {
-      // Remove existing to replace with updated version
-      pbDrafts = pbDrafts.filter(function(d){ return d.name !== t.name; });
-    }
-    pbDrafts.unshift({
-      id: Date.now() + injected,
-      name: t.name,
-      athlete: t.athlete,
-      pbState: {
-        athlete: t.athlete,
-        phase: t.phase,
-        weeks: t.weeks,
-        progression: t.progression,
-        activeWeek: 0,
-        weekData: t.weekData,
-      },
-      updated: Date.now(),
-    });
-    injected++;
+  return [intensification, realization, inseason, deload].map(function (t) {
+    return { name: t.name, athlete: t.athlete,
+             pbState: { athlete: t.athlete, phase: t.phase, weeks: t.weeks, progression: t.progression, activeWeek: 0, weekData: t.weekData } };
   });
-
-  try { localStorage.setItem(PB_DRAFTS_KEY, JSON.stringify(pbDrafts)); } catch(e) {}
-  renderPBDrafts();
-  showStatus('✅ Loaded ' + injected + ' phase templates — click Load & Edit on any to use');
 }
 
 
@@ -641,7 +630,8 @@ function renderPBDrafts() {
   var el = document.getElementById('pb-drafts-list');
   if (!el) return;
 
-  var templates = (typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : []).filter(function(pr){ return pr && pr.isTemplate; });
+  // Templates you can load (the 📦 archived 2024–25 programs are view-only, in My Programs)
+  var templates = (typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : []).filter(function(pr){ return pr && pr.isTemplate && pr.pbState && !pr.archived; });
 
   var draftsHtml = !pbDrafts.length
     ? '<div style="font-size:11px;color:var(--text3);padding:6px 0;">No drafts yet — build a program and click Save as Draft</div>'
@@ -684,7 +674,23 @@ function renderPBDrafts() {
             }).join('');
       }).join('');
 
-  el.innerHTML = draftsHtml + templatesHtml;
+  // Drafts and programs saved to My Programs (📝 Save draft / 📤 Send) — newest first
+  var saved = (typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : []).filter(function (p) {
+    return p && !p.isTemplate && !p.isAssigned && p.pbState && p.pbState.weekData && p.pbState.weekData.length;
+  }).sort(function (a, b) { return String(b.modified || b.created || '').localeCompare(String(a.modified || a.created || '')); }).slice(0, 40);
+  var savedHtml = !saved.length ? '' :
+    '<div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin:2px 0 6px;">📝 My Programs</div>'
+    + saved.map(function (p) {
+        var when = new Date(p.modified || p.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        var sent = (p.pushes || []).length;
+        return '<div style="padding:8px;border-radius:6px;border:1px solid var(--border);margin-bottom:6px;background:rgba(255,255,255,0.02);">'
+          + '<div style="font-size:11px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(p.name) + '</div>'
+          + '<div style="font-size:9px;color:' + (p.athlete === '(Sandbox)' ? '#a78bfa' : 'var(--blue)') + ';margin-bottom:6px;">' + escHtml(p.athlete || '') + ' · ' + p.pbState.weekData.length + 'wk · ' + when + (sent ? ' · <span style="color:var(--green);">📤 sent</span>' : ' · draft') + '</div>'
+          + '<button onclick="pbLoadFromProgram(' + JSON.stringify(String(p.id)).replace(/"/g, '&quot;') + ')" style="padding:4px 8px;background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.4);border-radius:4px;color:#818cf8;font-size:10px;font-weight:600;cursor:pointer;">✏ Load & Edit</button>'
+          + '</div>';
+      }).join('');
+  if (pbDrafts.length || !saved.length) savedHtml += '<div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 6px;">Older drafts</div>';
+  el.innerHTML = savedHtml + (pbDrafts.length || !saved.length ? draftsHtml : '') + templatesHtml;
 }
 
 // Load a template (SAVED_PROGRAMS entry with isTemplate:true) into the
@@ -765,6 +771,7 @@ function pbAthleteChanged() {
   if (nameEl && prev && nameEl.value.indexOf(prev) >= 0) nameEl.value = nameEl.value.split(prev).join(next);
   if (PB_STATE.weekData && PB_STATE.weekData.length) pbCollapseSetup();
   showStatus('👤 Program now for ' + next + (forked ? ' — saving creates a new program; ' + prev + '\'s stays as is' : ''));
+  Hooks.emit('pb:athlete', next);
 }
 
 function pbPhaseChange() {
@@ -930,10 +937,23 @@ function pbBuild() {
     });
   }
 
+  // In-Season (2-day) lifts Mon + Wed: the In-Season day plan has a Friday lift,
+  // which becomes the off / game day here
+  var phaseSel = document.getElementById('pb-phase'), phaseOpt = phaseSel && phaseSel.options[phaseSel.selectedIndex];
+  var twoDay = !!(phaseOpt && phaseOpt.value === 'inseason' && /2-day/i.test(phaseOpt.text));
+  if (twoDay) {
+    PB_STATE.weekData.forEach(function (wk) {
+      wk.days.forEach(function (d) { if (d.day === 'Fri' && d.type === 'lift' && !d.blocks.length) { d.type = 'off'; d.label = 'OFF / Game'; } });
+    });
+    PB_STATE.inseasonDays = 2;
+  }
+
   pbRenderWeekTabs();
   pbRenderDayGrid();
   pbRenderWeekTargets();
   pbCollapseSetup();
+  if (twoDay) showStatus('🔨 In-Season 2-day: Mon + Wed lift days');
+  Hooks.emit('pb:loaded', 'build');
 }
 
 // ── Setup collapse/expand — Step 1 shrinks to a one-line summary once a
@@ -968,6 +988,11 @@ function pbToggleDraftsList() {
 }
 
 function pbRenderWeekTabs() {
+  var r = pbRenderWeekTabsCore();
+  Hooks.emit('pb:weekTabs');
+  return r;
+}
+function pbRenderWeekTabsCore() {
   var tabs = document.getElementById('pb-week-tabs');
   if (!tabs) return;
   tabs.innerHTML = PB_STATE.weekData.map(function(wk,i) {
@@ -1059,7 +1084,16 @@ function pbCheckAutoSaveRestore() {
   } catch(e) { console.warn('[pbCheckAutoSaveRestore] failed:', e); }
 }
 
+// Public entry: the core draws the day cards; features listen on pb:beforeDayGrid /
+// pb:dayGrid (see js/app/00-hooks.js). They run on every call, even when there's
+// nothing to draw, so they can reset their own state.
 function pbRenderDayGrid(skipSave) {
+  Hooks.emit('pb:beforeDayGrid');
+  var r = pbRenderDayGridCore(skipSave);
+  Hooks.emit('pb:dayGrid', skipSave);
+  return r;
+}
+function pbRenderDayGridCore(skipSave) {
   var grid = document.getElementById('pb-day-grid');
   if (!grid || !PB_STATE.weekData.length) return;
   var wk = PB_STATE.weekData[PB_STATE.activeWeek];

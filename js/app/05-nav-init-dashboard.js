@@ -53,6 +53,11 @@ function enterApp(page) {
 renderLandingGrid();
 
 function switchTab(page, btn) {
+  var r = switchTabCore(page, btn);
+  Hooks.emit('nav:tab', page);
+  return r;
+}
+function switchTabCore(page, btn) {
   currentPage = page;
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
@@ -522,7 +527,7 @@ const PLAYERS = {
 // Applied here, before the first render. Editing UI: js/roster.js
 var ROSTER_KEY = 'cubs_sc_roster_v1';
 function rosterRead() { try { return JSON.parse(localStorage.getItem(ROSTER_KEY) || '{}') || {}; } catch (e) { return {}; } }
-function rosterWrite(R) { try { localStorage.setItem(ROSTER_KEY, JSON.stringify(R)); } catch (e) {} }
+function rosterWrite(R) { lsSave(ROSTER_KEY, JSON.stringify(R), 'roster'); }
 function blankAthlete(pos, number) {
   return { pos: pos, number: number || '', readiness: 1.0, status: 'GREEN',
     daysSinceCMJ: 0, acwr: 1.0, heAcwr: 1.0, tdAcwr: 1.0,
@@ -586,7 +591,7 @@ function logSwingWorkload(level) {
 }
 
 function persistWellness() {
-  try { localStorage.setItem(WELLNESS_KEY, JSON.stringify(wellnessLog)); } catch(e) {}
+  lsSave(WELLNESS_KEY, JSON.stringify(wellnessLog), 'wellness logs');
 }
 
 function logManualBW() {
@@ -655,7 +660,7 @@ function loadCoachNotes() {
 function saveCoachNote(player, dateStr, note) {
   if (!coachNotesDB[player]) coachNotesDB[player] = {};
   coachNotesDB[player][dateStr] = note;
-  try { localStorage.setItem(COACH_NOTES_KEY, JSON.stringify(coachNotesDB)); } catch(e) {}
+  lsSave(COACH_NOTES_KEY, JSON.stringify(coachNotesDB), 'coach notes');
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000);
 }
 
@@ -715,7 +720,7 @@ function applySeasonMode() {
   var b = document.getElementById('seasonToggle'); if (b) b.textContent = off ? '🌙 Off-season' : '⚾ In-season';
 }
 function toggleSeasonMode() {
-  try { localStorage.setItem(SEASON_KEY, isOffseason() ? 'in' : 'off'); } catch (e) {}
+  lsSave(SEASON_KEY, isOffseason() ? 'in' : 'off');
   applySeasonMode();
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800);
 }
