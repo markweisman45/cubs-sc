@@ -5,13 +5,14 @@
 // ══════════════════════════════════════════════
 
 function saveStatcast() {
-  try { localStorage.setItem(STATCAST_KEY, JSON.stringify(importedData.statcast||{})); } catch(e){}
+  lsSave(STATCAST_KEY, JSON.stringify(importedData.statcast||{}), 'Statcast data');
 }
 function saveHitting() {
-  try { localStorage.setItem(HITTING_KEY, JSON.stringify(importedData.hitting||{})); } catch(e){}
+  lsSave(HITTING_KEY, JSON.stringify(importedData.hitting||{}), 'hitting data');
 }
 function saveCMJ() {
-  try { localStorage.setItem(CMJ_KEY, JSON.stringify(importedData.cmj||{})); localStorage.setItem(ABCMJ_KEY, JSON.stringify(importedData.abcmj||{})); } catch(e){}
+  lsSave(CMJ_KEY, JSON.stringify(importedData.cmj||{}), 'CMJ data');
+  lsSave(ABCMJ_KEY, JSON.stringify(importedData.abcmj||{}), 'ABCMJ data');
 }
 function loadAllData() {
   var sc=localStorage.getItem(STATCAST_KEY), hit=localStorage.getItem(HITTING_KEY);
@@ -381,7 +382,30 @@ async function syncToSupabase(manual) {
     const meta = syncMetaRead();
     let cloudMeta = {};
     try { cloudMeta = await supaGetCloudMeta(db); } catch(e) { console.warn('cloud meta read failed:', e); }
-    const allKeys = Object.keys(localStorage).filter(syncTrackedKey);
+    // Merged keys (My Programs + its deletions) first, in order: if another browser
+    // changed the cloud copy since we last synced, combine both copies; then push.
+    for (const k of syncMergeKeys()) {
+      const v = localStorage.getItem(k);
+      const cloudTs = cloudMeta[k] || 0, pushedTs = meta.pushed[k] || 0, localTs = meta.modified[k] || 0;
+      const cloudChanged = cloudTs > pushedTs, localChanged = v !== null && (manual || localTs > pushedTs);
+      if (!cloudChanged && !localChanged) continue;
+      try {
+        let val = v, ts = Date.now();
+        if (cloudChanged) {
+          const cloudVal = await supaGet(k);
+          if (cloudVal != null) {
+            val = v === null ? cloudVal : SYNC_MERGE[k].merge(v, cloudVal);
+            if (val !== v) { _syncMetaSuppress = true; try { localStorage.setItem(k, val); } finally { _syncMetaSuppress = false; } Hooks.emit('sync:merged', k); }
+            if (val === cloudVal) { meta.pushed[k] = meta.modified[k] = cloudTs; continue; }   // nothing new to send
+          }
+        }
+        if (val == null) continue;
+        await supaSet(k, val);
+        meta.pushed[k] = meta.modified[k] = cloudMeta[k] = ts;
+        count++;
+      } catch (e) { console.warn('Failed to sync', k, e); failed.push(k + ' (' + (e.message || 'error') + ')'); }
+    }
+    const allKeys = Object.keys(localStorage).filter(function (k) { return syncTrackedKey(k) && !SYNC_MERGE[k]; });
     for (const k of allKeys) {
       const v = localStorage.getItem(k);
       if (!v) continue;
@@ -452,6 +476,18 @@ function updateSyncIndicator() {
 }
 setInterval(function(){ try { updateSyncIndicator(); } catch(e) {} }, 60000);
 
+// Flags nothing reads any more (old template seeding). Removed here and from the cloud, once.
+var SYNC_DEAD_KEYS = ['cubs_sc_templates_v5', 'cubs_sc_templates_v6', 'cubs_sc_templates_seeded_v1',
+                      'cubs_sc_my_programs_seeded_v1', 'cubs_sc_my_programs_seeded_v2', 'cubs_sc_my_programs_seeded_v3'];
+async function syncRemoveDeadKeys(db) {
+  SYNC_DEAD_KEYS.forEach(function (k) { localStorage.removeItem(k); });
+  if (localStorage.getItem('cubssc_dead_keys_v1')) return;
+  try {
+    var r = await db.from('cubs_sc_data').delete().in('key', SYNC_DEAD_KEYS);
+    if (!r.error) localStorage.setItem('cubssc_dead_keys_v1', '1');   // not cubs_sc_* — this device only
+  } catch (e) { console.warn('[sync] dead keys', e); }
+}
+
 async function initWithSupabase() {
   try { await _initWithSupabase(); }
   finally { _syncBooting = false; updateSyncIndicator(); }
@@ -492,6 +528,8 @@ async function _initWithSupabase() {
       try {
         rows.forEach(function(row) {
           if (!row || !row.key || !row.value || row.key === SYNC_CLOUD_META_ROW || row.key.indexOf('hist:') === 0 || row.key.indexOf('cache:') === 0) return;
+          if (SYNC_MERGE[row.key]) return;   // merged below, in order
+          if (SYNC_DEAD_KEYS.indexOf(row.key) >= 0) return;   // old flags — removed below
           const local = localStorage.getItem(row.key);
           const cloudTs = cloudMeta[row.key] || 0;
           const localTs = meta.modified[row.key] || 0;
@@ -504,6 +542,19 @@ async function _initWithSupabase() {
             meta.modified[row.key] = meta.pushed[row.key] = cloudTs;
             replaced++;
           }
+        });
+        // Merged keys (My Programs + its deletions): combine both copies. If ours has
+        // something the cloud lacks, mark it changed so the next sync pushes it up.
+        syncMergeKeys().forEach(function (k) {
+          var row = rows.find(function (r) { return r && r.key === k; });
+          var local = localStorage.getItem(k), cloudTs = cloudMeta[k] || 0;
+          if (!row || !row.value) { if (local !== null && !meta.modified[k]) meta.modified[k] = Date.now(); return; }
+          if (local === null) { localStorage.setItem(k, row.value); meta.modified[k] = meta.pushed[k] = cloudTs; loaded++; return; }
+          if (local === row.value) return;
+          var merged = SYNC_MERGE[k].merge(local, row.value);
+          if (merged !== local) { localStorage.setItem(k, merged); replaced++; }
+          if (merged !== row.value) meta.modified[k] = Date.now();
+          else meta.modified[k] = meta.pushed[k] = cloudTs;
         });
       } finally { _syncMetaSuppress = false; }
       syncMetaWrite(meta);
@@ -527,6 +578,8 @@ async function _initWithSupabase() {
       showStatus('✅ Pulled ' + (loaded + replaced) + ' newer key(s) from the cloud');
     }
     sessionStorage.removeItem('cubssc_cloud_reload');
+    // A merged key (My Programs) that has something the cloud doesn't → push it now
+    (function () { var m = syncMetaRead(); if (syncMergeKeys().some(function (k) { return (m.modified[k] || 0) > (m.pushed[k] || 0); })) setTimeout(function () { syncToSupabase(); }, 2000); })();
 
     // Everything below runs regardless of whether any NEW keys were filled in
     // above — this browser usually already has a value for every key (the
@@ -550,7 +603,8 @@ async function _initWithSupabase() {
     // already initialized (from possibly-empty local data) before this
     // cloud pull finished — otherwise the freshly-pulled data just sits in
     // localStorage unused until a manual page refresh.
-    try { SAVED_PROGRAMS = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch(e) {}
+    Hooks.emit('sync:pulled');   // My Programs reloads (17-print-pitchers-storage)
+    syncRemoveDeadKeys(db);
     try { if (typeof loadExerciseDB === 'function') loadExerciseDB(); } catch(e) {}
     try { ANNUAL_PLANS = JSON.parse(localStorage.getItem(ANNUAL_KEY) || '{}'); } catch(e) {}
     try { MESO_PLANS   = JSON.parse(localStorage.getItem(MESO_KEY)   || '{}'); } catch(e) {}
@@ -915,7 +969,13 @@ function pbAIToggleModality(id) {
   pbAIRenderModalityGrid();
 }
 
+// ✨ AI Design for the open day. js/coach-style.js adds the location picker and library lock on pb:aiModal.
 function pbAIDesign() {
+  var r = pbAIDesignCore();
+  Hooks.emit('pb:aiModal');
+  return r;
+}
+function pbAIDesignCore() {
   if (!PB_ACTIVE_DAY) { showStatus('Open a day session first, then click ✨ AI Design'); return; }
   var wk  = PB_STATE.weekData[PB_ACTIVE_DAY.weekIdx];
   var day = wk.days[PB_ACTIVE_DAY.dayIdx];
@@ -1052,132 +1112,9 @@ function pbAIRenderPreview(result) {
   results.style.display = 'block';
 }
 
-// Apply AI-returned blocks to an ARBITRARY day (not just PB_ACTIVE_DAY) —
-// same mapping pbAIInsert uses for the single-day flow, extracted so week/
-// template generation can reuse it without going through the modal.
-function pbAIApplyBlocksToDay(day, blocks, replace) {
-  if (replace) day.blocks = [];
-  var toInsert = blocks || [];
-  if (toInsert.length === 1 && (toInsert[0].exercises||[]).length >= 5) {
-    toInsert = pbAIAutoSplit(toInsert[0]);
-  }
-  toInsert.forEach(function(block) {
-    var bt = block.blockType || 'lift';
-    var exs = (block.exercises||[]).map(function(ex) {
-      var dbEx = EXERCISE_DB.find(function(e){ return e && e.name && e.name.toLowerCase() === (ex.name||'').toLowerCase(); });
-      if (bt === 'speed' || bt === 'esd') {
-        return { type:'speed', name:ex.name||'', cat:(dbEx&&dbEx.cat)||ex.cat||'', sets:ex.sets||'', reps:ex.reps||'', distance:ex.distance||'', pct:ex.pct||'', rest:ex.rest||'', notes:ex.notes||'' };
-      }
-      return { type:'lift', name:ex.name||'', cat:(dbEx&&dbEx.cat)||ex.cat||'', pair:ex.pair||'', sets:ex.sets||'', reps:ex.reps||'', load:ex.load||'', tempo:ex.tempo||'', rest:ex.rest||'', notes:ex.notes||'' };
-    });
-    day.blocks.push({ blockType:bt, label:block.label||'', exercises:exs });
-  });
-  return toInsert.reduce(function(n,b){ return n+(b.exercises||[]).length; }, 0);
-}
-
-// ── AI Generate Week — runs the same day-design AI call once per training
-// day in a week, applying results directly (no per-day preview/confirm,
-// since that would mean 4-6 manual review cycles). Review/edit happens in
-// the grid afterward, same as any other generated content.
-function pbAIOpenWeekModal(weekIdx) {
-  if (!PB_STATE.weekData.length) { alert('Build a program first'); return; }
-  weekIdx = weekIdx != null ? weekIdx : (PB_ACTIVE_DAY ? PB_ACTIVE_DAY.weekIdx : 0);
-  var wk = PB_STATE.weekData[weekIdx];
-  var trainingDays = wk.days.filter(function(d){ return d.type !== 'off'; });
-  if (!trainingDays.length) { alert('This week has no training days to fill'); return; }
-
-  var defaultMods = ['lower_lift','upper_lift','speed_acc','core'];
-  var modOptions = PB_MODALITIES.map(function(m) {
-    var checked = defaultMods.indexOf(m.id) >= 0 ? 'checked' : '';
-    return '<label style="display:flex;align-items:center;gap:7px;padding:4px 0;font-size:12px;color:#fff;cursor:pointer;">'
-      + '<input type="checkbox" class="pbai-week-mod" value="'+m.id+'" '+checked+'> '+m.icon+' '+m.label+'</label>';
-  }).join('');
-
-  var modal = document.createElement('div');
-  modal.id = 'pb-ai-week-modal';
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
-  modal.innerHTML = '<div style="background:#1a1f2e;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:22px;width:420px;max-width:95vw;max-height:85vh;overflow-y:auto;">'
-    + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;">✨ AI Generate Week ' + wk.week + '</div>'
-    + '<div style="font-size:11px;color:var(--text3);margin-bottom:16px;">Fills all ' + trainingDays.length + ' training days in this week. Existing content in those days will be replaced.</div>'
-    + '<label style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Modalities to include each day</label>'
-    + modOptions
-    + '<label style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;display:block;margin:14px 0 5px;">Exercises per day</label>'
-    + '<input type="number" id="pbai-week-total" value="12" min="4" max="25" style="width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:7px 10px;color:var(--text);font-size:13px;margin-bottom:14px;">'
-    + '<div id="pbai-week-progress-wrap" style="display:none;margin-bottom:10px;">'
-    + '<div style="height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;"><div id="pbai-week-progress" style="height:100%;width:0%;background:#60a5fa;transition:width .3s;"></div></div>'
-    + '<div id="pbai-week-status" style="font-size:10px;color:var(--text3);margin-top:5px;"></div>'
-    + '</div>'
-    + '<div style="display:flex;gap:8px;justify-content:flex-end;">'
-    + '<button onclick="document.getElementById(\'pb-ai-week-modal\').remove()" style="padding:7px 14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#94a3b8;font-size:12px;cursor:pointer;">Cancel</button>'
-    + '<button id="pbai-week-gen-btn" onclick="pbAIGenerateWeek('+weekIdx+')" style="padding:7px 16px;background:#60a5fa;border:none;border-radius:6px;color:#000;font-size:12px;font-weight:700;cursor:pointer;">✨ Generate Week</button>'
-    + '</div></div>';
-  document.body.appendChild(modal);
-  modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
-}
-
-async function pbAIGenerateWeek(weekIdx) {
-  var wk = PB_STATE.weekData[weekIdx];
-  var trainingDays = wk.days.map(function(d,i){ return {day:d, idx:i}; }).filter(function(o){ return o.day.type !== 'off'; });
-  var mods = Array.prototype.slice.call(document.querySelectorAll('.pbai-week-mod:checked')).map(function(c){ return c.value; });
-  var totalExercises = parseInt(document.getElementById('pbai-week-total').value) || 12;
-  if (!mods.length) { alert('Pick at least one modality'); return; }
-
-  var btn = document.getElementById('pbai-week-gen-btn');
-  var progWrap = document.getElementById('pbai-week-progress-wrap');
-  var prog = document.getElementById('pbai-week-progress');
-  var status = document.getElementById('pbai-week-status');
-  btn.disabled = true; btn.textContent = '⏳ Generating…';
-  progWrap.style.display = 'block';
-
-  var athLabel = PB_STATE.athlete !== '(Sandbox)' ? PB_STATE.athlete : 'a baseball player';
-  var libraryList = EXERCISE_DB.filter(function(e){ return e && e.name && e.cat; }).map(function(e){ return e.name + ' (' + e.cat + ')'; }).join(', ');
-  var totalInserted = 0, failed = [];
-
-  for (var i = 0; i < trainingDays.length; i++) {
-    var day = trainingDays[i].day;
-    status.textContent = 'Day ' + (i+1) + '/' + trainingDays.length + ' — ' + day.day + (day.label ? ' (' + day.label + ')' : '') + '...';
-    prog.style.width = Math.round(((i)/trainingDays.length)*100) + '%';
-    try {
-      var ctx = {
-        designMode: 'day', position: 'position_player', phase: 'inseason',
-        extraContext: day.label || '', libraryList: libraryList, athlete: athLabel,
-        weekNum: wk.week, totalWeeks: PB_STATE.weeks, dayLabel: day.label, dayType: day.type,
-        progMod: wk.progMod, modalities: mods, totalExercises: totalExercises,
-      };
-      var result = await callPBDesignAPI(ctx);
-      totalInserted += pbAIApplyBlocksToDay(day, result.blocks || [], true);
-    } catch (err) {
-      console.error('[pbAIGenerateWeek]', day.day, err);
-      failed.push(day.day);
-    }
-  }
-
-  prog.style.width = '100%';
-  var modal = document.getElementById('pb-ai-week-modal');
-  if (modal) modal.remove();
-  pbRenderDayGrid();
-  if (PB_ACTIVE_DAY && PB_ACTIVE_DAY.weekIdx === weekIdx) pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
-  showStatus((failed.length ? '⚠️ ' : '✅ ') + 'Week ' + wk.week + ' generated — ' + totalInserted + ' exercises across ' + (trainingDays.length-failed.length) + ' days'
-    + (failed.length ? ' (failed: ' + failed.join(', ') + ')' : ''));
-}
-
-// ── AI Generate Full Template — generates ONE week richly via AI, then uses
-// the existing, already-reliable progression scaler to propagate it across
-// every other week. Deliberately does NOT ask the AI to generate an entire
-// multi-week program in one response — that's a much larger, failure-prone
-// JSON payload for no real benefit over generating one week well and scaling it.
-function pbAIGenerateFullTemplate() {
-  if (!PB_STATE.weekData.length) { alert('Build a program first (pick phase/weeks, then Build Program) — AI fills it in from there.'); return; }
-  var srcWeekIdx = PB_ACTIVE_DAY ? PB_ACTIVE_DAY.weekIdx : 0;
-  pbAIOpenWeekModal(srcWeekIdx);
-  // Swap the generate button's target so it scales to every other week
-  // once this one week is done.
-  var btn = document.getElementById('pbai-week-gen-btn');
-  if (btn) {
-    btn.textContent = '✨ Generate Full Program';
-    btn.setAttribute('onclick', 'pbAIGenerateWeek(' + srcWeekIdx + ').then(function(){ pbApplyToAllWeeks(); showStatus("✅ Full program generated — Week " + (' + srcWeekIdx + '+1) + " built by AI, scaled to all other weeks"); })');
-  }
-}
+// pbAIApplyBlocksToDay, pbAIOpenWeekModal, pbAIGenerateWeek, pbAIGenerateFullTemplate and
+// callPBDesignAPI live in js/coach-style.js (the style-learning, library-locked versions).
+// Older copies here were always overridden by those and have been removed.
 
 function pbAIInsert() {
   if (!_pbAILastResult || !PB_ACTIVE_DAY) return;
@@ -1225,122 +1162,7 @@ function pbAIAutoSplit(block) {
 }
 
 
-async function callPBDesignAPI(ctx) {
-  var libSection = ctx.libraryList
-    ? 'EXERCISE LIBRARY — use ONLY exercises from this list (name must match exactly):\n' + ctx.libraryList + '\n\n'
-    : '';
 
-  var positionLabels = {
-    position_player:'baseball position player — rotational power, hip strength, first-step quickness, deceleration',
-    pitcher:'baseball pitcher — arm care CRITICAL: no heavy overhead pressing, posterior cuff, scapular stability (Y-T-W, serratus, face pull), hip ER, thoracic rotation',
-    catcher:'baseball catcher — deep squat mechanics, hip ER, ankle mobility, posterior shoulder, single-leg stability',
-    outfielder:'baseball outfielder — linear speed, first step, deceleration, overhead reach stability',
-    infielder:'baseball infielder — lateral quickness, hip ER, forearm pronation/supination, rotational mechanics',
-    football_ol:'football OL — hip hinge power, lateral push strength, hand/wrist stability, anti-rotation core',
-    football_dl:'football DL/edge — first-step explosion, hip extension power, rotational torque, grip strength',
-    football_wr_db:'football WR/DB — acceleration, top-end speed, COD, hip ER, reactive agility, deceleration',
-    football_qb:'football QB — hip rotation, posterior shoulder, anti-rotation core, single-leg stability',
-    football_rb:'football RB/LB — contact absorption, lower body power, lateral deceleration, hip hinge explosiveness',
-    hockey_skater:'hockey skater — hip adductor/abductor balance, lateral push power, hip ER, ankle/knee stability, single-leg power',
-    hockey_goalie:'hockey goalie — extreme hip abduction/ER ranges, lateral split mobility, adductor eccentric, avoid bilateral squat dominance',
-    basketball_guard:'basketball guard/wing — vertical jump, reactive agility, lateral deceleration, hip ER, ankle stability',
-    basketball_big:'basketball big — vertical power, contact absorption, hip extension, upper body post strength, landing mechanics',
-  };
-  var posLabel = positionLabels[ctx.position] || ctx.position;
-  var progMod  = ctx.progMod || {};
-
-  var prompt;
-
-  if (ctx.designMode === 'day') {
-    var selectedMods = (ctx.modalities || []).map(function(id) {
-      return PB_MODALITIES.find(function(m){ return m.id === id; });
-    }).filter(Boolean);
-    var modDescriptions = selectedMods.map(function(m, i) {
-      return (i+1) + '. ' + m.label + ' block (blockType: "' + m.blockType + '") — ' + m.desc;
-    }).join('\n');
-
-    prompt = 'You are an expert strength and conditioning coach (MLB level).\n\n'
-      + libSection
-      + 'Design a COMPLETE TRAINING DAY for ' + ctx.athlete + ', a ' + posLabel + '.\n\n'
-      + 'Phase: ' + ctx.phase + ' | Week ' + ctx.weekNum + ' of ' + ctx.totalWeeks + '\n'
-      + 'Progression: Sets ×' + (progMod.sets||1).toFixed(1) + ' · Reps ×' + (progMod.reps||1).toFixed(1) + ' · Load ×' + (progMod.load||1).toFixed(2) + '\n'
-      + (ctx.extraContext ? 'Coaching notes: ' + ctx.extraContext + '\n' : '')
-      + '\nInclude ALL of these blocks IN THIS ORDER:\n' + modDescriptions + '\n'
-      + '\nReturn ONLY valid JSON, no markdown, no backticks:\n'
-      + '{"blocks":[{"blockType":"lift|speed|mobility|esd|prep","label":"Block name","exercises":[{"name":"Exercise","sets":"3","reps":"8","load":"75%","tempo":"3-1-1-0","rest":"90s","distance":"","notes":"cue"}]}],"rationale":"2-3 sentence day rationale"}\n\n'
-      + 'Rules:\n'
-      + '- ' + ctx.totalExercises + ' exercises total across all ' + selectedMods.length + ' blocks\n'
-      + '- Performance prep / mobility: 3-5 items, use notes for cues, reps = "30s" for holds\n'
-      + '- Speed blocks: populate distance and rest, omit load/tempo\n'
-      + '- ESD block: use notes for modality + duration + zone, minimal exercise list\n'
-      + '- Lift blocks: sets, reps, load%, tempo, rest\n'
-      + (ctx.libraryList ? '- Exercise names must EXACTLY match the library list\n' : '')
-      + '- Sequence blocks correctly: prep → speed → power → strength → accessories → mobility/ESD\n'
-      + '- No heavy overhead pressing for pitchers. Arm care block = posterior cuff + scapular only\n'
-      + '- Core block = anti-rotation/extension/lateral, NOT crunches\n'
-      + '- Be biomechanically specific and sport-transfer focused';
-
-  } else {
-    var sessionTypeLabels = {
-      lower_hinge:'Lower body — hip hinge dominant (deadlift, RDL, hamstring, glute)',
-      lower_knee:'Lower body — knee dominant (squat, leg press, quad, split squat)',
-      upper_push:'Upper body — push dominant (press, triceps, anterior shoulder)',
-      upper_pull:'Upper body — pull dominant (row, pulldown, biceps, rear delt)',
-      full_body:'Full body (compound primary lifts across lower and upper)',
-      power:'Power and Olympic emphasis (cleans, jumps, explosive movements)',
-      speed_acc:'Speed — acceleration (sled, resisted sprints, plyos)',
-      speed_mv:'Speed — max velocity (fly runs, wickets, bounding, pogo)',
-      arm_care:'Arm care and shoulder health (rotator cuff, scapular, posterior cuff)',
-      decel_rehab:'Deceleration and injury prevention (eccentric, landing mechanics)',
-    };
-    var sessionLabel = sessionTypeLabels[ctx.sessionType] || ctx.sessionType;
-
-    prompt = 'You are an expert strength and conditioning coach (MLB level).\n\n'
-      + libSection
-      + 'Design a ' + sessionLabel + ' session for ' + ctx.athlete + ', a ' + posLabel + '.\n\n'
-      + 'Phase: ' + ctx.phase + ' | Week ' + ctx.weekNum + ' of ' + ctx.totalWeeks + '\n'
-      + 'Progression: Sets ×' + (progMod.sets||1).toFixed(1) + ' · Reps ×' + (progMod.reps||1).toFixed(1) + ' · Load ×' + (progMod.load||1).toFixed(2) + '\n'
-      + (ctx.extraContext ? 'Coaching notes: ' + ctx.extraContext + '\n' : '')
-      + '\nReturn ONLY valid JSON, no markdown, no backticks:\n'
-      + '{"blocks":[{"blockType":"lift|speed","label":"A · Primary Compound","exercises":[{"name":"Exercise","sets":"4","reps":"4","load":"82%","tempo":"3-1-1-0","rest":"3 min","notes":"cue"}]},{"blockType":"lift","label":"B · Strength Accessories","exercises":[]}],"rationale":"1-2 sentence rationale"}\n\n'
-      + 'CRITICAL BLOCK RULES:\n'
-      + '- ALWAYS use MULTIPLE separate blocks \u2014 never lump everything into one block\n'
-      + '- Each block must have a distinct label: "A · Primary Compound", "B · Strength Accessories", "C · Posterior Chain", "D · Arm Care" etc.\n'
-      + '- Primary compound movements (squat, deadlift, press, row) go in Block A alone\n'
-      + '- Accessories (lunges, curls, pushdowns, face pulls) go in a separate Block B\n'
-      + '- If including arm care or rehab work, give it its own block\n'
-      + '- Speed sessions: each quality (accel, fly, wickets) gets its own block\n'
-      + '- Aim for 2-4 blocks, 2-4 exercises per block\n'
-      + '- ' + ctx.exCount + ' exercises total distributed across blocks\n'
-      + (ctx.libraryList ? '- Exercise names must EXACTLY match the library list\n' : '')
-      + '- Sets/reps/load match the progression modifiers\n'
-      + '- Tempo: eccentric-pause-concentric-top (e.g. 3-1-1-0)\n'
-      + '- No heavy overhead pressing for pitchers\n'
-      + '- Biomechanically specific, sport-transfer focused';
-  }
-
-  var res = await fetch(SUPA_URL + '/functions/v1/enrich-exercise', {
-    method: 'POST',
-    headers: { 'Content-Type':'application/json', 'Authorization':'Bearer '+SUPA_KEY, 'apikey':SUPA_KEY },
-    body: JSON.stringify({ mode:'program_design', prompt:prompt }),
-  });
-  if (!res.ok) { var e = await res.text(); throw new Error('Function error ' + res.status + ': ' + e); }
-  var data  = await res.json();
-  if (data.error) throw new Error(data.error);
-  var text  = data.result || data.text || '';
-  var clean = text.replace(/```json|```/g,'').trim();
-
-  // Detect truncated response before trying to parse
-  if (!clean.endsWith('}')) {
-    throw new Error('Response was cut off — increase max_tokens in Edge Function to 4000 for full-day mode');
-  }
-
-  try {
-    return JSON.parse(clean);
-  } catch(parseErr) {
-    throw new Error('JSON parse failed — response may be truncated. Try fewer exercises or single-block mode. (' + parseErr.message + ')');
-  }
-}
 
 
 // ══════════════════════════════════════════════════════════════

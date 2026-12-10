@@ -363,19 +363,12 @@
       return r;
     };
   }
-  if (typeof switchTab === 'function') {
-    var _swt = switchTab;
-    switchTab = function (page) {
-      var r = _swt.apply(this, arguments);
-      try {
-        var lg = document.getElementById('cal-legend');
-        if (page === 'calendar' && lg && !lg.querySelector('.thr-lg') && Object.keys(THR).length) {
-          lg.insertAdjacentHTML('beforeend', '<span class="mw-sep thr-lg"></span><span class="thr-lg"><i style="--c:' + KC.med + ';background:' + KC.med + ';"></i>Throwing</span><span class="thr-lg"><i style="background:' + KC.pen + ';"></i>Bullpen</span><span class="thr-lg"><i style="background:' + KC.live + ';"></i>Live / sim</span>');
-        }
-      } catch (e) {}
-      return r;
-    };
-  }
+  Hooks.on('nav:tab', function (page) {
+    var lg = document.getElementById('cal-legend');
+    if (page === 'calendar' && lg && !lg.querySelector('.thr-lg') && Object.keys(THR).length) {
+      lg.insertAdjacentHTML('beforeend', '<span class="mw-sep thr-lg"></span><span class="thr-lg"><i style="--c:' + KC.med + ';background:' + KC.med + ';"></i>Throwing</span><span class="thr-lg"><i style="background:' + KC.pen + ';"></i>Bullpen</span><span class="thr-lg"><i style="background:' + KC.live + ';"></i>Live / sim</span>');
+    }
+  }, 'throwing · calendar legend');
 
   // ── Annual plan rows ───────────────────────────────────────────────────
   if (typeof apGridHTML === 'function') {

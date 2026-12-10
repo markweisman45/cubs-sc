@@ -77,6 +77,7 @@ function peRenderBar() {
     + '<label style="font-size:10px;color:var(--text3);display:flex;flex-direction:column;gap:2px;">Week 1 starts<input id="pe-start" type="date" value="' + peEsc(PE_LIVE.startDate) + '" onchange="peRenderBar()" style="background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:4px 6px;color:var(--text);font-size:11px;"></label>'
     + '<label style="font-size:10px;color:var(--text3);display:flex;flex-direction:column;gap:2px;flex:1;min-width:180px;max-width:320px;">Note to him (optional)<input id="pe-note" type="text" value="' + peEsc((document.getElementById('pe-note') || {}).value || '') + '" placeholder="e.g. Moved lift to Thu for the travel day" style="background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:5px 7px;color:var(--text);font-size:11px;"></label>'
     + '<button onclick="pePreview()" style="padding:8px 12px;background:rgba(255,255,255,.05);border:1px solid var(--border2);border-radius:7px;color:' + (n ? '#fbbf24' : 'var(--text3)') + ';font-size:12px;font-weight:600;cursor:pointer;">' + (n ? n + ' change' + (n === 1 ? '' : 's') : 'No changes yet') + '</button>'
+    + (typeof phOpen === 'function' ? '<button id="ph-bar-btn" onclick="phOpen(PE_LIVE.rowId)" title="Every version of his program — view or restore" style="padding:8px 12px;background:rgba(255,255,255,.05);border:1px solid var(--border2);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">🕘 History</button>' : '')
     + '<button id="pe-save" onclick="peLiveSave()" ' + (n ? '' : 'disabled ') + 'style="padding:9px 16px;background:' + (n ? '#f59e0b' : 'rgba(245,158,11,.25)') + ';border:none;border-radius:7px;color:#111;font-size:12px;font-weight:800;cursor:' + (n ? 'pointer' : 'default') + ';">💾 Save to ' + peEsc(PE_LIVE.athlete.split(' ')[0]) + '\'s phone</button>'
     + '<button onclick="peClose()" title="Stop editing this live program" style="padding:8px 10px;background:transparent;border:1px solid var(--border2);border-radius:7px;color:var(--text3);font-size:12px;cursor:pointer;">Close</button>'
     + '</div>';
@@ -101,7 +102,15 @@ function peClose(force) {
 
 // Writes a changed program to one athlete's row, moving his logs to match.
 // Used by the live editor and by re-sending from the master program.
+// Every write to his live program also records a version (js/program-history.js)
 async function peWriteProgram(db, rowId, newSt, opts) {
+  opts = opts || {};
+  var prev = typeof phPrevForFirstVersion === 'function' ? await phPrevForFirstVersion(db, rowId) : null;
+  var res = await peWriteProgramCore(db, rowId, newSt, opts);
+  if (typeof phRecord === 'function') { try { await phRecord(db, rowId, res.st, opts.by, res.changes, opts.note, newSt.athlete, prev); } catch (e) { console.warn('[history]', e); } }
+  return res;
+}
+async function peWriteProgramCore(db, rowId, newSt, opts) {
   opts = opts || {};
   var r = await db.from('athlete_programs').select('pb_state,completion_log').eq('id', String(rowId)).maybeSingle();
   if (r.error) throw r.error;
@@ -140,7 +149,7 @@ async function peLiveSave() {
     var cur = await db.from('athlete_programs').select('pb_state').eq('id', PE_LIVE.rowId).maybeSingle();
     var cloud = cur.data ? peParse(cur.data.pb_state) : null;
     if (cloud && (cloud.structVer || 0) !== PE_LIVE.baseVer && !confirm(PE_LIVE.athlete + '\'s program was changed somewhere else since you opened it (probably re-sent from the master program).\n\nOK = save your version over it (his logs still move to match)\nCancel = keep his current version')) { peRenderBar(); return; }
-    var prep = typeof prepareForAthlete === 'function' ? prepareForAthlete(PB_STATE, PE_LIVE.athlete) : { st: pbComputeLoadsForAthlete(PB_STATE, PE_LIVE.athlete), notes: [] };
+    var prep = typeof prepareForAthlete === 'function' ? prepareForAthlete(PB_STATE, PE_LIVE.athlete, { startDate: (document.getElementById('pe-start') || {}).value || PE_LIVE.startDate || '' }) : { st: pbComputeLoadsForAthlete(PB_STATE, PE_LIVE.athlete), notes: [] };
     var st = prep.st;
     ['activeWeek', '_savedProgId'].forEach(function (k) { delete st[k]; });
     st.athlete = PE_LIVE.athlete;
@@ -276,71 +285,77 @@ function peRemoveWeek() {
   peRefresh(); peRenderBar();
 }
 
-// ── Live programs picker (builder left panel) ──
+// ── Live programs picker (builder left panel; its card is in index.html) ──
+// Week 1 → last day of a live program, from its start date and number of weeks
+function peSpan(r) {
+  var st = r.pb && r.pb.startDate, n = (r.pb && r.pb.weekData || []).length;
+  if (!st || !n) return null;
+  var d = new Date(st + 'T12:00:00'); d.setDate(d.getDate() + n * 7 - 1);
+  return { start: st, end: d.toISOString().slice(0, 10) };
+}
+function peShortDate(iso) { var d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+// Current = running now or starting later. An athlete with nothing current keeps his latest one there.
+function pePickerGroups(rows) {
+  var today = new Date().toISOString().slice(0, 10), cur = [], old = [], byAth = {};
+  rows.forEach(function (r) {
+    var s = peSpan(r); r._span = s; r._key = (s && s.start) || String(r.updatedAt || '').slice(0, 10);
+    (byAth[r.athlete] = byAth[r.athlete] || []).push(r);
+  });
+  Object.keys(byAth).sort().forEach(function (a) {
+    var list = byAth[a].sort(function (x, y) { return String(y._key).localeCompare(String(x._key)); });
+    var now = list.filter(function (r) { return r._span && r._span.end >= today; });
+    if (!now.length) now = list.slice(0, 1);
+    list.forEach(function (r) { (now.indexOf(r) >= 0 ? cur : old).push(r); });
+  });
+  return { current: cur, older: old };
+}
 function peRenderPicker() {
   var host = document.getElementById('pe-picker');
-  if (!host) {
-    var anchor = document.getElementById('pb-program-name'); var card = anchor && anchor.closest('.card');
-    if (!card || !card.parentNode) return;
-    host = document.createElement('div'); host.id = 'pe-picker'; host.className = 'card';
-    host.style.cssText = 'padding:14px;border-color:rgba(245,158,11,0.35);';
-    card.parentNode.insertBefore(host, card);
-  }
-  var rows = (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).slice().sort(function (a, b) { return a.athlete.localeCompare(b.athlete) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
+  if (!host) return;
+  var rows = (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).slice();
+  var g = pePickerGroups(rows);
+  var opt = function (r) {
+    var when = r._span ? ' · ' + peShortDate(r._span.start) + ' – ' + peShortDate(r._span.end) : '';
+    return '<option value="' + peEsc(r.id) + '"' + (PE_LIVE && PE_LIVE.rowId === r.id ? ' selected' : '') + '>' + peEsc(r.athlete) + ' — ' + peEsc(r.name || 'Program') + when + '</option>';
+  };
+  var btn = 'padding:6px 10px;border-radius:6px;font-size:11px;cursor:pointer;';
   host.innerHTML = '<div class="card-title" style="margin-bottom:6px;">✏️ EDIT A LIVE PROGRAM</div>'
     + '<div style="font-size:10px;color:var(--text3);margin-bottom:8px;line-height:1.5;">Change one athlete\'s program — move days, add blocks or weeks. It updates on his phone and his logs stay put.</div>'
     + (rows.length ? '<div style="display:flex;gap:6px;"><select id="pe-pick" style="flex:1;min-width:0;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px 7px;color:var(--text);font-size:11px;">'
-      + rows.map(function (r) { return '<option value="' + peEsc(r.id) + '"' + (PE_LIVE && PE_LIVE.rowId === r.id ? ' selected' : '') + '>' + peEsc(r.athlete) + ' — ' + peEsc(r.name || 'Program') + '</option>'; }).join('')
-      + '</select><button onclick="peOpenLive(document.getElementById(\'pe-pick\').value)" style="padding:6px 12px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.45);border-radius:6px;color:#f59e0b;font-size:11px;font-weight:700;cursor:pointer;">Open</button></div>'
+      + '<optgroup label="Current (' + g.current.length + ')">' + g.current.map(opt).join('') + '</optgroup>'
+      + (g.older.length ? '<optgroup label="Older (' + g.older.length + ')">' + g.older.map(opt).join('') + '</optgroup>' : '')
+      + '</select><button onclick="peOpenLive(document.getElementById(\'pe-pick\').value)" style="' + btn + 'padding:6px 12px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.45);color:#f59e0b;font-weight:700;">Open</button>'
+      + (typeof phOpen === 'function' ? '<button id="ph-pick-btn" onclick="phOpen(document.getElementById(\'pe-pick\').value)" title="Versions of this program — view or restore" style="' + btn + 'background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--text2);">🕘</button>' : '')
+      + '</div>'
       : '<div style="font-size:11px;color:var(--text3);">No programs sent yet.</div>');
 }
 
-// ── Hooks ──
+// ── Hooks (registered in js/app/00-hooks.js order: this file loads before the method library and week tools) ──
 (function () {
   if (typeof document === 'undefined') return;
-  // Every exercise and day gets a stable id as the builder renders
-  if (typeof pbRenderDayGrid === 'function') {
-    var _g = pbRenderDayGrid;
-    pbRenderDayGrid = function () { if (PB_STATE && PB_STATE.weekData && PB_STATE.weekData.length) TC.ensureUids(PB_STATE); var x = _g.apply(this, arguments); if (PE_LIVE) peRenderBar(); return x; };
-  }
-  if (typeof pbOpenDay === 'function') {
-    var _o = pbOpenDay;
-    pbOpenDay = function (wi, di) {
-      var x = _o.apply(this, arguments);
-      try { var ed = document.getElementById('pb-session-editor'); var old = document.getElementById('pe-day-tools'); if (old) old.remove(); if (ed && PB_STATE.weekData[wi]) ed.insertAdjacentHTML('afterbegin', peDayToolsHTML(wi, di)); } catch (e) { console.warn('[pe day tools]', e); }
-      if (PE_LIVE) peRenderBar();
-      return x;
-    };
-  }
-  if (typeof pbRenderWeekTabs === 'function') {
-    var _w = pbRenderWeekTabs;
-    pbRenderWeekTabs = function () { var x = _w.apply(this, arguments); var t = document.getElementById('pb-week-tabs'); if (t && PB_STATE.weekData && PB_STATE.weekData.length) t.insertAdjacentHTML('beforeend', peWeekToolsHTML()); return x; };
-  }
-  if (typeof switchTab === 'function') {
-    var _s = switchTab;
-    switchTab = function (page) { var x = _s.apply(this, arguments); try { peRenderBar(); if (page === 'program') peRenderPicker(); } catch (e) {} return x; };
-  }
-  if (typeof loadProgramRows === 'function') {
-    var _l = loadProgramRows;
-    loadProgramRows = function () { var p = _l.apply(this, arguments); Promise.resolve(p).then(function () { try { peRenderPicker(); } catch (e) {} }); return p; };
-  }
-  // "Save & Send" while editing a live program → offer to save to that athlete
-  if (typeof pbAssignAndPush === 'function') {
-    var _a = pbAssignAndPush;
-    pbAssignAndPush = function () {
-      if (PE_LIVE && confirm('You\'re editing ' + PE_LIVE.athlete + '\'s live program.\n\nOK = save these changes to his phone\nCancel = send this as a new program instead')) return peLiveSave();
-      if (PE_LIVE) peClose(true);
-      return _a.apply(this, arguments);
-    };
-  }
+  // Every exercise and day gets a stable id before the builder renders
+  Hooks.on('pb:beforeDayGrid', function () { if (PB_STATE && PB_STATE.weekData && PB_STATE.weekData.length) TC.ensureUids(PB_STATE); }, 'live edit · ids');
+  Hooks.on('pb:dayGrid', function () { if (PE_LIVE) peRenderBar(); }, 'live edit · bar');
+  Hooks.on('pb:dayOpened', function (wi, di) {
+    var ed = document.getElementById('pb-session-editor'); var old = document.getElementById('pe-day-tools'); if (old) old.remove();
+    if (ed && PB_STATE.weekData[wi]) ed.insertAdjacentHTML('afterbegin', peDayToolsHTML(wi, di));
+    if (PE_LIVE) peRenderBar();
+  }, 'live edit · day tools');
+  Hooks.on('pb:weekTabs', function () { var t = document.getElementById('pb-week-tabs'); if (t && PB_STATE.weekData && PB_STATE.weekData.length) t.insertAdjacentHTML('beforeend', peWeekToolsHTML()); }, 'live edit · week tools');
+  Hooks.on('nav:tab', function (page) { peRenderBar(); if (page === 'program') peRenderPicker(); }, 'live edit · picker');
+  Hooks.on('programs:rowsLoaded', function () { peRenderPicker(); }, 'live edit · picker');
+  // "Save & Send" while editing a live program → offer to save to that athlete (runs after Program Check)
+  Hooks.gate('pb:send', function (next) {
+    if (PE_LIVE && confirm('You\'re editing ' + PE_LIVE.athlete + '\'s live program.\n\nOK = save these changes to his phone\nCancel = send this as a new program instead')) return peLiveSave();
+    if (PE_LIVE) peClose(true);
+    return next();
+  }, 20, 'live edit');
   // Opening an assigned copy from My Programs → edit it live
-  if (typeof loadProgToBuilder === 'function') {
-    var _p = loadProgToBuilder;
-    loadProgToBuilder = function (id) {
-      var prog = (SAVED_PROGRAMS || []).find(function (p) { return String(p.id) === String(id); });
-      if (prog && prog.isAssigned && confirm('This is ' + (prog.assignedTo || prog.athlete) + '\'s copy. Edit his live program? Saving updates his phone.\n\nOK = edit live · Cancel = open as a new program')) return peOpenLive(prog.id);
-      return _p.apply(this, arguments);
-    };
-  }
+  Hooks.gate('pb:openSaved', function (next, args) {
+    var id = args[0];
+    var prog = (SAVED_PROGRAMS || []).find(function (p) { return String(p.id) === String(id); });
+    if (prog && prog.isAssigned && confirm('This is ' + (prog.assignedTo || prog.athlete) + '\'s copy. Edit his live program? Saving updates his phone.\n\nOK = edit live · Cancel = open as a new program')) return peOpenLive(prog.id);
+    return next();
+  }, 10, 'live edit');
   window.addEventListener('beforeunload', function (e) { if (peDirty()) { e.preventDefault(); e.returnValue = ''; } });
 })();

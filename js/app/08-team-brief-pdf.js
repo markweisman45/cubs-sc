@@ -37,6 +37,11 @@ function pbComputeLoadsForAthlete(pbState, player) {
 }
 
 function showPushProgramModal(progId) {
+  var r = showPushProgramModalCore(progId);
+  Hooks.emit('pb:pushModal', progId);
+  return r;
+}
+function showPushProgramModalCore(progId) {
   var prog = SAVED_PROGRAMS.find(function(p){ return String(p.id) === String(progId); });
   if (!prog) { alert('Program not found in My Programs'); return; }
   if (!prog.pbState || !prog.pbState.weekData || !prog.pbState.weekData.length) {
@@ -96,7 +101,7 @@ function showPushProgramModal(progId) {
       var el = modal.querySelector('.push-prev[data-ath="' + cb.value.replace(/"/g, '\\"') + '"]');
       if (!el) return;
       if (!cb.checked || typeof prepareForAthlete !== 'function') { el.style.display = 'none'; return; }
-      var prep = prepareForAthlete(prog.pbState, cb.value, { location: (modal.querySelector('#push-loc') || {}).value });
+      var prep = prepareForAthlete(prog.pbState, cb.value, { location: (modal.querySelector('#push-loc') || {}).value, startDate: sd });
       prep.st.startDate = sd;
       var proj = typeof projectACWR === 'function' ? projectACWR(cb.value, prep.st) : null;
       var lines = prep.notes.slice();
@@ -129,7 +134,7 @@ function showPushProgramModal(progId) {
       var player = athletes[i];
       var prev = pushedTo[player];
       var id = prev ? String(prev.id) : String(nextId++);
-      var athState = typeof prepareForAthlete === 'function' ? prepareForAthlete(prog.pbState, player, { location: (modal.querySelector('#push-loc') || {}).value }).st : pbComputeLoadsForAthlete(prog.pbState, player);
+      var athState = typeof prepareForAthlete === 'function' ? prepareForAthlete(prog.pbState, player, { location: (modal.querySelector('#push-loc') || {}).value, startDate: startDate }).st : pbComputeLoadsForAthlete(prog.pbState, player);
       // Never carry another athlete's page data (profile, speed card, replies) into this send
       ['profile', 'speedSummary', 'messages', 'lastChange', 'remaps', 'structVer'].forEach(function(k){ delete athState[k]; });
       athState.athlete = player; athState.startDate = startDate; athState.pushNote = note;
@@ -206,7 +211,12 @@ function showPushProgramModal(progId) {
 }
 
 // Save from the builder, then open Send. Also used by "Update live links".
+// Save & Send. Steps registered on the pb:send gate (Program Check, live-edit
+// prompt) run first, in their stated order, and decide whether the send goes on.
 function pbAssignAndPush() {
+  return Hooks.pass('pb:send', this, arguments, pbAssignAndPushCore);
+}
+function pbAssignAndPushCore() {
   var prog = pbSave(true);
   if (prog) showPushProgramModal(prog.id);
 }

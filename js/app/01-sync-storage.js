@@ -9,8 +9,13 @@
 // write that stores the exact same value doesn't count.
 var SYNC_META_KEY = 'cubssc_sync_meta_v1';          // deliberately not "cubs_sc…" so it's never synced itself
 var SYNC_CLOUD_META_ROW = 'cubs_sc__sync_meta';       // row in cubs_sc_data holding {key: lastModifiedMs}
-var SYNC_SKIP_KEYS = ['cubs_sc_programs_v1','cubs_sc_templates_seeded_v1','cubs_sc_my_programs_seeded_v1',
-                      'cubs_sc_my_programs_seeded_v2','cubs_sc_my_programs_seeded_v3','cubs_sc_sched_ver'];
+// My Programs (cubs_sc_programs_v1) used to be on this list — never synced, so
+// anything saved there (templates included) lived in one browser only. It syncs now.
+var SYNC_SKIP_KEYS = ['cubs_sc_sched_ver'];
+// Keys whose cloud and local copies are MERGED instead of one replacing the other:
+// { key: { order, merge(localStr, cloudStr) → mergedStr } }. Registered by the file that owns the key.
+var SYNC_MERGE = {};
+function syncMergeKeys() { return Object.keys(SYNC_MERGE).sort(function (a, b) { return (SYNC_MERGE[a].order || 0) - (SYNC_MERGE[b].order || 0); }); }
 var _syncMetaSuppress = false;
 // Changes made while the page is starting up (recalculated/derived data,
 // migrations) are not user edits and must not beat a newer cloud copy, so
@@ -57,6 +62,31 @@ var _syncBooting = true;
     });
   } catch(e) { console.warn('[storage] compression migration failed', e); }
 })();
+
+// ── SAVING: one helper that never fails silently ──────────────────────────
+// lsSave(key, value, what) saves to this browser and returns true, or shows a
+// red notice ("Couldn't save <what>") and returns false. `what` is a short name
+// for the data ("1RMs", "annual plan"); leave it out for screen preferences
+// (last tab, recent templates) where a failed save only goes to the console.
+function lsSave(key, value, what) {
+  try { localStorage.setItem(key, value); return true; }
+  catch (e) { saveFailed(what, e, key); return false; }
+}
+function saveFailed(what, err, key) {
+  console.error('[save failed] ' + (what || key || ''), err);
+  if (!what || typeof document === 'undefined' || !document.body) return;
+  var full = err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''));
+  var msg = '⚠ Couldn\'t save ' + what + (full ? ' — this browser\'s storage is full.' : (err && err.message ? ' — ' + err.message : '.'))
+    + ' Your change is still on screen; nothing was lost yet. Try again, or use ☁ Sync / Export Data.';
+  var box = document.getElementById('save-error-toast');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'save-error-toast'; box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:100001;max-width:420px;padding:12px 36px 12px 14px;border-radius:10px;background:#3b0d0d;border:1px solid #ef4444;color:#fecaca;font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.5);';
+    document.body.appendChild(box);
+  }
+  box.innerHTML = '<button onclick="this.parentNode.remove()" title="Dismiss" style="position:absolute;top:6px;right:8px;background:none;border:none;color:#fca5a5;font-size:16px;cursor:pointer;">×</button><div></div>';
+  box.lastChild.textContent = msg;
+}
 
 var _origLSSet = Storage.prototype.setItem;
 function syncMetaRead() {

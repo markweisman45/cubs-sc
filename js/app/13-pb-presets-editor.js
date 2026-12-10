@@ -34,7 +34,7 @@ function loadPBPresets() {
 }
 
 function savePBPresets() {
-  try { localStorage.setItem(PB_PRESETS_KEY, JSON.stringify(PB_PRESETS)); } catch(e) {}
+  lsSave(PB_PRESETS_KEY, JSON.stringify(PB_PRESETS), 'builder presets');
 }
 
 function pbAddCustomPreset(field, value) {
@@ -48,7 +48,13 @@ function pbAddCustomPreset(field, value) {
 
 // Build a smart dropdown for a field
 // Live "= 85 lbs/DB" line under a % load, for the athlete being programmed
+// Under each lift row: the 🧪 method strip (js/program-check.js), then the lbs / 1RM hint
 function pbLoadHint(ex) {
+  var strip = '';
+  if (typeof pcMethodStrip === 'function') { try { strip = pcMethodStrip(ex); } catch (e) { console.error('[method strip]', e); } }
+  return strip + (pbLoadHintCore(ex) || '');
+}
+function pbLoadHintCore(ex) {
   if (!ex || !ex.name || typeof resolve1RM !== 'function') return '';
   var m = String(ex.load || '').match(/(\d+(?:\.\d+)?)\s*%/);
   if (!m) return '';
@@ -126,6 +132,11 @@ function pbHandleFieldSelect(bi, ei, field, sel) {
 }
 
 function pbOpenDay(weekIdx, dayIdx) {
+  var r = pbOpenDayCore(weekIdx, dayIdx);
+  Hooks.emit('pb:dayOpened', weekIdx, dayIdx);
+  return r;
+}
+function pbOpenDayCore(weekIdx, dayIdx) {
   PB_ACTIVE_DAY = {weekIdx: weekIdx, dayIdx: dayIdx};
   var wk  = PB_STATE.weekData[weekIdx];
   var day = wk.days[dayIdx];
@@ -973,13 +984,20 @@ function pbAutoPair(bi) {
 // ── Progression: copy a day (or week) to other weeks, scaled ──
 // Scaling is relative to the SOURCE week's multipliers, so copying from any
 // week (not just Week 1) lands the right numbers in every target week.
+// Copying a day / week with the progression applied.
+//  • A row with a method keeps the method's own scheme — only a deload trims its sets (~40%)
+//  • % loads scale with the progression; loads already over 100% (supra-max) aren't capped at 100
 function _pbScaleEx(ex, mSrc, mDst) {
+  if (ex && ex.method) {
+    if ((mDst.label || '').indexOf('Deload') >= 0 && /^\d+$/.test(String(ex.sets || ''))) ex.sets = String(Math.max(1, Math.round(parseInt(ex.sets) * 0.6)));
+    return ex;
+  }
   var r = function(k){ return (mDst[k] || 1) / (mSrc[k] || 1); };
   if (ex.sets && /^\d+$/.test(String(ex.sets).trim())) ex.sets = String(Math.max(1, Math.round(parseInt(ex.sets) * r('sets'))));
   if (ex.reps && /^\d+$/.test(String(ex.reps).trim())) ex.reps = String(Math.max(1, Math.round(parseInt(ex.reps) * r('reps'))));
   if (ex.load && /%/.test(String(ex.load))) {
     var m = String(ex.load).match(/(\d+(?:\.\d+)?)/);
-    if (m) ex.load = String(ex.load).replace(m[1], String(Math.min(100, Math.round(parseFloat(m[1]) * r('load')))));
+    if (m) { var v = parseFloat(m[1]), nv = Math.round(v * r('load')); if (v <= 100) nv = Math.min(100, nv); ex.load = String(ex.load).replace(m[1], String(nv)); }
   }
   return ex;
 }
@@ -1005,6 +1023,7 @@ function pbApplyDayToAllWeeks() {
     _pbCopyDay(srcDay, wk.days[di], src.progMod || {}, wk.progMod || {});
     if (wk.days[di].type === 'off' && srcDay.type !== 'off') wk.days[di].type = srcDay.type;
   });
+  Hooks.emit('pb:copiedToWeeks', [di]);   // wave methods step again (the copy flattens them)
   pbRenderDayGrid();
   pbOpenDay(wi, di);
   showStatus('✅ ' + srcDay.day + ' copied to ' + targets.length + ' other week' + (targets.length === 1 ? '' : 's') + ' with progression');
@@ -1023,6 +1042,7 @@ function pbApplyToAllWeeks() {
       _pbCopyDay(srcDay, day, src.progMod || {}, wk.progMod || {});
     });
   });
+  Hooks.emit('pb:copiedToWeeks', src.days.map(function (d, i) { return i; }));
   pbRenderDayGrid();
   if (PB_ACTIVE_DAY) pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
   showStatus('✅ Week ' + (srcIdx + 1) + ' copied to all other weeks with progression');
@@ -1172,28 +1192,70 @@ function pbSaveAsTemplate() {
   modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
 }
 
+// A template is a clean copy of the program: no athlete, dates, live-link data,
+// logs or equipment swaps (a swapped lift goes back to the one you wrote)
+function pbTemplateState(st) {
+  var s = JSON.parse(JSON.stringify(st || {}));
+  s.athlete = '(Sandbox)';
+  ['startDate', 'pushNote', 'sourceProgramId', 'profile', 'speedSummary', 'liveEdited', 'remaps', 'messages', 'lastChange', 'activeWeek', '_savedProgId', 'structVer'].forEach(function (k) { delete s[k]; });
+  (s.weekData || []).forEach(function (w) {
+    delete w.location;
+    (w.days || []).forEach(function (d) {
+      delete d.location;
+      (d.blocks || []).forEach(function (b) {
+        (b.exercises || []).forEach(function (x) {
+          if (!x) return;
+          if (x.swappedFrom) { x.name = x.swappedFrom; delete x.swappedFrom; delete x.swapLoc; }
+          delete x.calcWeight; delete x.calcWeightSource; delete x.uid;
+        });
+      });
+    });
+  });
+  return s;
+}
+// ⭐ Save template → My Programs (synced to the cloud). Same name + category replaces the older copy.
 function pbConfirmSaveAsTemplate(btn, name) {
   var category = document.getElementById('pb-template-category').value;
+  var state = pbTemplateState(PB_STATE);
+  var old = SAVED_PROGRAMS.find(function (p) { return p.isTemplate && p.pbState && p.name === name && (p.category || '') === category; });
   var prog = {
-    id: Date.now(), name: name,
-    notes: PB_STATE.phase+' · '+PB_STATE.weeks+' weeks · '+PB_STATE.progression,
+    id: old ? old.id : Date.now(), name: name,
+    notes: state.phase+' · '+(state.weekData || []).length+' weeks · '+state.progression,
     athlete: 'Template Library',
     category: category,
-    meso: PB_STATE.phase, macro: PB_STATE.phase,
+    meso: state.phase, macro: state.phase,
     scope:'meso', scopeLabel:'Mesocycle', mesoLabel:name,
     html:'', content:'',
-    created: new Date().toISOString(),
+    created: old ? old.created : new Date().toISOString(),
+    modified: new Date().toISOString(),
     isTemplate: true,
-    pbState: JSON.parse(JSON.stringify(PB_STATE))
+    pbState: state
   };
-  SAVED_PROGRAMS.unshift(prog);
-  persistPrograms();
+  if (old) SAVED_PROGRAMS[SAVED_PROGRAMS.indexOf(old)] = prog; else SAVED_PROGRAMS.unshift(prog);
+  if (!persistPrograms()) return;   // persistPrograms already showed what went wrong; keep the dialog open
   btn.closest('div[style*="fixed"]').remove();
-  showStatus('⭐ Saved "'+name+'" under '+category);
+  showStatus('⭐ Saved template "'+name+'" — Phase Templates → ⭐ My templates (synced to the cloud)');
   if (typeof renderPBDrafts === 'function') renderPBDrafts();
 }
 
+// 📝 Save draft: into My Programs (and so the cloud), never sent. Same program each time you save.
+function pbSaveDraftOnly() {
+  var p = pbSave(true);
+  if (p) showStatus('📝 Draft saved — "' + p.name + '" is in My Programs and the builder\'s 📂 Saved tab. Nothing was sent.');
+  if (typeof renderPBDrafts === 'function') renderPBDrafts();
+  return p;
+}
+
+// Listeners on pb:beforeSave / pb:saved share `ctx` (e.g. the Annual Plan block
+// being linked). pb:saved gets the saved program, or null if nothing was saved.
 function pbSave(silent) {
+  var ctx = {}, r = null;
+  Hooks.emit('pb:beforeSave', ctx);
+  try { r = pbSaveCore(silent); }
+  finally { Hooks.emit('pb:saved', r, ctx); }
+  return r;
+}
+function pbSaveCore(silent) {
   if (!PB_STATE.weekData.length) { alert('Build a program first'); return null; }
   pbAthleteChanged();   // save to whoever is selected in the Athlete dropdown
   var nameEl = document.getElementById('pb-program-name');

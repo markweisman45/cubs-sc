@@ -349,14 +349,7 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
     var _sp = selectPlayer;
     selectPlayer = function () { var r = _sp.apply(this, arguments); try { renderPickButton(); } catch (e) {} return r; };
   }
-  if (typeof loadProgramRows === 'function') {
-    var _lpr = loadProgramRows;
-    loadProgramRows = function () {
-      var pr = _lpr.apply(this, arguments);
-      Promise.resolve(pr).then(function () { try { renderPickButton(); if (typeof currentPage !== 'undefined' && currentPage === 'calendar') renderCompliance(); } catch (e) {} });
-      return pr;
-    };
-  }
+  Hooks.on('programs:rowsLoaded', function () { renderPickButton(); if (typeof currentPage !== 'undefined' && currentPage === 'calendar') renderCompliance(); }, 'ui · pick button');
 
   // ═══ SIDEBAR: nav icons ═════════════════════════════════════════════════
   function decorateNav() {
@@ -437,21 +430,14 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
     var _apt = applyPitcherTabs;
     applyPitcherTabs = function () { var r = _apt.apply(this, arguments); try { syncTabs(); } catch (e) {} return r; };
   }
-  if (typeof switchTab === 'function') {
-    var _swt = switchTab;
-    switchTab = function (page) {
-      var r = _swt.apply(this, arguments);
-      try {
-        var on = page === 'dashboard';
-        var a = document.getElementById('mwTabs'), m = document.getElementById('mwMore');
-        if (a) a.style.display = on ? '' : 'none';
-        if (m) m.style.display = on ? '' : 'none';
-        if (on) syncTabs();
-        if (page === 'calendar') { renderLegend(); fixCalFilter(); renderCompliance(); }
-      } catch (e) { console.error('[ui-refresh] switchTab', e); }
-      return r;
-    };
-  }
+  Hooks.on('nav:tab', function (page) {
+    var on = page === 'dashboard';
+    var a = document.getElementById('mwTabs'), m = document.getElementById('mwMore');
+    if (a) a.style.display = on ? '' : 'none';
+    if (m) m.style.display = on ? '' : 'none';
+    if (on) syncTabs();
+    if (page === 'calendar') { renderLegend(); fixCalFilter(); renderCompliance(); }
+  }, 'ui · tab bar');
 
   // ═══ CALENDAR ═══════════════════════════════════════════════════════════
   function chipHTML(p, dk, showName) {

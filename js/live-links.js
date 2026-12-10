@@ -48,7 +48,9 @@ async function llTakeDown(ids, skipConfirm) {
   if (d.error) { alert('Take down failed: ' + d.error.message); return false; }
   try { await db.from('cubs_sc_data').delete().in('key', ids.map(function (i) { return 'hist:' + i; })); } catch (e) {}
   if (typeof SAVED_PROGRAMS !== 'undefined') {
+    var gone = SAVED_PROGRAMS.filter(function (p) { return p.isAssigned && ids.indexOf(String(p.id)) >= 0; }).map(function (p) { return p.id; });
     SAVED_PROGRAMS = SAVED_PROGRAMS.filter(function (p) { return !(p.isAssigned && ids.indexOf(String(p.id)) >= 0); });
+    if (typeof programsForget === 'function') programsForget(gone);
     SAVED_PROGRAMS.forEach(function (p) { if (p.pushes) p.pushes = p.pushes.filter(function (x) { return ids.indexOf(String(x.id)) < 0; }); });
     if (typeof persistPrograms === 'function') persistPrograms();
   }
@@ -160,73 +162,47 @@ function llPanel(rows, athlete) {
 
 (function () {
   // My Programs page: panel above the grid
-  if (typeof renderProgramLibrary === 'function') {
-    var _lib = renderProgramLibrary;
-    renderProgramLibrary = function () {
-      var r = _lib.apply(this, arguments);
-      try {
-        var grid = document.getElementById('prog-library-grid'); if (!grid) return r;
-        var host = document.getElementById('ll-lib-panel');
-        if (!host) { host = document.createElement('div'); host.id = 'll-lib-panel'; grid.parentNode.insertBefore(host, grid); }
-        var ath = (document.getElementById('prog-lib-athlete') || {}).value || '';
-        host.innerHTML = llPanel(llOrphans(ath), '');
-        // 🖨 PDF on every program card that has weeks
-        grid.querySelectorAll('button[onclick^="openProgram("]').forEach(function (btn) {
-          var id = (btn.getAttribute('onclick').match(/openProgram\(([^)]+)\)/) || [])[1]; if (!id) return;
-          var pr = SAVED_PROGRAMS.find(function (x) { return String(x.id) === String(id).replace(/['"]/g, ''); });
-          if (!pr || !pr.pbState || !pr.pbState.weekData || !pr.pbState.weekData.length || btn.parentNode.querySelector('.ll-pdf')) return;
-          btn.insertAdjacentHTML('afterend', '<button class="ll-pdf" onclick="llPrint(\'' + pr.id + '\')" title="Print or save as PDF" style="' + btn.getAttribute('style') + '">🖨 PDF</button>');
-        });
-        if (LL_ROWS === null) llLoad().then(function () { if (LL_ROWS) renderProgramLibrary(); });
-      } catch (e) { console.warn('[live-links]', e); }
-      return r;
-    };
-  }
-  // Player Programs tab: panel at the top
-  if (typeof renderAthletePrograms === 'function') {
-    var _ath = renderAthletePrograms;
-    renderAthletePrograms = function () {
-      var r = _ath.apply(this, arguments);
-      try {
-        var el = document.getElementById('athlete-programs-list'); if (!el || typeof currentPlayer === 'undefined') return r;
-        var rows = llOrphans(currentPlayer);
-        if (rows.length) {
-          if (/No programs yet/.test(el.textContent)) el.innerHTML = '';
-          el.insertAdjacentHTML('afterbegin', llPanel(rows, currentPlayer));
-        }
-        if (LL_ROWS === null) llLoad().then(function () { if (LL_ROWS) renderAthletePrograms(); });
-      } catch (e) { console.warn('[live-links]', e); }
-      return r;
-    };
-  }
-  // Delete in My Programs → offer to take down its live link(s)
-  if (typeof deleteProgram === 'function') {
-    var _del = deleteProgram;
-    deleteProgram = function (id) {
-      var p = (SAVED_PROGRAMS || []).find(function (x) { return String(x.id) === String(id); });
-      var cand = [];
-      if (p) {
-        cand.push(String(p.id));   // drafts and sent copies both sync to the cloud under their own id
-        (p.pushes || []).forEach(function (x) { if (cand.indexOf(String(x.id)) < 0) cand.push(String(x.id)); });
-      }
-      var r = _del.apply(this, arguments);
-      if (!p || (SAVED_PROGRAMS || []).some(function (x) { return String(x.id) === String(id); })) return r;   // cancelled
-      llLoad().then(function () {
-        var live = (LL_ROWS || []).filter(function (row) { return cand.indexOf(row.id) >= 0 && llLocalIds().indexOf(row.id) < 0; });
-        if (!live.length) return;
-        var named = live.filter(function (row) { return row.athlete && row.athlete !== '(Sandbox)'; });
-        if (!named.length) { llTakeDown(live.map(function (x) { return x.id; }), true); return; }   // only a synced draft — clean it up quietly
-        var who = named.map(function (row) { return row.athlete; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ');
-        if (confirm('"' + (p.name || 'This program') + '" is still live for ' + who + '.\n\nTake the link' + (named.length === 1 ? '' : 's') + ' down too? (Recommended — otherwise it keeps showing in the Inbox.)')) llTakeDown(live.map(function (x) { return x.id; }), true);
-        else llRefreshViews();
+  Hooks.on('programs:library', function () {
+      var grid = document.getElementById('prog-library-grid'); if (!grid) return;
+      var host = document.getElementById('ll-lib-panel');
+      if (!host) { host = document.createElement('div'); host.id = 'll-lib-panel'; grid.parentNode.insertBefore(host, grid); }
+      var ath = (document.getElementById('prog-lib-athlete') || {}).value || '';
+      host.innerHTML = llPanel(llOrphans(ath), '');
+      // 🖨 PDF on every program card that has weeks
+      grid.querySelectorAll('button[onclick^="openProgram("]').forEach(function (btn) {
+        var id = (btn.getAttribute('onclick').match(/openProgram\(([^)]+)\)/) || [])[1]; if (!id) return;
+        var pr = SAVED_PROGRAMS.find(function (x) { return String(x.id) === String(id).replace(/['"]/g, ''); });
+        if (!pr || !pr.pbState || !pr.pbState.weekData || !pr.pbState.weekData.length || btn.parentNode.querySelector('.ll-pdf')) return;
+        btn.insertAdjacentHTML('afterend', '<button class="ll-pdf" onclick="llPrint(\'' + pr.id + '\')" title="Print or save as PDF" style="' + btn.getAttribute('style') + '">🖨 PDF</button>');
       });
-      return r;
-    };
-  }
+      if (LL_ROWS === null) llLoad().then(function () { if (LL_ROWS) renderProgramLibrary(); });
+  }, 'live links · library panel');
+  // Player Programs tab: panel at the top
+  Hooks.on('programs:athleteList', function () {
+      var el = document.getElementById('athlete-programs-list'); if (!el || typeof currentPlayer === 'undefined') return;
+      var rows = llOrphans(currentPlayer);
+      if (rows.length) {
+        if (/No programs yet/.test(el.textContent)) el.innerHTML = '';
+        el.insertAdjacentHTML('afterbegin', llPanel(rows, currentPlayer));
+      }
+      if (LL_ROWS === null) llLoad().then(function () { if (LL_ROWS) renderAthletePrograms(); });
+  }, 'live links · athlete panel');
+  // Delete in My Programs → offer to take down its live link(s)
+  Hooks.on('programs:deleted', function (id, p) {
+      if (!p) return;
+      var cand = [String(p.id)];   // drafts and sent copies both sync to the cloud under their own id
+      (p.pushes || []).forEach(function (x) { if (cand.indexOf(String(x.id)) < 0) cand.push(String(x.id)); });
+      llLoad().then(function () {
+      var live = (LL_ROWS || []).filter(function (row) { return cand.indexOf(row.id) >= 0 && llLocalIds().indexOf(row.id) < 0; });
+      if (!live.length) return;
+      var named = live.filter(function (row) { return row.athlete && row.athlete !== '(Sandbox)'; });
+      if (!named.length) { llTakeDown(live.map(function (x) { return x.id; }), true); return; }   // only a synced draft — clean it up quietly
+      var who = named.map(function (row) { return row.athlete; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ');
+      if (confirm('"' + (p.name || 'This program') + '" is still live for ' + who + '.\n\nTake the link' + (named.length === 1 ? '' : 's') + ' down too? (Recommended — otherwise it keeps showing in the Inbox.)')) llTakeDown(live.map(function (x) { return x.id; }), true);
+      else llRefreshViews();
+      });
+  }, 'live links · take down');
   // Keep the list fresh alongside the Inbox poll
-  if (typeof loadProgramRows === 'function') {
-    var _lp = loadProgramRows;
-    loadProgramRows = function () { var pr = _lp.apply(this, arguments); llLoad().then(function () { try { if (document.getElementById('ll-lib-panel')) renderProgramLibrary(); } catch (e) {} }); return pr; };
-  }
+  Hooks.on('programs:rowsLoaded', function () { llLoad().then(function () { if (document.getElementById('ll-lib-panel')) renderProgramLibrary(); }); }, 'live links · refresh');
   setTimeout(llLoad, 3000);
 })();

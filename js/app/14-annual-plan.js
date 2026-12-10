@@ -40,8 +40,8 @@ function loadAnnualData() {
   try { MESO_PLANS   = JSON.parse(localStorage.getItem(MESO_KEY)||'{}');   } catch(e) {}
 }
 function saveAnnualData() {
-  try { localStorage.setItem(ANNUAL_KEY, JSON.stringify(ANNUAL_PLANS)); } catch(e) {}
-  try { localStorage.setItem(MESO_KEY,   JSON.stringify(MESO_PLANS));   } catch(e) {}
+  lsSave(ANNUAL_KEY, JSON.stringify(ANNUAL_PLANS), 'annual plan');
+  lsSave(MESO_KEY, JSON.stringify(MESO_PLANS), 'mesocycles');
 }
 
 var BLOCK_TYPES = {
@@ -84,7 +84,7 @@ function persistCustomBlockTypes() {
       out[key] = { meta: BLOCK_TYPES[key], phaseDefaults: PHASE_DEFAULTS[key] || null };
     }
   });
-  try { localStorage.setItem(ANNUAL_CUSTOM_TYPES_KEY, JSON.stringify(out)); } catch(e) {}
+  lsSave(ANNUAL_CUSTOM_TYPES_KEY, JSON.stringify(out), 'annual plan block types');
 }
 
 // ── Annual Plan display settings (visible rows + density) ───────────────────
@@ -93,7 +93,7 @@ var ANNUAL_SETTINGS = Object.assign({
   visibleRows: { seasonPhase:true, linkedProgram:true, method:true, repsIntensity:true, strengthQuality:true, speedEmphasis:true, esdEmphasis:true },
   density: 'compact',
 }, (function(){ try { return JSON.parse(localStorage.getItem(ANNUAL_SETTINGS_KEY)||'{}'); } catch(e){ return {}; } })());
-function persistAnnualSettings() { try { localStorage.setItem(ANNUAL_SETTINGS_KEY, JSON.stringify(ANNUAL_SETTINGS)); } catch(e) {} }
+function persistAnnualSettings() { lsSave(ANNUAL_SETTINGS_KEY, JSON.stringify(ANNUAL_SETTINGS), 'annual plan settings'); }
 
 // Speed qualities for sliders
 var SPEED_QUALS = ['Acceleration','Max Velocity','COD','Deceleration','Curvilinear'];
@@ -538,7 +538,17 @@ function annualShowBlockModal(existing, startDateStr) {
 // ── Streamlined hop from an Annual Plan block straight into Program Builder ──
 // Pre-fills athlete, phase, and weeks so the coach isn't re-entering the same
 // three things they already set when laying out the block.
+// Listeners share ctx: { blockId, athlete, block } captured before the core runs.
 function annualStartProgramForBlock(blockId) {
+  var plan = typeof ANNUAL_PLANS !== 'undefined' ? ANNUAL_PLANS[annualPlanKey()] : null;
+  var ctx = { blockId: blockId, athlete: (document.getElementById('annual-athlete') || {}).value || '',
+              block: plan && plan.blocks.find(function (x) { return x.id === blockId; }) || null };
+  Hooks.emit('annual:beforeStart', ctx);
+  var r = annualStartProgramForBlockCore(blockId);
+  Hooks.emit('annual:start', ctx);
+  return r;
+}
+function annualStartProgramForBlockCore(blockId) {
   var key  = annualPlanKey();
   var plan = ANNUAL_PLANS[key];
   var b    = plan && plan.blocks.find(function(x){ return x.id === blockId; });

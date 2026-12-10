@@ -438,6 +438,14 @@ var _CS_PHASE_FROM_SELECT = { offseason: '', preseason: 'power', inseason: 'inse
 
 // Same entry point the single-day AI modal already uses — now style-driven and library-locked.
 async function callPBDesignAPI(ctx) {
+  // From the single-day modal: its location, and whether the coach changed the position / phase it guessed
+  var aiModal = document.getElementById('pbAIModal');
+  if (aiModal && getComputedStyle(aiModal).display !== 'none') {
+    var ls = document.getElementById('pbai-location'), posSel = document.getElementById('pbai-position'), phSel = document.getElementById('pbai-phase-sel');
+    if (ctx.location == null && ls) ctx.location = ls.value;
+    if (posSel && ctx.position === posSel.value) ctx.positionChosen = posSel.dataset.auto !== posSel.value;
+    if (phSel && ctx.phase === phSel.value) ctx.phaseChosen = phSel.dataset.auto !== phSel.value;
+  }
   var wi = ctx.weekIdx != null ? ctx.weekIdx : (PB_ACTIVE_DAY ? PB_ACTIVE_DAY.weekIdx : 0);
   var di = ctx.dayIdx != null ? ctx.dayIdx : (PB_ACTIVE_DAY ? PB_ACTIVE_DAY.dayIdx : 0);
   var structure = '';
@@ -482,11 +490,7 @@ function pbAIApplyBlocksToDay(day, blocks, replace) {
 }
 
 // Single-day modal: add a location picker, lock the library, default position/phase from the athlete
-(function () {
-  var _origDesign = typeof pbAIDesign === 'function' ? pbAIDesign : null;
-  var _origGenerate = typeof pbAIGenerate === 'function' ? pbAIGenerate : null;
-  window.pbAIDesign = function () {
-    if (_origDesign) _origDesign.apply(this, arguments);
+Hooks.on('pb:aiModal', function () {
     if (!PB_ACTIVE_DAY) return;
     var wk = PB_STATE.weekData[PB_ACTIVE_DAY.weekIdx], day = wk.days[PB_ACTIVE_DAY.dayIdx];
     var cb = document.getElementById('pbai-use-library');
@@ -509,20 +513,7 @@ function pbAIApplyBlocksToDay(day, blocks, replace) {
       wrap.parentNode.insertBefore(d, wrap.nextSibling);
     }
     var ls = document.getElementById('pbai-location'); if (ls) ls.value = day.location || wk.location || 'facility';
-  };
-  // Pass location + "did the coach change position/phase" into the AI call
-  var _origCall = callPBDesignAPI;
-  window.callPBDesignAPI = function (ctx) {
-    var ls = document.getElementById('pbai-location');
-    var modalOpen = !!(document.getElementById('pbAIModal') && getComputedStyle(document.getElementById('pbAIModal')).display !== 'none');
-    if (modalOpen && ctx.location == null && ls) ctx.location = ls.value;
-    var posSel = document.getElementById('pbai-position'), phSel = document.getElementById('pbai-phase-sel');
-    if (modalOpen && posSel && ctx.position === posSel.value) ctx.positionChosen = posSel.dataset.auto !== posSel.value;
-    if (modalOpen && phSel && ctx.phase === phSel.value) ctx.phaseChosen = phSel.dataset.auto !== phSel.value;
-    return _origCall(ctx);
-  };
-  void _origGenerate;
-})();
+}, 'AI design · location + library lock');
 
 // "What it learned" — your style summary, readable
 function csShowStyle() {

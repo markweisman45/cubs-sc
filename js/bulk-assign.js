@@ -220,7 +220,7 @@ async function baSend() {
       var sd = a.after && a.after > startDate ? a.after : startDate;
       var id = String(nextId++), err = null, now = new Date().toISOString(), athState = null;
       try {
-        athState = prepareForAthlete(st, player, { location: loc }).st;
+        athState = prepareForAthlete(st, player, { location: loc, startDate: sd }).st;
         ['profile', 'speedSummary', 'messages', 'lastChange', 'remaps', 'structVer'].forEach(function (k) { delete athState[k]; });
         athState.athlete = player; athState.startDate = sd; athState.pushNote = note; athState.sourceProgramId = String(prog.id);
         if (typeof TC !== 'undefined' && TC.ensureUids) TC.ensureUids(athState);

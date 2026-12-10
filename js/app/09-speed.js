@@ -18,7 +18,7 @@ function loadHERuns() {
 }
 
 function saveHERuns() {
-  try { localStorage.setItem(HE_RUNS_KEY, JSON.stringify(heRunsData)); } catch(e) {}
+  lsSave(HE_RUNS_KEY, JSON.stringify(heRunsData), 'HE runs');
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000);
 }
 
@@ -269,7 +269,7 @@ function speedTrendGroup(g){
 var ORM_KEY='cubs_sc_orm_v1';
 var ormData={};
 function loadORM(){try{var s=localStorage.getItem(ORM_KEY);if(s)ormData=JSON.parse(s);}catch(e){}}
-function saveORM(){try{localStorage.setItem(ORM_KEY,JSON.stringify(ormData));}catch(e){} if(typeof syncToSupabase==='function')setTimeout(syncToSupabase,1000);}
+function saveORM(){lsSave(ORM_KEY, JSON.stringify(ormData), '1RM log'); if(typeof syncToSupabase==='function')setTimeout(syncToSupabase,1000);}
 function epley(w,r){return r===1?w:Math.round(w*(1+r/30));}
 
 function logORM(){

@@ -11,7 +11,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 var AG_KEY = 'cubs_sc_annual_groups_v1';
 var AG = (function () { try { return JSON.parse(localStorage.getItem(AG_KEY) || '{}') || {}; } catch (e) { return {}; } })();
-function agSave() { try { localStorage.setItem(AG_KEY, JSON.stringify(AG)); } catch (e) {} }
+function agSave() { lsSave(AG_KEY, JSON.stringify(AG), 'athlete groups'); }
 function agReload() { try { AG = JSON.parse(localStorage.getItem(AG_KEY) || '{}') || {}; } catch (e) {} }
 function agOf(athlete) { var id = Object.keys(AG).find(function (k) { return (AG[k].members || []).indexOf(athlete) >= 0; }); return id || null; }
 function agSel() { return (document.getElementById('annual-athlete') || {}).value || ''; }

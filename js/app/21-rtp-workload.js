@@ -256,7 +256,7 @@ function rtpLoad() {
   try { var s = localStorage.getItem(RTP_KEY); if (s) RTP_DATA = JSON.parse(s); } catch(e) {}
 }
 function rtpSave() {
-  try { localStorage.setItem(RTP_KEY, JSON.stringify(RTP_DATA)); } catch(e) {}
+  lsSave(RTP_KEY, JSON.stringify(RTP_DATA), 'RTP protocols');
 }
 
 function rtpInit() {
@@ -1060,7 +1060,7 @@ var WL_ACTIVE = null;
 var WL_BAND = [0.8, 1.3];
 
 function wlLoad() { try { var s = localStorage.getItem(WL_KEY); if (s) WL_DATA = JSON.parse(s); } catch(e) {} }
-function wlSaveData() { try { localStorage.setItem(WL_KEY, JSON.stringify(WL_DATA)); } catch(e) {} }
+function wlSaveData() { lsSave(WL_KEY, JSON.stringify(WL_DATA), 'workload data'); }
 
 // ── Shared projection engine ─────────────────────────────────
 // actualLogs: [{date:'YYYY-MM-DD', run, throw, swing, lift, rpe}]

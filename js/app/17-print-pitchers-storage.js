@@ -414,15 +414,25 @@ function renderPBStateAsHTML(state, progName) {
   return html || '<div style="color:#888;padding:20px;text-align:center;">No sessions built yet.</div>';
 }
 
+// Your 2024–25 off-season programs (data/oc-programs.js) live in My Programs under
+// 📦 Archive. They're the old format — view / print only; the builder can't load them.
+// This only ever ADDS missing ones. (It used to delete every saved template first,
+// whenever its "seeded" flag was missing — e.g. on a new browser — which is how
+// saved templates disappeared.)
 function seedMyPrograms() {
-  var SEED_KEY = 'cubs_sc_templates_v6';
-  if (localStorage.getItem(SEED_KEY)) return;
-  SAVED_PROGRAMS = SAVED_PROGRAMS.filter(function(p){ return !p.isTemplate; });
+  var changed = false;
+  SAVED_PROGRAMS.forEach(function (p) {
+    if (OC_PROGRAMS[p.name] && !p.pbState && p.isTemplate && !p.archived) { p.archived = true; changed = true; }
+  });
+  var deleted = programsDeleted();
   Object.keys(OC_PROGRAMS).forEach(function(name, i) {
     var sessions = OC_PROGRAMS[name];
     var isNico = name.indexOf('Nico') === 0;
+    var id = 1700000000 + i;
+    if (deleted[String(id)] || SAVED_PROGRAMS.some(function (p) { return String(p.id) === String(id) || (p.archived && p.name === name); })) return;
+    changed = true;
     SAVED_PROGRAMS.push({
-      id: 1700000000 + i,
+      id: id,
       name: name,
       notes: (isNico ? 'Nico Hoerner Off-Season · ' : 'Off-Season 24-25 · ') + sessions.length + ' sessions',
       athlete: isNico ? 'Nico Hoerner' : 'Template Library',
@@ -433,11 +443,10 @@ function seedMyPrograms() {
       html: '',
       created: new Date(Date.now() - (Object.keys(OC_PROGRAMS).length - i) * 86400000).toISOString(),
       isTemplate: true,
+      archived: true,
     });
   });
-  try { localStorage.setItem('cubs_sc_programs_v1', JSON.stringify(SAVED_PROGRAMS)); } catch(e) {}
-  localStorage.setItem(SEED_KEY, '1');
-  console.log('[Templates] Seeded', Object.keys(OC_PROGRAMS).length, 'programs');
+  if (changed) persistPrograms();
 }
 
 const STORAGE_KEY = 'cubs_sc_programs_v1';
@@ -452,9 +461,100 @@ let SAVED_PROGRAMS = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
 let GAME_SCHEDULE  = []; // always starts empty, populated by loadCubsSchedule()
 let WORKOUT_SCHEDULE = JSON.parse(localStorage.getItem(SCHEDULE_KEY) || '[]');
 
-function persistPrograms()  { try { localStorage.setItem(STORAGE_KEY,  JSON.stringify(SAVED_PROGRAMS));   } catch(e){ console.error('[persistPrograms]', e); alert('Could not save programs/templates — browser storage is full. Your last change will be lost on reload.'); } }
-function persistGames()     { try { localStorage.setItem(GAMES_KEY,    JSON.stringify(GAME_SCHEDULE));    } catch(e){} }
-function persistSchedule()  { try { localStorage.setItem(SCHEDULE_KEY, JSON.stringify(WORKOUT_SCHEDULE)); } catch(e){} }
+// ── My Programs in the cloud ────────────────────────────────────────────────
+// My Programs (drafts, sent copies, templates, archive) are saved in this browser
+// and synced to the cloud (cubs_sc_data → cubs_sc_programs_v1) like every other
+// cubs_sc_* key. Two browsers' copies MERGE program by program (newest change
+// wins), so neither can wipe the other's. Deletions are remembered in
+// cubs_sc_programs_deleted_v1 so a deleted program can't come back from the
+// other copy. Each program gets _ts (when it last changed) as it's saved.
+const PROGRAMS_DELETED_KEY = 'cubs_sc_programs_deleted_v1';
+var _progSnap = {};   // id → JSON at the last save, to tell which programs changed
+function _progJSON(p) { var c = Object.assign({}, p); delete c._ts; return JSON.stringify(c); }
+SAVED_PROGRAMS.forEach(function (p) { _progSnap[String(p.id)] = _progJSON(p); });
+
+function persistPrograms() {
+  var now = Date.now(), snap = {};
+  SAVED_PROGRAMS.forEach(function (p) {
+    var id = String(p.id), j = _progJSON(p);
+    if (_progSnap[id] !== j) p._ts = now;
+    snap[id] = j;
+  });
+  _progSnap = snap;
+  var ok = lsSave(STORAGE_KEY, JSON.stringify(SAVED_PROGRAMS), 'My Programs');
+  Hooks.emit('programs:saved', ok);
+  clearTimeout(persistPrograms._sync);
+  persistPrograms._sync = setTimeout(function () { if (typeof syncToSupabase === 'function') syncToSupabase(); }, 1000);
+  return ok;
+}
+function programsDeleted() { try { return JSON.parse(localStorage.getItem(PROGRAMS_DELETED_KEY) || '{}') || {}; } catch (e) { return {}; } }
+// Remember deleted programs (ids) so the other browser's copy can't bring them back
+function programsForget(ids) {
+  if (!ids || !ids.length) return;
+  var del = programsDeleted(), now = Date.now();
+  ids.forEach(function (id) { del[String(id)] = now; });
+  lsSave(PROGRAMS_DELETED_KEY, JSON.stringify(del), 'My Programs deletions');
+}
+function _progStamp(p) { return p._ts || Date.parse(p.modified || p.updated || p.created || '') || 0; }
+// Merge two copies of My Programs (JSON strings) → JSON string. Same id: newest change wins.
+function programsMergeJSON(localStr, cloudStr, deletedMap) {
+  var a = [], b = [];
+  try { a = JSON.parse(localStr || '[]') || []; } catch (e) {}
+  try { b = JSON.parse(cloudStr || '[]') || []; } catch (e) {}
+  var del = deletedMap || programsDeleted(), byId = {}, order = [];
+  a.concat(b).forEach(function (p) {
+    if (!p || p.id == null || del[String(p.id)]) return;
+    var id = String(p.id), cur = byId[id];
+    if (!cur) { byId[id] = p; order.push(id); }
+    else if (_progStamp(p) > _progStamp(cur)) byId[id] = p;
+  });
+  // newest first, as My Programs lists them
+  var list = order.map(function (id) { return byId[id]; });
+  list.sort(function (x, y) { return String(y.created || '').localeCompare(String(x.created || '')); });
+  return JSON.stringify(list);
+}
+function _deletedMergeJSON(localStr, cloudStr) {
+  var a = {}, b = {};
+  try { a = JSON.parse(localStr || '{}') || {}; } catch (e) {}
+  try { b = JSON.parse(cloudStr || '{}') || {}; } catch (e) {}
+  Object.keys(b).forEach(function (k) { if (!a[k] || b[k] > a[k]) a[k] = b[k]; });
+  return JSON.stringify(a);
+}
+// Cloud sync (01-sync-storage / 19-start-ai) merges these keys instead of replacing them.
+// Deletions first, so the program merge sees every deletion from both browsers.
+SYNC_MERGE[PROGRAMS_DELETED_KEY] = { order: 1, merge: _deletedMergeJSON };
+SYNC_MERGE[STORAGE_KEY] = { order: 2, merge: function (localStr, cloudStr) { return programsMergeJSON(localStr, cloudStr); } };
+// After a merge or cloud pull, reload the list everything reads from
+function programsReload() {
+  try { SAVED_PROGRAMS = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) {}
+  _progSnap = {}; SAVED_PROGRAMS.forEach(function (p) { _progSnap[String(p.id)] = _progJSON(p); });
+  programsImportMyTemplates();
+  if (typeof currentPage !== 'undefined' && currentPage === 'programs') renderProgramLibrary();
+  if (typeof renderPBDrafts === 'function') renderPBDrafts();
+}
+Hooks.on('sync:merged', function (key) { if (key === STORAGE_KEY) programsReload(); }, 'My Programs · reload');
+Hooks.on('sync:pulled', function () { programsReload(); }, 'My Programs · reload');
+// One-time: the 8 phase templates rebuilt on Dec 9 were kept in a separate cloud row
+// (cubs_sc_my_templates_v1). Bring them into My Programs as ⭐ templates; the row stays as a backup.
+function programsImportMyTemplates() {
+  if (localStorage.getItem('cubs_sc_my_templates_imported_v1')) return 0;
+  var list = []; try { var v = localStorage.getItem('cubs_sc_my_templates_v1'); list = v ? JSON.parse(v) : []; if (typeof list === 'string') list = JSON.parse(list); } catch (e) { return 0; }
+  if (!Array.isArray(list) || !list.length) return 0;
+  var del = programsDeleted(), n = 0;
+  list.forEach(function (t) {
+    if (!t || !t.pbState || del[String(t.id)]) return;
+    if (SAVED_PROGRAMS.some(function (p) { return String(p.id) === String(t.id) || (p.isTemplate && p.pbState && p.name === t.name); })) return;
+    SAVED_PROGRAMS.unshift({ id: t.id, name: t.name, notes: t.notes || '', athlete: 'Template Library', category: t.category || 'General / Uncategorized',
+      meso: t.pbState.phase, macro: t.pbState.phase, scope: 'meso', scopeLabel: 'Mesocycle', mesoLabel: t.name, html: '', content: '',
+      created: t.created || new Date().toISOString(), isTemplate: true, pbState: t.pbState });
+    n++;
+  });
+  if (n) persistPrograms();
+  lsSave('cubs_sc_my_templates_imported_v1', '1');
+  return n;
+}
+function persistGames()     { lsSave(GAMES_KEY, JSON.stringify(GAME_SCHEDULE)); }
+function persistSchedule()  { lsSave(SCHEDULE_KEY, JSON.stringify(WORKOUT_SCHEDULE), 'workout schedule'); }
 
 // Called from generate buttons — shows save modal
 let _pendingSave = null;
@@ -512,11 +612,17 @@ function confirmSaveProgram() {
   _pendingSave = null;
 }
 
+// Listeners on programs:deleted get the id and the program that was removed
+// (Annual Plan links, live links). Nothing is announced if you cancel.
 function deleteProgram(id) {
-  if (!confirm('Delete this program?')) return;
+  var prog = SAVED_PROGRAMS.find(function(p){ return String(p.id) === String(id); }) || null;
+  if (!confirm('Delete this program?')) return false;
   SAVED_PROGRAMS = SAVED_PROGRAMS.filter(function(p){ return p.id!=id; });
+  programsForget([id]);
   persistPrograms();
   renderProgramLibrary();
+  Hooks.emit('programs:deleted', id, prog);
+  return true;
 }
 
 function duplicateProgram(id) {
@@ -619,6 +725,11 @@ async function forceSyncProgram(id) {
 }
 
 function renderProgramLibrary() {
+  var r = renderProgramLibraryCore();
+  Hooks.emit('programs:library');
+  return r;
+}
+function renderProgramLibraryCore() {
   const athleteFilter = document.getElementById('prog-lib-athlete')?.value || '';
   const typeFilter    = document.getElementById('prog-lib-type')?.value    || '';
   const grid  = document.getElementById('prog-library-grid');
@@ -629,9 +740,22 @@ function renderProgramLibrary() {
   let progs = SAVED_PROGRAMS;
   if (athleteFilter) progs = progs.filter(p=>p.athlete===athleteFilter);
   if (typeFilter)    progs = progs.filter(p=>p.scope===typeFilter);
-  if (count) count.textContent = `${progs.length} program${progs.length!==1?'s':''}`;
+  // 📦 2024–25 archive goes in its own folded section at the end
+  const archived = progs.filter(p=>p.archived);
+  progs = progs.filter(p=>!p.archived);
+  if (count) count.textContent = `${progs.length} program${progs.length!==1?'s':''}` + (archived.length ? ` · ${archived.length} archived` : '');
+  const archiveHTML = !archived.length ? '' :
+    `<details style="grid-column:1/-1;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;">
+      <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--text2);">📦 Archive — 2024–25 off-season programs (${archived.length}) · view / print only</summary>
+      <div style="font-size:11px;color:var(--text3);margin:8px 0 10px;">From the old program format — they open to read or print, but the builder can't load them.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;">
+      ${archived.map(p => `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;">
+        <div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</div><div style="font-size:10px;color:var(--text3);">${p.athlete||''}</div></div>
+        <button onclick="openProgram(${p.id})" style="padding:5px 9px;background:transparent;border:1px solid var(--border2);border-radius:6px;color:var(--cubs-light-blue);font-size:11px;cursor:pointer;">👁 View</button>
+        <button onclick="deleteProgram(${p.id})" title="Delete" style="padding:5px 8px;background:transparent;border:none;color:var(--red);font-size:11px;cursor:pointer;">🗑</button></div>`).join('')}
+      </div></details>`;
 
-  if (!progs.length) {
+  if (!progs.length && !archived.length) {
     grid.innerHTML=''; empty.style.display='block'; return;
   }
   empty.style.display='none';
@@ -667,7 +791,7 @@ function renderProgramLibrary() {
         <button onclick="deleteProgram(${p.id})" style="flex:1;padding:10px;background:transparent;border:none;color:var(--red);font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;">🗑</button>
       </div>
     </div>`;
-  }).join('');
+  }).join('') + archiveHTML;
 }
 
 // ── Wire Save button into generate flow
@@ -983,17 +1107,5 @@ function afterGenerate() {
   out.parentNode.insertBefore(bar, out);
 }
 
-// Patch generate functions to call afterGenerate (safe guards)
-if (typeof generateProgram === 'function') {
-  var _origGenerate = generateProgram;
-  generateProgram = function() { _origGenerate(); if(typeof afterGenerate==='function') afterGenerate(); };
-}
-if (typeof generateWeek === 'function') {
-  var _origWeek = generateWeek;
-  generateWeek = function() { _origWeek(); if(typeof afterGenerate==='function') afterGenerate(); };
-}
-if (typeof generateMesocycle === 'function') {
-  var _origMeso = generateMesocycle;
-  generateMesocycle = function() { _origMeso(); if(typeof afterGenerate==='function') afterGenerate(); };
-}
+// generateProgram / generateWeek (15-exercise-db) call afterGenerate themselves.
 

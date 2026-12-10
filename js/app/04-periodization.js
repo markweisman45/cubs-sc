@@ -693,7 +693,7 @@ function perioSavePlan() {
   var plans = [];
   try { plans = JSON.parse(localStorage.getItem(PERIO_PLANS_KEY) || '[]'); } catch(e) {}
   plans.unshift(plan);
-  try { localStorage.setItem(PERIO_PLANS_KEY, JSON.stringify(plans)); } catch(e) {}
+  lsSave(PERIO_PLANS_KEY, JSON.stringify(plans), 'periodization plans');
 
   // Also save to athlete programs for access from Programs tab
   if (!athletePrograms[athlete]) athletePrograms[athlete] = [];

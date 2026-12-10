@@ -151,71 +151,50 @@ annualLinkProgramModal = function (blockId) {
 
 // ── "Start Program for This Block" → link on save, Week 1 = block start ──
 (function () {
-  if (typeof annualStartProgramForBlock === 'function') {
-    var _s = annualStartProgramForBlock;
-    annualStartProgramForBlock = function (blockId) {
-      AL_PENDING = { key: annualPlanKey(), blockId: blockId, athlete: (document.getElementById('annual-athlete') || {}).value || '' };
-      return _s.apply(this, arguments);
-    };
-  }
-  if (typeof pbSave === 'function') {
-    var _p = pbSave;
-    pbSave = function () {
-      var pend = AL_PENDING, b = null;
-      if (pend && typeof PB_STATE !== 'undefined' && PB_STATE.athlete === pend.athlete) {
-        var plan = ANNUAL_PLANS[pend.key]; b = plan && plan.blocks.find(function (x) { return x.id === pend.blockId; });
-      }
-      AL_SAVING = b;   // lets the send modal (opened inside pbSave) link + pre-fill first
-      var r;
-      try { r = _p.apply(this, arguments); } finally { AL_SAVING = null; }
-      if (b && r) {
-        AL_PENDING = null;
-        alLinkBlock(b, r);
-        if (typeof showStatus === 'function') showStatus('✅ Saved "' + r.name + '" and linked it to the Annual Plan block');
-      }
-      return r;
-    };
-  }
+  Hooks.on('annual:beforeStart', function (ctx) {
+    AL_PENDING = { key: annualPlanKey(), blockId: ctx.blockId, athlete: ctx.athlete };
+  }, 'annual link · remember block');
+  Hooks.on('pb:beforeSave', function (ctx) {
+    var pend = AL_PENDING, b = null;
+    if (pend && typeof PB_STATE !== 'undefined' && PB_STATE.athlete === pend.athlete) {
+      var plan = ANNUAL_PLANS[pend.key]; b = plan && plan.blocks.find(function (x) { return x.id === pend.blockId; });
+    }
+    ctx.alBlock = b;
+    AL_SAVING = b;   // lets the send modal (opened inside pbSave) link + pre-fill first
+  }, 'annual link · saving');
+  Hooks.on('pb:saved', function (r, ctx) {
+    AL_SAVING = null;
+    var b = ctx.alBlock;
+    if (b && r) {
+      AL_PENDING = null;
+      alLinkBlock(b, r);
+      if (typeof showStatus === 'function') showStatus('✅ Saved "' + r.name + '" and linked it to the Annual Plan block');
+    }
+  }, 'annual link · link block');
   // Send modal: Week 1 defaults to the linked block's start (first send only)
-  if (typeof showPushProgramModal === 'function') {
-    var _m = showPushProgramModal;
-    showPushProgramModal = function (progId) {
-      var r = _m.apply(this, arguments);
-      try {
-        var p = alProg(progId), inp = document.getElementById('push-start-date');
-        if (AL_SAVING && p) alLinkBlock(AL_SAVING, p);
-        if (p && inp && !(p.pushes || []).length) {
-          var x = alBlocksForProgram(p).sort(function (a, c) { return a.b.startDate < c.b.startDate ? -1 : 1; })[0];
-          if (x && x.b.startDate) { inp.value = x.b.startDate; inp.dispatchEvent(new Event('change')); }
-        }
-      } catch (e) {}
-      return r;
-    };
-  }
+  Hooks.on('pb:pushModal', function (progId) {
+    var p = alProg(progId), inp = document.getElementById('push-start-date');
+    if (AL_SAVING && p) alLinkBlock(AL_SAVING, p);
+    if (p && inp && !(p.pushes || []).length) {
+      var x = alBlocksForProgram(p).sort(function (a, c) { return a.b.startDate < c.b.startDate ? -1 : 1; })[0];
+      if (x && x.b.startDate) { inp.value = x.b.startDate; inp.dispatchEvent(new Event('change')); }
+    }
+  }, 'annual link · week 1 date');
   // Any program save / send / rename → refresh names + auto-link sent programs
-  if (typeof persistPrograms === 'function') {
-    var _pp = persistPrograms;
-    persistPrograms = function () { var r = _pp.apply(this, arguments); try { alSync(false); } catch (e) {} return r; };
-  }
+  Hooks.on('programs:saved', function () { alSync(false); }, 'annual link · sync');
   // Delete → unlink (or hand the link to the athlete's sent copy)
-  if (typeof deleteProgram === 'function') {
-    var _d = deleteProgram;
-    deleteProgram = function (id) {
-      var r = _d.apply(this, arguments);
-      if (alProg(id)) return r;   // cancelled
-      var n = 0;
-      alAllBlocks().forEach(function (x) {
-        if (String(x.b.linkedProgramId) !== String(id)) return;
-        var c = alProgs().find(function (p) { return p.isAssigned && String(p.sourceProgramId) === String(id) && p.athlete === x.athlete; });
-        if (c) { x.b.linkedProgramId = String(c.id); x.b.linkedProgramName = c.name || ''; }
-        else { delete x.b.linkedProgramId; delete x.b.linkedProgramName; }
-        n++;
-      });
-      if (n) { saveAnnualData(); if (typeof showStatus === 'function') showStatus('📅 Updated ' + n + ' Annual Plan block' + (n === 1 ? '' : 's')); }
-      if (typeof renderAthletePrograms === 'function') try { renderAthletePrograms(); } catch (e) {}
-      return r;
-    };
-  }
+  Hooks.on('programs:deleted', function (id) {
+    var n = 0;
+    alAllBlocks().forEach(function (x) {
+      if (String(x.b.linkedProgramId) !== String(id)) return;
+      var c = alProgs().find(function (p) { return p.isAssigned && String(p.sourceProgramId) === String(id) && p.athlete === x.athlete; });
+      if (c) { x.b.linkedProgramId = String(c.id); x.b.linkedProgramName = c.name || ''; }
+      else { delete x.b.linkedProgramId; delete x.b.linkedProgramName; }
+      n++;
+    });
+    if (n) { saveAnnualData(); if (typeof showStatus === 'function') showStatus('📅 Updated ' + n + ' Annual Plan block' + (n === 1 ? '' : 's')); }
+    if (typeof renderAthletePrograms === 'function') renderAthletePrograms();
+  }, 'annual link · unlink');
 })();
 
 // ── Open the Annual Plan at a program's block (used by the player Programs tab) ──
