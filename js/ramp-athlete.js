@@ -133,32 +133,20 @@
   window.rampNav = function (n) { SEL = iso(add(D(SEL), n)); renderAll(); window.scrollTo({ top: 0 }); };
   window.rampSel = function (dk) { SEL = dk; renderAll(); };
 
-  // ── Hooks into program.html ────────────────────────────────────────────
-  var _rh = renderHero;
-  renderHero = function () {
-    _rh.apply(this, arguments);
+  // ── Hooks into program.html (js/app/00-hooks.js) ───────────────────────
+  Hooks.on('page:hero', function () {
     if (!LOADED) loadRamp();
     if (TAB === 'ramp' && DAYS.length) { var el = document.getElementById('hero'); if (el) el.innerHTML = rampHTML(); applyTab(); }
-  };
-  var _at = applyTab;
-  applyTab = function () {
-    if (TAB === 'ramp' && !DAYS.length) TAB = 'today';
-    _at.apply(this, arguments);
+  }, 'ramp · hero');
+  Hooks.on('page:beforeTab', function () { if (TAB === 'ramp' && !DAYS.length) TAB = 'today'; }, 'ramp · no ramp yet');
+  Hooks.on('page:tab', function () {
     var on = TAB === 'ramp';
     var nav = document.querySelector('.nav'), ses = document.getElementById('session'), bot = document.getElementById('bottom');
     if (on) { if (nav) nav.style.display = 'none'; if (ses) ses.style.display = 'none'; if (bot) bot.style.display = 'none'; }
     var a = document.getElementById('tab-today'), r = document.getElementById('tab-ramp');
     if (on && a) a.className = '';
     if (r) r.className = on ? 'on' : '';
-  };
-  var _rs = renderSession;
-  renderSession = function () {
-    _rs.apply(this, arguments);
-    if (TAB === 'ramp') { var bot = document.getElementById('bottom'); if (bot) bot.style.display = 'none'; }
-  };
-  var _st = setTab;
-  setTab = function (t) {
-    _st.apply(this, arguments);
-    try { if (t === 'ramp') localStorage.setItem('ctab', 'ramp'); } catch (x) {}
-  };
+  }, 'ramp · tab');
+  Hooks.on('page:session', function () { if (TAB === 'ramp') { var bot = document.getElementById('bottom'); if (bot) bot.style.display = 'none'; } }, 'ramp · session');
+  Hooks.on('page:setTab', function (t) { try { if (t === 'ramp') localStorage.setItem('ctab', 'ramp'); } catch (x) {} }, 'ramp · remember tab');
 })();

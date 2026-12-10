@@ -133,7 +133,9 @@ var AP = (function () {
   function tile(label, big, sub) { return '<div class="tile"><div class="tl">' + label + '</div><div class="tb">' + big + '</div><div class="ts">' + (sub || '') + '</div></div>'; }
   function statusChip(s) { var m = { RED: ['#b91c1c', '● Red status'], YELLOW: ['#a16207', '● Yellow status'], GREEN: ['#15803d', '● Green status'] }[String(s).toUpperCase()]; return m ? '<span style="color:' + m[0] + ';font-weight:700;">' + m[1] + '</span>' : esc(s || '—'); }
 
-  function render(d, opts) {
+  // profile:html transforms add sections (js/value-added.js: on-field Savant section)
+  function render(d, opts) { return Hooks.run('profile:html', renderCore(d, opts), d, opts); }
+  function renderCore(d, opts) {
     opts = opts || {};
     var now = d.now, si = now.si, cur = d.seasons[0] || {}, prev = d.seasons[1] || null;
     function delta(a, b, dec, unit) { if (a == null || b == null) return ''; var x = a - b; return '<span class="' + (x >= 0 ? 'up' : 'down') + '">' + (x >= 0 ? '▲ +' : '▼ ') + Math.abs(x).toFixed(dec) + (unit || '') + ' vs ' + prev.y + '</span>'; }
@@ -186,12 +188,17 @@ var AP = (function () {
     var d = collect(name);
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(name) + ' — Athlete Profile</title><style>' + CSS + '</style></head><body>'
       + '<div class="bar"><b style="margin-right:auto;">👤 ' + esc(name) + '</b><label><input type="checkbox" id="apn"' + (opts && opts.notes ? ' checked' : '') + ' onchange="window.opener&&window.opener.openAthleteProfile(' + JSON.stringify(name).replace(/"/g, '&quot;') + ',{notes:this.checked,win:window})"> Include coach notes</label><button onclick="window.print()">🖨 Print / Save PDF</button></div>'
-      + (typeof AP !== 'undefined' ? AP.render : render)(d, opts) + '</body></html>';
+      + render(d, opts) + '</body></html>';
   }
   return { collect: collect, render: render, doc: doc };
 })();
 
 function openAthleteProfile(name, opts) {
+  var w = openAthleteProfileCore(name, opts);
+  Hooks.emit('profile:opened', w, name || (typeof currentPlayer !== 'undefined' ? currentPlayer : ''), opts);
+  return w;
+}
+function openAthleteProfileCore(name, opts) {
   opts = opts || {};
   name = name || (typeof currentPlayer !== 'undefined' ? currentPlayer : '');
   if (!name) return;

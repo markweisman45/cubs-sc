@@ -27,10 +27,7 @@ function pcalBuild() {
 }
 
 (function () {
-  if (typeof getEventsForDate !== 'function') return;
-  var _g = getEventsForDate;
-  getEventsForDate = function (dk) {
-    var ev = _g.apply(this, arguments);
+  Hooks.transform('cal:events', function (ev, dk) {
     try {
       var f = (document.getElementById('cal-athlete-filter') || {}).value || '';
       (pcalBuild()[dk] || []).forEach(function (p) {
@@ -40,7 +37,7 @@ function pcalBuild() {
       });
     } catch (e) { console.warn('[program-calendar]', e); }
     return ev;
-  };
+  }, 'live programs on the calendar');
   // Re-draw the calendar when live programs (re)load
   Hooks.on('programs:rowsLoaded', function () { if (typeof currentPage !== 'undefined' && currentPage === 'calendar') renderCalendar(); }, 'calendar · redraw');
   Hooks.on('nav:tab', function (page) { if (page === 'calendar' && typeof PROGRAM_ROWS !== 'undefined' && !PROGRAM_ROWS.length) loadProgramRows(); }, 'calendar · load programs');
@@ -147,22 +144,11 @@ function pcalAddWorkout(dk) {
 
 (function () {
   function active() { var e = document.getElementById('dash-pcal'); return e && e.classList.contains('active'); }
-  if (typeof switchDashTab === 'function') {
-    var _sd = switchDashTab;
-    switchDashTab = function (tab) {
-      if (tab !== 'pcal') { var e = document.getElementById('dash-pcal'); if (e) { e.classList.remove('active'); e.classList.add('page'); e.style.display = 'none'; } }
-      var r = _sd.apply(this, arguments);
-      if (tab === 'pcal') { PCAL_VIEW.sel = null; renderPlayerCalendar(); }
-      return r;
-    };
-  }
-  if (typeof selectPlayer === 'function') {
-    var _sp = selectPlayer;
-    selectPlayer = function () { var r = _sp.apply(this, arguments); if (active()) { PCAL_VIEW.sel = null; renderPlayerCalendar(); } return r; };
-  }
-  if (typeof renderCalendar === 'function') {
-    var _rc = renderCalendar;
-    renderCalendar = function () { var r = _rc.apply(this, arguments); if (active()) renderPlayerCalendar(); return r; };
-  }
+  Hooks.on('dash:beforeTab', function (tab) {
+    if (tab !== 'pcal') { var e = document.getElementById('dash-pcal'); if (e) { e.classList.remove('active'); e.classList.add('page'); e.style.display = 'none'; } }
+  }, 'player calendar · hide');
+  Hooks.on('dash:tab', function (tab) { if (tab === 'pcal') { PCAL_VIEW.sel = null; renderPlayerCalendar(); } }, 'player calendar · show');
+  Hooks.on('player:selected', function () { if (active()) { PCAL_VIEW.sel = null; renderPlayerCalendar(); } }, 'player calendar · follow pick');
+  Hooks.on('cal:rendered', function () { if (active()) renderPlayerCalendar(); }, 'player calendar · redraw');
   Hooks.on('programs:rowsLoaded', function () { if (active()) renderPlayerCalendar(); }, 'player calendar · redraw');
 })();

@@ -109,11 +109,11 @@ function athleteBW(name) {
 }
 (function () {
   if (typeof document === 'undefined') return;
-  if (typeof jpScale === 'function') { var _js = jpScale; jpScale = function (D) { return dfFixVald(_js.apply(this, arguments)); }; }
-  if (typeof rebuildCMJTrends === 'function') { var _rb = rebuildCMJTrends; rebuildCMJTrends = function () { var x = _rb.apply(this, arguments); dfFixTrends(); return x; }; }
-  if (typeof renderDashboard === 'function') { var _rd = renderDashboard; renderDashboard = function () { dfFixSpeed(); dfFixTrends(); return _rd.apply(this, arguments); }; }
-  if (typeof loadHERuns === 'function') { var _lh = loadHERuns; loadHERuns = function () { var x = _lh.apply(this, arguments); dfApplyAliases(); dfFixRuns(); return x; }; }
-  if (typeof loadAllData === 'function') { var _la = loadAllData; loadAllData = function () { var x = _la.apply(this, arguments); dfApplyAliases(); return x; }; }
-  if (typeof renderHERuns === 'function') { var _rh = renderHERuns; renderHERuns = function () { dfFixRuns(); return _rh.apply(this, arguments); }; }
+  Hooks.transform('jumps:scale', function (D) { return dfFixVald(D); }, 'data fixes · VALD');
+  Hooks.on('data:cmjTrends', dfFixTrends, 'data fixes · CMJ trends');
+  Hooks.on('dash:beforeRender', function () { dfFixSpeed(); dfFixTrends(); }, 'data fixes · speed + trends');
+  Hooks.on('data:heRunsLoaded', function () { dfApplyAliases(); dfFixRuns(); }, 'data fixes · HE runs');
+  Hooks.on('data:loaded', dfApplyAliases, 'data fixes · name aliases');
+  Hooks.on('data:beforeHERuns', dfFixRuns, 'data fixes · HE runs');
   dfApplyAliases(); dfFixSpeed(); dfFixTrends(); dfFixRuns();
 })();

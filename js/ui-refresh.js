@@ -342,13 +342,8 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
   });
   window.addEventListener('resize', function () { if (PK.open) mwPickToggle(false); });
 
-  buildPlayerList = function () {
-    try { renderPickButton(); if (PK.open) renderPickList(); } catch (e) { console.error('[ui-refresh] picker', e); }
-  };
-  if (typeof selectPlayer === 'function') {
-    var _sp = selectPlayer;
-    selectPlayer = function () { var r = _sp.apply(this, arguments); try { renderPickButton(); } catch (e) {} return r; };
-  }
+  Hooks.on('players:list', function () { renderPickButton(); if (PK.open) renderPickList(); }, 'athlete picker · list');
+  Hooks.on('player:selected', function () { renderPickButton(); }, 'athlete picker · button');
   Hooks.on('programs:rowsLoaded', function () { renderPickButton(); if (typeof currentPage !== 'undefined' && currentPage === 'calendar') renderCompliance(); }, 'ui · pick button');
 
   // ═══ SIDEBAR: nav icons ═════════════════════════════════════════════════
@@ -422,14 +417,8 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
     });
   }
   window.mwSyncTabs = function () { try { syncTabs(); } catch (e) {} };
-  if (typeof switchDashTab === 'function') {
-    var _sdt = switchDashTab;
-    switchDashTab = function () { var r = _sdt.apply(this, arguments); try { syncTabs(); } catch (e) {} return r; };
-  }
-  if (typeof applyPitcherTabs === 'function') {
-    var _apt = applyPitcherTabs;
-    applyPitcherTabs = function () { var r = _apt.apply(this, arguments); try { syncTabs(); } catch (e) {} return r; };
-  }
+  Hooks.on('dash:tab', function () { syncTabs(); }, 'ui · tab bar');
+  Hooks.on('dash:pitcherTabs', function () { syncTabs(); }, 'ui · tab bar');
   Hooks.on('nav:tab', function (page) {
     var on = page === 'dashboard';
     var a = document.getElementById('mwTabs'), m = document.getElementById('mwMore');
@@ -486,18 +475,9 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
       col.insertAdjacentHTML('beforeend', progs.map(function (p) { return chipHTML(p, dk, !f); }).join(''));
     });
   }
-  if (typeof renderMonthView === 'function') {
-    var _rmv = renderMonthView;
-    renderMonthView = function () { var r = _rmv.apply(this, arguments); try { postMonth(); } catch (e) { console.error('[ui-refresh] month', e); } return r; };
-  }
-  if (typeof renderWeekView === 'function') {
-    var _rwv = renderWeekView;
-    renderWeekView = function () { var r = _rwv.apply(this, arguments); try { postWeek(); } catch (e) { console.error('[ui-refresh] week', e); } return r; };
-  }
-  if (typeof renderCalendar === 'function') {
-    var _rc = renderCalendar;
-    renderCalendar = function () { var r = _rc.apply(this, arguments); try { if (typeof currentPage !== 'undefined' && currentPage === 'calendar') renderCompliance(); } catch (e) {} return r; };
-  }
+  Hooks.on('cal:month', postMonth, 'ui · month program chips');
+  Hooks.on('cal:week', postWeek, 'ui · week program chips');
+  Hooks.on('cal:rendered', function () { if (typeof currentPage !== 'undefined' && currentPage === 'calendar') renderCompliance(); }, 'ui · compliance');
 
   // Day-detail program card: type color, clean program name, status pill
   window.pcalCardHTML = function (p) {

@@ -211,10 +211,7 @@
   function isPositionPlayer(name) {
     try { var pl = typeof PLAYERS !== 'undefined' ? PLAYERS[name] : null; if (!pl) return false; return !(typeof isPitcherPos === 'function' && isPitcherPos(pl.pos)) && !(typeof isClientPos === 'function' && isClientPos(pl.pos)); } catch (e) { return false; }
   }
-  if (typeof apGridHTML === 'function') {
-    var _ag = apGridHTML;
-    apGridHTML = function (M, opts) {
-      var h = _ag.apply(this, arguments);
+  Hooks.transform('annual:grid', function (h, M, opts) {
       try {
         if (opts && opts.print && !(R && R.athletes)) return h;
         var who = String(M.athlete || ''), isGrp = who.indexOf('grp:') === 0;
@@ -269,8 +266,7 @@
         }).join(''));
         return insert(h, W, rows);
       } catch (e) { console.error('[ramp] annual', e); return h; }
-    };
-  }
+  }, 'baseball ramp · plan rows');
   function insert(h, W, rows) {
     var notes = h.indexOf('<tr class="sec"><td colspan="' + (W.length + 1) + '">Notes</td></tr>');
     var at = notes >= 0 ? notes : h.lastIndexOf('</tbody>');

@@ -231,7 +231,11 @@ function yrShape(name, ys) {
     + '<div style="min-width:620px;"><div style="display:grid;grid-template-columns:200px repeat(3,minmax(120px,1fr));gap:12px;padding:2px 0 6px;font-size:9.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;"><div></div>' + ys.map(function (y) { return '<div style="text-align:right;">' + y + '</div>'; }).join('') + '</div>' + body + '</div></div>';
 }
 // Coach note + off-season targets: draft privately, publish to show on the page
+// yr:noteHTML transforms add to the note editor (goal suggestions, write-up button)
 function yrNote(name, y) {
+  return Hooks.run('yr:noteHTML', yrNoteCore.apply(this, arguments), name, y);
+}
+function yrNoteCore(name, y) {
   var st = yrStore(), rec = (st[name] && st[name][y]) || {}, pub = rec.pub, dr = rec.draft || pub || { text: '', targets: [] };
   var YR_MAXT = 10, tg = (dr.targets || []).slice(0, YR_MAXT); while (tg.length < YR_MAXT) tg.push({});
   var shown = Math.max(3, Math.min(YR_MAXT, (dr.targets || []).length + 1));   // filled rows + one empty, at least 3
@@ -261,6 +265,12 @@ function yrAddRow() {
   return i;
 }
 function yrSaveNote(publish) {
+  var who = typeof currentPlayer !== 'undefined' ? currentPlayer : null;
+  var r = yrSaveNoteCore.apply(this, arguments);
+  Hooks.emit('yr:saved', publish, who);
+  return r;
+}
+function yrSaveNoteCore(publish) {
   var name = currentPlayer, y = yrYears()[2], st = yrStore();
   var d = { text: (document.getElementById('yr-text') || {}).value || '', targets: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i) { return { goal: (document.getElementById('yr-g' + i) || {}).value || '', target: (document.getElementById('yr-t' + i) || {}).value || '', by: (document.getElementById('yr-b' + i) || {}).value || '' }; }).filter(function (t) { return t.goal || t.target || t.by; }) };
   st[name] = st[name] || {}; var rec = st[name][y] = st[name][y] || {};

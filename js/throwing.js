@@ -289,25 +289,12 @@
     }
     if (typeof mwSyncTabs === 'function') mwSyncTabs();
   }
-  if (typeof switchDashTab === 'function') {
-    var _sdt = switchDashTab;
-    switchDashTab = function (tab) {
-      var r = _sdt.apply(this, arguments);
-      try {
-        var el = ensurePane();
-        if (el) { if (tab === 'throwing') { el.style.display = 'block'; el.classList.add('active'); el.classList.remove('page'); WEEK_OFF = 0; renderPane(); } else { el.style.display = 'none'; el.classList.remove('active'); el.classList.add('page'); } }
-      } catch (e) { console.error('[throwing] tab', e); }
-      return r;
-    };
-  }
-  if (typeof applyPitcherTabs === 'function') {
-    var _apt = applyPitcherTabs;
-    applyPitcherTabs = function () { var r = _apt.apply(this, arguments); try { syncTabVisibility(); } catch (e) {} return r; };
-  }
-  if (typeof selectPlayer === 'function') {
-    var _sp = selectPlayer;
-    selectPlayer = function () { var r = _sp.apply(this, arguments); try { syncTabVisibility(); if (typeof currentDashTab !== 'undefined' && currentDashTab === 'throwing') { WEEK_OFF = 0; renderPane(); } } catch (e) {} return r; };
-  }
+  Hooks.on('dash:tab', function (tab) {
+    var el = ensurePane();
+    if (el) { if (tab === 'throwing') { el.style.display = 'block'; el.classList.add('active'); el.classList.remove('page'); WEEK_OFF = 0; renderPane(); } else { el.style.display = 'none'; el.classList.remove('active'); el.classList.add('page'); } }
+  }, 'throwing · tab');
+  Hooks.on('dash:pitcherTabs', function () { syncTabVisibility(); }, 'throwing · tab visibility');
+  Hooks.on('player:selected', function () { syncTabVisibility(); if (typeof currentDashTab !== 'undefined' && currentDashTab === 'throwing') { WEEK_OFF = 0; renderPane(); } }, 'throwing · follow pick');
 
   // ── Calendar ───────────────────────────────────────────────────────────
   function filterVal() { return ((document.getElementById('cal-athlete-filter') || {}).value) || ''; }
@@ -343,14 +330,11 @@
       col.insertAdjacentHTML('beforeend', throwersOn(m[1], f).map(function (t) { return chip(t.name, t.x, m[1], !f); }).join(''));
     });
   }
-  if (typeof renderMonthView === 'function') { var _rmv = renderMonthView; renderMonthView = function () { var r = _rmv.apply(this, arguments); try { postMonth(); } catch (e) { console.error('[throwing] month', e); } return r; }; }
-  if (typeof renderWeekView === 'function') { var _rwv = renderWeekView; renderWeekView = function () { var r = _rwv.apply(this, arguments); try { postWeek(); } catch (e) { console.error('[throwing] week', e); } return r; }; }
-  if (typeof showDayDetail === 'function') {
-    var _sdd = showDayDetail;
-    showDayDetail = function (dk) {
-      var r = _sdd.apply(this, arguments);
+  Hooks.on('cal:month', postMonth, 'throwing · month chips');
+  Hooks.on('cal:week', postWeek, 'throwing · week chips');
+  Hooks.on('cal:dayDetail', function (dk) {
       try {
-        var c = document.getElementById('dayDetailContent'), list = throwersOn(dk, filterVal()); if (!c || !list.length) return r;
+        var c = document.getElementById('dayDetailContent'), list = throwersOn(dk, filterVal()); if (!c || !list.length) return;
         Array.prototype.slice.call(c.children).forEach(function (x) { if (/^No events scheduled for this day\.?$/.test((x.textContent || '').trim())) x.remove(); });
         c.insertAdjacentHTML('beforeend', '<div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin:14px 0 8px;">Throwing</div>' + list.map(function (t) {
           var x = t.x, p = plan(t.name), cf = conflictOn(t.name, dk).filter(function (q) { return q.d === dk; });
@@ -360,9 +344,7 @@
             + '<div class="thr-stat"><small>Load</small>' + x.load + '</div><div class="thr-stat"><small>Chronic</small>' + num(x.chronic) + '</div><div class="thr-stat"><small>WACR</small>' + x.wacr.toFixed(2) + '</div></div>';
         }).join(''));
       } catch (e) { console.error('[throwing] day', e); }
-      return r;
-    };
-  }
+  }, 'throwing · day detail');
   Hooks.on('nav:tab', function (page) {
     var lg = document.getElementById('cal-legend');
     if (page === 'calendar' && lg && !lg.querySelector('.thr-lg') && Object.keys(THR).length) {
@@ -371,10 +353,7 @@
   }, 'throwing · calendar legend');
 
   // ── Annual plan rows ───────────────────────────────────────────────────
-  if (typeof apGridHTML === 'function') {
-    var _ag = apGridHTML;
-    apGridHTML = function (M, opts) {
-      var h = _ag.apply(this, arguments);
+  Hooks.transform('annual:grid', function (h, M, opts) {
       try {
         var p = plan(M.athlete); if (!p) return h;
         var W = M.weeks.slice(opts.from || 0, opts.to || M.weeks.length), A = {}, maxL = 1;
@@ -410,8 +389,7 @@
         var at = notes >= 0 ? notes : h.lastIndexOf('</tbody>');
         return h.slice(0, at) + rows + h.slice(at);
       } catch (e) { console.error('[throwing] annual', e); return h; }
-    };
-  }
+  }, 'throwing · plan rows');
 
   // ── Boot ───────────────────────────────────────────────────────────────
   function boot() { try { ensurePane(); tabBtn(); syncTabVisibility(); } catch (e) { console.error('[throwing] boot', e); } }
@@ -423,6 +401,6 @@
 
 // Baseball ramp (js/ramp.js) — loaded from here after the page's other scripts, so it can add its rows to the Annual Plan
 (function () {
-  function addRamp() { if (document.getElementById('ramp-js')) return; var s = document.createElement('script'); s.id = 'ramp-js'; s.src = 'js/ramp.js?v=1'; document.body.appendChild(s); }
+  function addRamp() { if (document.getElementById('ramp-js')) return; var s = document.createElement('script'); s.id = 'ramp-js'; s.src = 'js/ramp.js?v=2'; document.body.appendChild(s); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addRamp); else addRamp();
 })();

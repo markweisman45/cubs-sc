@@ -132,13 +132,9 @@ function yrDraftWriteup() {
   ta.focus();
 }
 // Button above the note text box
-(function () {
-  if (typeof yrNote !== 'function') return;
-  var _n = yrNote;
-  yrNote = function () {
-    var h = _n.apply(this, arguments), mark = '<textarea id="yr-text"';
+Hooks.transform('yr:noteHTML', function (h) {
+    var mark = '<textarea id="yr-text"';
     var i = h.indexOf(mark); if (i < 0) return h;
     var btn = '<div style="display:flex;justify-content:flex-end;margin-top:10px;"><button onclick="yrDraftWriteup()" title="Fill the note with a draft built from his data — edit it, then save or publish" style="padding:5px 12px;border-radius:7px;border:1px solid rgba(250,204,21,.45);background:rgba(250,204,21,.08);color:#fde68a;font-size:11.5px;font-weight:700;cursor:pointer;">✍️ Draft season write-up from data</button></div>';
     return h.slice(0, i) + btn + h.slice(i).replace('margin-top:10px;line-height:1.5;', 'margin-top:6px;line-height:1.5;');
-  };
-})();
+}, 'write-up button');

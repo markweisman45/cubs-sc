@@ -20,18 +20,15 @@ function agViewGroup() { var v = agSel(); return v.indexOf('grp:') === 0 ? v.sli
 function agRoster() { return typeof PLAYERS !== 'undefined' ? Object.keys(PLAYERS) : []; }
 
 // Members read/write the group's plan
-annualPlanKey = function () {
+function annualPlanKey() {
   var a = agSel() || 'Team', y = (document.getElementById('annual-year') || {}).value || '2026';
   var g = a.indexOf('grp:') === 0 ? null : agOf(a);
   return (g && AG[g] ? 'grp:' + g : a) + '_' + y;
-};
+}
 function agOwnPlan(create) { var k = agSel() + '_' + ((document.getElementById('annual-year') || {}).value || '2026'); if (create && !ANNUAL_PLANS[k]) ANNUAL_PLANS[k] = { blocks: [] }; return ANNUAL_PLANS[k] || { blocks: [] }; }
 
 // No auto-blocks from one athlete's live program into a shared outline
-(function () {
-  var _s = apSyncLiveBlocks;
-  apSyncLiveBlocks = function () { if (annualPlanKey().indexOf('grp:') === 0) return; return _s.apply(this, arguments); };
-})();
+Hooks.gate('annual:syncLive', function (next) { if (annualPlanKey().indexOf('grp:') === 0) return; return next(); }, 10, 'groups · no auto-blocks');
 
 // Dropdown: groups at the top, members tagged
 function agFillSelect() {
@@ -47,16 +44,12 @@ function agFillSelect() {
   }
   if (cur && Array.prototype.some.call(sel.options, function (o) { return o.value === cur; })) sel.value = cur;
 }
-(function () {
-  var _i = initAnnualPlan;
-  initAnnualPlan = function () { agReload(); var r = _i.apply(this, arguments); agFillSelect(); return r; };
-})();
+Hooks.on('annual:beforeInit', function () { agReload(); }, 'groups · reload');
+Hooks.on('annual:init', function () { agFillSelect(); }, 'groups · dropdown');
 
 // Banner + per-athlete notes under the grid
 (function () {
-  var _b = apRenderBelow;
-  apRenderBelow = function (M) {
-    _b.apply(this, arguments);
+  Hooks.on('annual:below', function (M) {
     var host = document.getElementById('annual-below'); if (!host) return;
     var gid = agViewGroup(), g = gid && AG[gid];
     var old = document.getElementById('ag-banner'); if (old) old.remove();
@@ -83,7 +76,7 @@ function agFillSelect() {
       var t = host.querySelector('#ap-plan-notes'); if (t) { var lbl = t.parentElement.querySelector('.card-title'); if (lbl) lbl.textContent = '📝 Group Plan Notes (' + g.name + ')'; }
     } else return;
     host.insertBefore(ban, host.firstChild);
-  };
+  }, 'groups · banner');
 })();
 function agSaveOwnNotes(v) { var p = agOwnPlan(true); p.notes = v; saveAnnualData(); if (typeof showStatus === 'function') showStatus('✅ Notes saved'); }
 function agShowGroup(gid) { var s = document.getElementById('annual-athlete'); if (s) { s.value = 'grp:' + gid; renderAnnualPlan(); } }

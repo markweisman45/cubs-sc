@@ -77,7 +77,7 @@ function alSync(silent) {
 }
 
 // ── Real per-week metrics, matched by date when the program has a start date ──
-annualGetLinkedWeekMetrics = function (block, wkInBlock, weekDate) {
+function annualGetLinkedWeekMetrics(block, wkInBlock, weekDate) {
   var athlete = (document.getElementById('annual-athlete') || {}).value || '';
   var prog = alResolve(block, athlete);
   if (!prog || !prog.pbState || !prog.pbState.weekData) return null;
@@ -99,17 +99,12 @@ annualGetLinkedWeekMetrics = function (block, wkInBlock, weekDate) {
   if (!exCount) return null;
   return { sets: Math.round(setsSum / exCount), reps: Math.round(repsSum / exCount), load: loadCount ? Math.round(loadSum / loadCount) : null,
            tut: tutCount ? Math.round(tutSum / tutCount) : null, programName: prog.name + (prog.isAssigned ? ' (sent · wk ' + (idx + 1) + ')' : ' · wk ' + (idx + 1)) };
-};
+}
 
-// ── Render: refresh names / auto-links first ──
-(function () {
-  if (typeof renderAnnualPlan !== 'function') return;
-  var _r = renderAnnualPlan;
-  renderAnnualPlan = function () { try { alSync(true); } catch (e) { console.warn('[annual-link]', e); } return _r.apply(this, arguments); };
-})();
+// (renderAnnualPlan in js/annual-plan.js calls alSync(true) first — names and auto-links are fresh on every draw)
 
 // ── Link picker: sent copies, drafts, sandbox drafts — no duplicates ──
-annualLinkProgramModal = function (blockId) {
+function annualLinkProgramModal(blockId) {
   var key = annualPlanKey(), plan = ANNUAL_PLANS[key];
   var b = plan && plan.blocks.find(function (x) { return x.id === blockId; });
   if (!b) return;
@@ -147,7 +142,7 @@ annualLinkProgramModal = function (blockId) {
     + '</div></div></div>';
   document.body.appendChild(modal);
   modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
-};
+}
 
 // ── "Start Program for This Block" → link on save, Week 1 = block start ──
 (function () {

@@ -180,26 +180,24 @@ function jkAthleteCard(name) {
 }
 // ── Hooks into Jump Profile ────────────────────────────────────────────────
 (function () {
-  if (typeof renderJumpProfile !== 'function') return;
-  var _render = renderJumpProfile;
-  renderJumpProfile = function () {
+  // Team view: tabs for Athletes / Latest · Max · Avg / KPI links (the core draws Athletes)
+  Hooks.gate('jumps:render', function (next) {
     var el = document.getElementById('jp-body');
-    if (!el || JP.sel || !JP.data || JP.err || !JP.rows || !JP.rows.length) return _render.apply(this, arguments);
+    if (!el || JP.sel || !JP.data || JP.err || !JP.rows || !JP.rows.length) return next();
     var tabs = '<div style="display:flex;gap:4px;background:rgba(255,255,255,.04);padding:3px;border-radius:9px;width:max-content;margin-bottom:14px;">'
       + [['athletes', '👥 Athletes'], ['lma', '📊 Latest · Max · Avg'], ['kpi', '🔗 KPI links']].map(function (t) { var on = JK.view === t[0]; return '<button onclick="JK.view=\'' + t[0] + '\';renderJumpProfile()" style="padding:6px 16px;border-radius:7px;border:none;font-size:12px;font-weight:700;cursor:pointer;background:' + (on ? '#0E3386' : 'transparent') + ';color:' + (on ? '#fff' : 'var(--text2)') + ';">' + t[1] + '</button>'; }).join('') + '</div>';
     if (JK.view === 'kpi') { el.innerHTML = tabs + jkHTML() + jpHowTo(); return; }
     if (JK.view === 'lma' && typeof jlTeamHTML === 'function') { el.innerHTML = tabs + jlTeamHTML() + jpHowTo(); return; }
-    _render.apply(this, arguments);
+    var r = next();
     el.insertAdjacentHTML('afterbegin', tabs);
-  };
-  var _ath = jpAthleteHTML;
-  jpAthleteHTML = function (name) {
-    var h = _ath.apply(this, arguments);
+    return r;
+  }, 10, 'jump KPI views');
+  Hooks.transform('jumps:athleteHTML', function (h, name) {
     if (JP.type !== 'CMJ') return h;
     var card = jkAthleteCard(name); if (!card) return h;
     // append inside the section grid (last closing div)
     var i = h.lastIndexOf('</div>'); return i > 0 ? h.slice(0, i) + card + h.slice(i) : h + card;
-  };
+  }, 'jump KPI card');
   if (typeof document !== 'undefined' && !document.getElementById('jk-style')) {
     var st = document.createElement('style'); st.id = 'jk-style';
     st.textContent = '.jk-pt:hover circle:nth-of-type(2){r:8;fill:#93c5fd}@media (max-width:1280px){.jk-grid{grid-template-columns:1fr !important}}';
