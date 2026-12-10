@@ -533,7 +533,7 @@ function programsReload() {
   if (typeof renderPBDrafts === 'function') renderPBDrafts();
 }
 Hooks.on('sync:merged', function (key) { if (key === STORAGE_KEY) programsReload(); }, 'My Programs · reload');
-Hooks.on('sync:pulled', programsReload, 'My Programs · reload');
+Hooks.on('sync:pulled', function () { programsReload(); }, 'My Programs · reload');
 // One-time: the 8 phase templates rebuilt on Dec 9 were kept in a separate cloud row
 // (cubs_sc_my_templates_v1). Bring them into My Programs as ⭐ templates; the row stays as a backup.
 function programsImportMyTemplates() {
