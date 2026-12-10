@@ -51,7 +51,6 @@ function mtResolve(base, days, pitcher) {
   return mtGet(k + '-p') ? k + '-p' : null;   // pitcher-only sources (95 MPH Body)
 }
 function mtWeeks(t) { return (t.pbState && t.pbState.weekData || []).length; }
-function mtDays(t) { return t.days || ((t.pbState.weekData[0] || { days: [] }).days.filter(function (d) { return d.type !== 'off'; }).length); }
 
 // ── Load a template into Program Builder ─────────────────────────────────────
 // athlete: name, '(Sandbox)' or null (= whoever the builder has selected)

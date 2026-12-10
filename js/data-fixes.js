@@ -101,12 +101,6 @@ function dfFixSpeed() {
     if (p.latestSpeed) p.latestSpeed = fix(p.latestSpeed);
   });
 }
-// Body weight (lb) for relative strength: coach-entered first, then latest VALD body weight
-function athleteBW(name) {
-  if (DATA_FIX.bwLb[name]) return { lb: DATA_FIX.bwLb[name], src: 'entered' };
-  var r = typeof JP !== 'undefined' && JP.rows ? JP.rows.find(function (x) { return x.name === name && x.metrics.bw; }) : null;
-  return r ? { lb: r.metrics.bw.latest.v, src: 'VALD ' + r.metrics.bw.latest.d } : null;
-}
 (function () {
   if (typeof document === 'undefined') return;
   Hooks.transform('jumps:scale', function (D) { return dfFixVald(D); }, 'data fixes · VALD');
