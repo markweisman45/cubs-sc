@@ -149,8 +149,6 @@ function initAnnualPlanCore() {
   if (typeof loadHERuns === 'function') loadHERuns();
   if (typeof loadORM === 'function') loadORM();
   if (typeof loadPBDrafts === 'function') loadPBDrafts();
-  var swingDateEl = document.getElementById('swingDateInput');
-  if (swingDateEl) swingDateEl.value = localISODate();
   renderAnnualPlan();
 }
 
@@ -640,28 +638,9 @@ function annualSave() {
 // PROGRAM BUILDER — REAL BOYD IS SYSTEM
 // ══════════════════════════════════════════════
 
-// Tempo decoder: 4-digit number → readable string
-function decodeTempo(t) {
-  if (!t) return '—';
-  const s = String(t).padStart(4,'0');
-  return `${s[0]}-${s[1]}-${s[2]}-${s[3]}`;
-}
-
-// Extract numeric % from a load string like "82%" or "75% 1RM"
-function extractPct(loadStr) {
-  if (!loadStr) return null;
-  if (typeof loadStr === 'number') return loadStr;
-  const m = String(loadStr).match(/(\d+(?:\.\d+)?)\s*%/);
-  return m ? parseFloat(m[1]) : null;
-}
 
 
-// Volume modifier by readiness
-function volMod(readiness) {
-  if (readiness === 'green') return 1.0;
-  if (readiness === 'yellow') return 0.75;
-  return 0.0;
-}
+
 
 // Meso phase volume/load targets
 const MESO = {

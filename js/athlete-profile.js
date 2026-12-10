@@ -97,8 +97,6 @@ var AP = (function () {
       var end = null; if (pb.startDate) { var e = TC.dayDate(pb, pb.weekData.length - 1, (pb.weekData[pb.weekData.length - 1].days || []).length - 1); end = e ? TC.localISO(e) : null; }
       return { name: row.name || 'Program', start: pb.startDate || '', end: end, weeks: pb.weekData.length, sched: sched, done: done, pct: sched ? Math.round(done / sched * 100) : null, pain: pain, red: red, sets: sets, edited: !!pb.liveEdited };
     }).sort(function (a, b) { return (b.start || '').localeCompare(a.start || ''); });
-    // Coach notes
-    try { var cn = JSON.parse(localStorage.getItem('cubs_sc_coach_notes_v1') || '{}')[name] || {}; out.notes = Object.keys(cn).sort().reverse().slice(0, 6).map(function (d) { return { d: d, t: String(cn[d]).replace(/<[^>]*>/g, '') }; }); } catch (e) { out.notes = []; }
     return out;
   }
 
@@ -168,7 +166,6 @@ var AP = (function () {
       + '<section><h2>Programs &amp; consistency</h2>' + (d.programs.length ? '<table><thead><tr><th>Program</th><th>Dates</th><th>Weeks</th><th>Sessions done</th><th>Sets logged</th><th>Pain reports</th><th>Low-readiness days</th></tr></thead><tbody>' + d.programs.map(function (p) {
         return '<tr><td><b>' + esc(p.name) + '</b>' + (p.edited ? ' <span class="muted">(individualized)</span>' : '') + '</td><td>' + (p.start ? fd(p.start) + ' – ' + fd(p.end) : '—') + '</td><td>' + p.weeks + '</td><td>' + p.done + ' / ' + p.sched + (p.pct !== null ? ' <b class="' + (p.pct >= 80 ? 'up' : p.pct >= 60 ? '' : 'down') + '">(' + p.pct + '%)</b>' : '') + '</td><td>' + p.sets + '</td><td>' + (p.pain || '—') + '</td><td>' + (p.red || '—') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<div class="muted">No programs sent yet.</div>') + '</section>'
-      + (opts.notes && d.notes.length ? '<section><h2>Coach notes</h2>' + d.notes.map(function (n) { return '<div class="item"><span class="muted">' + fd(n.d) + '</span> — ' + esc(n.t) + '</div>'; }).join('') + '</section>' : '')
       + '<footer>Top speed = average of his 3 fastest game days in the season (HE runs). Home→1st = median on ground balls/bunts. CMJ = countermovement jump (ForceDecks). Sessions done counts scheduled program days up to today.</footer>'
       + '</div>';
     return h;
@@ -187,7 +184,7 @@ var AP = (function () {
   function doc(name, opts) {
     var d = collect(name);
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(name) + ' — Athlete Profile</title><style>' + CSS + '</style></head><body>'
-      + '<div class="bar"><b style="margin-right:auto;">👤 ' + esc(name) + '</b><label><input type="checkbox" id="apn"' + (opts && opts.notes ? ' checked' : '') + ' onchange="window.opener&&window.opener.openAthleteProfile(' + JSON.stringify(name).replace(/"/g, '&quot;') + ',{notes:this.checked,win:window})"> Include coach notes</label><button onclick="window.print()">🖨 Print / Save PDF</button></div>'
+      + '<div class="bar"><b style="margin-right:auto;">👤 ' + esc(name) + '</b><button onclick="window.print()">🖨 Print / Save PDF</button></div>'
       + render(d, opts) + '</body></html>';
   }
   return { collect: collect, render: render, doc: doc };

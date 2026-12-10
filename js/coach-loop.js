@@ -1023,32 +1023,3 @@ function sprintTimesHTML(athlete) {
 setTimeout(function () { loadProgramRows(); }, 2500);
 setInterval(function () { if (document.visibilityState === 'visible') loadProgramRows(); }, 5 * 60 * 1000);
 
-// ── Template library (data/mw-templates.js) ─────────────────────────────────
-function mwInstallTemplates() {
-  function go() {
-    var existing = SAVED_PROGRAMS.filter(function (p) { return p && p.tplKey; });
-    var replace = true;
-    if (existing.length && !confirm('Update the ' + existing.length + ' library templates you already have to the latest version?\n\nOK = update them (your edits to those templates are replaced)\nCancel = only add ones you don\'t have')) replace = false;
-    var added = 0, updated = 0, base = Date.now();
-    SAVED_PROGRAMS.forEach(function (p) { var n = Number(p.id); if (n >= base) base = n + 1; });
-    MW_TEMPLATES.forEach(function (t) {
-      var ex = SAVED_PROGRAMS.find(function (p) { return p && p.tplKey === t.key; });
-      if (ex && !replace) return;
-      var prog = { name: t.name, notes: t.notes, athlete: 'Template Library', category: t.category, meso: t.pbState.phase, macro: t.pbState.phase,
-        scope: 'meso', scopeLabel: 'Mesocycle', mesoLabel: t.name, html: '', content: '', isTemplate: true, tplKey: t.key, tplVersion: MW_TEMPLATES_VERSION,
-        pbState: JSON.parse(JSON.stringify(t.pbState)) };
-      if (ex) { Object.assign(ex, prog); updated++; }
-      else { prog.id = base++; prog.created = new Date().toISOString(); SAVED_PROGRAMS.push(prog); added++; }
-    });
-    persistPrograms();
-    if (typeof renderPBDrafts === 'function') renderPBDrafts();
-    var list = document.getElementById('pb-drafts-list'); if (list && list.style.display === 'none' && typeof pbToggleDraftsList === 'function') pbToggleDraftsList();
-    showStatus('📚 Template library: ' + added + ' added' + (updated ? ', ' + updated + ' updated' : '') + ' — open My Drafts / Templates to load one');
-  }
-  if (typeof MW_TEMPLATES !== 'undefined') return go();
-  var sc = document.createElement('script');
-  sc.src = 'data/mw-templates.js?v=1';
-  sc.onload = go;
-  sc.onerror = function () { alert('Couldn\'t load the template library file (data/mw-templates.js).'); };
-  document.head.appendChild(sc);
-}

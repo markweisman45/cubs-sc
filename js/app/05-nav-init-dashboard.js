@@ -14,7 +14,6 @@ var LANDING_CARDS = [
   { page:'value',     icon:'📈', title:'Value Added', desc:'Tools, defense, baserunning and WAR from Savant & FanGraphs vs age curve and league average', color:'#0E3386' },
   { page:'inbox',     icon:'📥', title:'Inbox', desc:'Pain reports, missed sessions, strength changes and athlete notes', color:'#6366f1' },
   { page:'brief',     icon:'📋', title:'Daily Brief', desc:"Today's readiness and status across every athlete", color:'#06b6d4' },
-  { page:'team',      icon:'👥', title:'Team Summary', desc:'Full-roster view of load and status', color:'#ec4899' },
   { page:'import',    icon:'📥', title:'Data Import', desc:'ForceDecks, Statcast, HE Runs, and manual entry', color:'#ef4444' },
 ];
 
@@ -61,7 +60,7 @@ function switchTabCore(page, btn) {
   currentPage = page;
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  ['dashboard','program','programs','calendar','brief','team','import','inbox'].forEach(p => {
+  ['dashboard','program','programs','calendar','brief','import','inbox'].forEach(p => {
     const el = document.getElementById('page-'+p);
     if (!el) return;
     el.classList.toggle('page',   p !== page);
@@ -125,7 +124,6 @@ function switchDashTabCore(tab, btn) {
       renderVeloLeaderboard();
       setTimeout(() => renderAllCharts(PLAYERS[currentPlayer]), 50);
     } else if (tab === 'wellness') {
-      renderCoachNotes(PLAYERS[currentPlayer]);
         setTimeout(() => renderAllCharts(PLAYERS[currentPlayer]), 50);
     } else {
       setTimeout(() => renderAllCharts(PLAYERS[currentPlayer]), 50);
@@ -560,70 +558,8 @@ function getLatestBW(playerName) {
   return null;
 }
 
-function logSwingWorkload(level) {
-  var dateInput = document.getElementById('swingDateInput');
-  var today = dateInput && dateInput.value
-    ? new Date(dateInput.value + 'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})
-    : new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
 
-  if (!wellnessLog[currentPlayer]) wellnessLog[currentPlayer] = [];
-  var existing = wellnessLog[currentPlayer].find(function(w){ return w.date === today; });
-  if (existing) {
-    existing.swingWorkload = level;
-  } else {
-    wellnessLog[currentPlayer].push({ date: today, swingWorkload: level });
-  }
-  persistWellness();
 
-  var msg = document.getElementById('swingLogMsg');
-  var labels = { low:'📉 Low', normal:'⚾ Normal', high:'📈 High', extreme:'🔥 Extreme' };
-  if (msg) {
-    msg.textContent = '✓ Logged ' + (labels[level]||level) + ' for ' + today;
-    setTimeout(function(){ msg.textContent = ''; }, 3000);
-  }
-  // Re-render swing workload chart
-  renderAllCharts(PLAYERS[currentPlayer]);
-}
-
-function persistWellness() {
-  lsSave(WELLNESS_KEY, JSON.stringify(wellnessLog), 'wellness logs');
-}
-
-function logManualBW() {
-  var msg = document.getElementById('bwLogMsg');
-  var weightInput = document.getElementById('bwWeightInput');
-  var dateInput = document.getElementById('bwDateInput');
-  var val = weightInput ? parseFloat(weightInput.value) : NaN;
-
-  if (!val || isNaN(val) || val < 100 || val > 400) {
-    if (msg) { msg.style.color = 'var(--red)'; msg.textContent = '⚠️ Enter a weight between 100–400 lbs'; setTimeout(function(){ msg.textContent=''; }, 3000); }
-    return;
-  }
-
-  var dateStr = (dateInput && dateInput.value)
-    ? new Date(dateInput.value + 'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})
-    : new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
-
-  if (!wellnessLog[currentPlayer]) wellnessLog[currentPlayer] = [];
-  var existing = wellnessLog[currentPlayer].find(function(w){ return w.date === dateStr; });
-  if (existing) {
-    existing.bw = val;
-    delete existing._cmjOnly;
-  } else {
-    wellnessLog[currentPlayer].push({ date: dateStr, bw: val });
-  }
-  persistWellness();
-
-  if (msg) {
-    msg.style.color = 'var(--green)';
-    msg.textContent = '✓ Logged ' + val.toFixed(1) + ' lbs for ' + dateStr + ' (used only if no CMJ test that day)';
-    setTimeout(function(){ msg.textContent = ''; }, 4000);
-  }
-  if (weightInput) weightInput.value = '';
-
-  // Re-render the body weight trend (and everything else) with the new entry
-  renderAllCharts(PLAYERS[currentPlayer]);
-}
 
 function loadWellness() {
   try {
@@ -645,23 +581,10 @@ function loadWellness() {
   } catch(e) {}
 }
 
-let coachNotesDB = {}; // { 'Nico Hoerner': { '2026-04-15': 'note text' } }
-const COACH_NOTES_KEY = 'cubs_sc_coach_notes_v1';
+ // { 'Nico Hoerner': { '2026-04-15': 'note text' } }
 
-function loadCoachNotes() {
-  try { coachNotesDB = JSON.parse(localStorage.getItem(COACH_NOTES_KEY) || '{}'); } catch(e) {}
-}
 
-function saveCoachNote(player, dateStr, note) {
-  if (!coachNotesDB[player]) coachNotesDB[player] = {};
-  coachNotesDB[player][dateStr] = note;
-  lsSave(COACH_NOTES_KEY, JSON.stringify(coachNotesDB), 'coach notes');
-  if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000);
-}
 
-function getCoachNote(player, dateStr) {
-  return (coachNotesDB[player] || {})[dateStr] || '';
-}
 
 let currentPlayer = "Nico Hoerner";let currentPage = "dashboard";
 let charts = {};
@@ -671,21 +594,17 @@ let charts = {};
 // ══════════════════════════════════════════════
 function init() {
   loadExerciseDB();       // Restore exercise library
-  loadCoachNotes();       // Restore coach notes
   load1RM();              // Restore 1RM database
   loadWellness();         // Restore daily wellness logs
   loadAthletePrograms();  // Restore athlete program history
   seedMyPrograms();
   if (typeof loadAnnualData==='function') loadAnnualData();
   if (document.getElementById('pb-athlete') && typeof pbInit==='function') pbInit();
-  if (document.getElementById('prog-template-context') && typeof initTemplateContextDropdown==='function') initTemplateContextDropdown();
-  loadGridState();         // Restore grid builder state
   // Clean only truly null/undefined entries from EXERCISE_DB
   EXERCISE_DB = EXERCISE_DB.filter(e => e != null && e.name);
   loadPersistedData();    // Restore imported Statcast/CMJ/hitting data across sessions
   addMissingAthleteOptions();
   buildPlayerList();
-  buildTeamList();
   selectPlayer("Nico Hoerner");
   addHittingRow();
   render1RMTable();
@@ -936,33 +855,7 @@ function renderDashboardCore() {
   renderPBGrid(p);
   renderPerfTable(p);
   renderAllCharts(p);
-  renderCoachNotes(p);
-  if (typeof updateWellnessTable === 'function') updateWellnessTable(wellnessLog[currentPlayer] || []);
-  if (typeof populateBWInput === 'function') populateBWInput();
   renderPitcherDashboard(p);
 }
 
-function renderCoachNotes(p) {
-  const today = localISODate();
-  const el = document.getElementById('coachNotesCard');
-  if (!el) return;
-  const note = getCoachNote(currentPlayer, today);
-  const recentNotes = Object.entries((coachNotesDB[currentPlayer] || {}))
-    .sort((a,b) => b[0].localeCompare(a[0])).slice(0,5);
-  el.innerHTML = `
-    <div class="card-title">COACH NOTES</div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:8px;">Today — ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div>
-    <textarea id="coachNoteInput" placeholder="Enter notes for today…"
-      style="width:100%;min-height:80px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:8px;color:var(--text1);font-family:'DM Sans',sans-serif;font-size:13px;padding:10px;resize:vertical;box-sizing:border-box;"
-    >${escHtml(note)}</textarea>
-    <div style="display:flex;gap:8px;margin-top:8px;">
-      <button onclick="(function(){const n=document.getElementById('coachNoteInput').value;saveCoachNote(currentPlayer,localISODate(),n);renderCoachNotes(PLAYERS[currentPlayer]);document.getElementById('coachNoteSaved').textContent='✓ Saved';setTimeout(()=>document.getElementById('coachNoteSaved').textContent='',2000);})()"
-        style="background:var(--cubs-blue);border:none;border-radius:6px;color:#fff;font-size:12px;font-weight:600;padding:7px 16px;cursor:pointer;">Save Note</button>
-      <span id="coachNoteSaved" style="font-size:11px;color:var(--green);line-height:30px;"></span>
-    </div>
-    ${recentNotes.length > 0 ? `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;">
-      <div style="font-size:10px;color:var(--text3);letter-spacing:.5px;margin-bottom:6px;">RECENT NOTES</div>
-      ${recentNotes.map(([d,n]) => n ? `<div style="margin-bottom:8px;"><div style="font-size:10px;color:var(--text3);">${fmtDate(d)}</div><div style="font-size:12px;color:var(--text2);line-height:1.5;white-space:pre-wrap;">${escHtml(n)}</div></div>` : '').join('')}
-    </div>` : ''}`;
-}
 

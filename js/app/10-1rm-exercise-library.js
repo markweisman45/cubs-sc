@@ -1013,11 +1013,6 @@ function getExerciseByName(name) {
   return EXERCISE_DB.find(e => e.name === name) || null;
 }
 
-function getExerciseLoad(exName, athlete, pct) {
-  const r = resolve1RM(athlete, exName);
-  if (!r || !pct) return null;
-  return calcMROUND(pct, r.oneRM);
-}
 
 function ytId(url) {
   if (!url) return null;
@@ -1317,9 +1312,5 @@ document.addEventListener('change', e => {
   }
 });
 
-// ── Sub-tab navigation
-// switchProgTab() is defined further below, alongside the RTP/Workload tab
-// init logic — having it declared twice in this file previously meant the
-// second definition silently won and the first was dead code (which is how
-// the Periodization tab's initPeriodization() call went missing for a while).
+// ── Sub-tab navigation: switchProgTab() lives in js/app/21-rtp-workload.js.
 

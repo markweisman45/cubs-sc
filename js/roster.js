@@ -24,7 +24,6 @@ function rmRefresh() {
     if (![].some.call(pb.options, function (o) { return o.value === n; })) { var o = document.createElement('option'); o.value = n; o.textContent = n; pb.appendChild(o); }
   });
   buildPlayerList();
-  if (typeof buildTeamList === 'function') { try { buildTeamList(); } catch (e) {} }
   if (typeof currentPlayer !== 'undefined' && PLAYERS[currentPlayer] && typeof applyPitcherTabs === 'function') applyPitcherTabs(currentPlayer);
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800);
   rmRender();

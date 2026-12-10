@@ -280,10 +280,6 @@ function handleThrowCSVUpload(input) {
   };
   reader.readAsText(file,'ISO-8859-1');
 }
-function getCSSColors(){
-  var s=getComputedStyle(document.documentElement);
-  return{text1:s.getPropertyValue('--text1').trim()||'rgba(255,255,255,0.95)',text2:s.getPropertyValue('--text2').trim()||'rgba(255,255,255,0.6)',text3:s.getPropertyValue('--text3').trim()||'rgba(255,255,255,0.35)',bg1:s.getPropertyValue('--bg1').trim()||'#0a0d14',bg2:s.getPropertyValue('--bg2').trim()||'#111318',bg3:s.getPropertyValue('--bg3').trim()||'#1a1d24',blue:s.getPropertyValue('--blue').trim()||'#3B7AC4',green:s.getPropertyValue('--green').trim()||'#22c55e',yellow:s.getPropertyValue('--yellow').trim()||'#f59e0b',red:s.getPropertyValue('--red').trim()||'#ef4444',border:s.getPropertyValue('--border').trim()||'rgba(255,255,255,0.08)'};
-}
 function exportAllData(){
   var keys=Object.keys(localStorage).filter(function(k){return k.startsWith('cubs_sc');});
   if(!keys.length){alert('No data found.');return;}
@@ -634,7 +630,6 @@ async function _initWithSupabase() {
     });
     buildPlayerList();
     renderDashboard();
-    buildTeamList(); // Rebuild team list after cloud data loads
     if (typeof renderLibrary === 'function') renderLibrary();
     if (document.getElementById('annual-grid')) renderAnnualPlan();
     // Load phase priorities for exercise library system
@@ -1214,33 +1209,6 @@ async function loadPhasePriorities() {
   }
 }
 
-// Save a phase priority for an exercise back to Supabase
-async function saveExercisePhasePriority(exerciseName, phase, priority, sets, reps, intensity) {
-  if (!_supaClient) return;
-  try {
-    // Look up exercise ID
-    var { data: exData } = await _supaClient
-      .from('exercises')
-      .select('id')
-      .eq('name', exerciseName)
-      .single();
-    if (!exData) return;
-
-    await _supaClient.from('exercise_phase_priority').upsert({
-      exercise_id: exData.id,
-      phase: phase,
-      priority: priority,
-      default_sets: sets || null,
-      default_reps: reps || null,
-      default_intensity: intensity || null,
-    }, { onConflict: 'exercise_id,phase' });
-
-    if (!_phasePriorities[exerciseName]) _phasePriorities[exerciseName] = {};
-    _phasePriorities[exerciseName][phase] = { priority, sets, reps, intensity };
-  } catch(err) {
-    console.error('[saveExercisePhasePriority]', err);
-  }
-}
 
 // Get exercises recommended for a given phase, optionally filtered by session type
 function getPhaseRecommendedExercises(phase, sessionType) {

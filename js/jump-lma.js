@@ -36,7 +36,6 @@ function jlOfMax(v) {
   return '<div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;"><div style="width:46px;height:6px;border-radius:3px;background:rgba(255,255,255,.08);position:relative;"><div style="position:absolute;left:0;top:0;bottom:0;width:' + Math.min(100, Math.max(3, (v - 75) * 4)) + '%;border-radius:3px;background:' + c + ';"></div></div><span style="font-family:\'DM Mono\',monospace;font-size:11.5px;color:' + c + ';font-weight:700;">' + v.toFixed(0) + '%</span></div>';
 }
 function jlDate(d) { return d ? d.slice(5).replace('-', '/') + '/' + d.slice(2, 4) : ''; }
-var JL_COLS = '1.5fr 1fr 1fr 1fr 1fr 1fr';
 function jlCell(big, sub, hi) { return '<div style="text-align:right;"><div style="font-family:\'DM Mono\',monospace;font-size:' + (hi ? 15 : 13.5) + 'px;font-weight:800;color:' + (hi ? '#fff' : '#e2e8f0') + ';line-height:1.1;">' + big + '</div><div style="font-size:9.5px;color:var(--text3);margin-top:2px;">' + (sub || '&nbsp;') + '</div></div>'; }
 function jlHead(cols, extra) {
   return '<div style="display:grid;grid-template-columns:' + cols + ';gap:12px;padding:4px 0 6px;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;">' + extra + '</div>';

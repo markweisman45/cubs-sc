@@ -34,12 +34,6 @@ async function vaLoad(force) {
 // Tone for a "vs age" or change number: better / worse / about the same
 function vaTone(k, v) { if (v == null) return 'na'; var st = VA_STEP[k] || 1; return v >= st ? 'up' : v <= -st ? 'down' : 'flat'; }
 var VA_COL = { up: '#22c55e', down: '#f87171', flat: 'var(--text2)', na: 'var(--text3)' };
-function vaChip(k, v, label) {
-  var t = vaTone(k, v), m = vaM(k);
-  if (v == null) return '<span style="font-size:10px;color:var(--text3);">' + (label === 'vs age' ? 'no age baseline' : '') + '</span>';
-  var arrow = t === 'up' ? '▲' : t === 'down' ? '▼' : '●';
-  return '<span title="' + vaEsc((label === 'vs age' ? 'Change beyond what is typical for his age: ' : 'Change: ') + vaSigned(m, v) + ' ' + m.unit) + '" style="font-size:10px;font-weight:700;color:' + VA_COL[t] + ';white-space:nowrap;">' + arrow + ' ' + vaSigned(m, v) + (label ? ' <span style="font-weight:500;opacity:.8;">' + label + '</span>' : '') + '</span>';
-}
 // ── Visual building blocks ──
 var VA_SECTIONS = [
   { v: 'tools', icon: '⚡', title: 'Physical tools', sub: 'vs his age curve and league average' },
@@ -184,7 +178,6 @@ function renderValueAdded() {
     + '<b>Percentile bar</b> = where his latest season ranks among qualified MLB players (50 = average). <b>vs age</b> = his change from ' + ys[0] + ' minus the typical change for MLB players his age over the same seasons — players lose about 0.15 ft/s of sprint speed a year from their mid-20s, so holding steady is a win. <b>vs avg</b> = latest season minus the MLB average. Trend lines show ' + ys.join(', ') + ' (hover for values). '
     + 'Sources: Baseball Savant (live) and FanGraphs (WAR, wRC+, Offense, Defense, BsR — cached daily). Outcomes depend on role, playing time and health; training is one input among many.</div></details>';
 }
-function vaOpenAthlete(name) { VA.sel = name; renderValueAdded(); }
 
 function vaRefresh() { VA.data = null; VA.err = null; var el = document.getElementById('va-body'); if (el) el.innerHTML = '<div style="padding:30px;text-align:center;color:var(--text3);">Refreshing from Baseball Savant…</div>'; vaLoad(true).then(renderValueAdded); }
 
