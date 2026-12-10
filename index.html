@@ -1324,16 +1324,23 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;">
                 <input type="text" id="pb-program-name" placeholder="Program name (e.g. Offseason Block 1)" style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:7px 8px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;">
-                <button onclick="pbAssignAndPush()" style="width:100%;padding:10px;background:#6366f1;border:none;border-radius:7px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📤 Save &amp; Send to Athletes</button>
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
-                  <button onclick="pbSave()" title="Save to My Programs (updates the same program each time)" style="padding:6px 4px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);border-radius:6px;color:var(--green);font-size:10px;font-weight:700;cursor:pointer;">💾 Save</button>
-                  <button onclick="pbSaveDraft()" title="Work in progress — finish later" style="padding:6px 4px;background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.35);border-radius:6px;color:#a78bfa;font-size:10px;font-weight:700;cursor:pointer;">📝 Draft</button>
-                  <button onclick="pbSaveAsTemplate()" title="Reusable starting point for anyone" style="padding:6px 4px;background:rgba(96,165,250,0.12);border:1px solid rgba(96,165,250,0.35);border-radius:6px;color:#60a5fa;font-size:10px;font-weight:700;cursor:pointer;">⭐ Template</button>
+                <div id="pb-equip-banner"></div>
+                <button onclick="pbAssignAndPush()" title="Saves it to My Programs and sends it to the athlete's phone (Program Check runs first)" style="width:100%;padding:10px;background:#6366f1;border:none;border-radius:7px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📤 Send to athlete</button>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <button onclick="pbSaveDraftOnly()" title="Saves to My Programs (and the cloud) without sending — updates the same program each time" style="padding:7px 4px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);border-radius:6px;color:var(--green);font-size:11px;font-weight:700;cursor:pointer;">📝 Save draft</button>
+                  <button onclick="pbSaveAsTemplate()" title="A reusable starting point for any athlete — shows in Phase Templates → ⭐ My templates" style="padding:7px 4px;background:rgba(96,165,250,0.12);border:1px solid rgba(96,165,250,0.35);border-radius:6px;color:#60a5fa;font-size:11px;font-weight:700;cursor:pointer;">⭐ Save template</button>
                 </div>
-                <div style="font-size:9px;color:var(--text3);line-height:1.5;">Sending again updates the same athlete links — logs stay with each exercise. To change one athlete only, use ✏️ Edit a live program below.</div>
+                <div style="display:flex;gap:12px;justify-content:center;font-size:11px;">
+                  <a href="#" id="pc-btn" onclick="pcOpen(false);return false;" title="Pairs, stacked lifts, tempo × reps (TUT) and set schemes — with one-click fixes" style="color:#86efac;text-decoration:none;font-weight:600;">✓ Program Check</a>
+                  <a href="#" id="pbt-view-btn" onclick="pbViewAsAthlete();return false;" title="See his page with this program — his lbs, swaps and RTP limits — before you send. Nothing is sent." style="color:#93c5fd;text-decoration:none;font-weight:600;">👁 Preview as athlete</a>
+                </div>
+                <div style="font-size:9px;color:var(--text3);line-height:1.5;">Drafts never reach a phone. Sending again updates the same athlete links — logs stay with each exercise. To change one athlete only, use ✏️ Edit a live program below.</div>
                 <div id="pb-checks"></div>
               </div>
             </div>
+
+            <!-- Edit one athlete's live program (filled by peRenderPicker, js/program-edit.js) -->
+            <div class="card" id="pe-picker" style="padding:14px;border-color:rgba(245,158,11,0.35);"></div>
 
             <!-- Progression charts (folded away until needed) -->
             <details class="card" id="pb-analytics" style="padding:12px 14px;" ontoggle="if(this.open){ if(typeof pbRenderWeekTargets==='function') pbRenderWeekTargets(); if(typeof pbRenderWeeklyProgressionChart==='function') pbRenderWeeklyProgressionChart(); }">
@@ -1354,6 +1361,7 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
               <div id="pb-week-tabs" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
               <div style="display:flex;gap:6px;align-items:center;">
+                <button id="pc-deload-btn" onclick="pcInsertDeload()" title="Adds a deload copy of the selected week right after it — ~40% fewer sets, −10% load, no supra-max or combo eccentrics" style="padding:6px 12px;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.4);border-radius:6px;color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;">🔄 Insert deload week</button>
                 <button onclick="pbApplyToAllWeeks()" style="padding:6px 12px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.4);border-radius:6px;color:#f59e0b;font-size:11px;font-weight:700;cursor:pointer;" title="Copy this whole week to every other week, scaled by the progression">↕ Week → all weeks</button>
                 <details class="pb-more" style="position:relative;">
                   <summary style="list-style:none;cursor:pointer;padding:6px 12px;background:rgba(255,255,255,0.05);border:1px solid var(--border2);border-radius:6px;color:var(--text2);font-size:11px;font-weight:600;">More ▾</summary>
@@ -3521,27 +3529,28 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script src="js/lz-string.min.js"></script>
 <script src="data/oc-programs.js"></script>
-<script src="js/app/01-sync-storage.js?v=1"></script>
-<script src="js/app/02-program-history.js?v=1"></script>
-<script src="js/app/03-grid-builder.js?v=1"></script>
-<script src="js/app/04-periodization.js?v=1"></script>
-<script src="js/app/05-nav-init-dashboard.js?v=1"></script>
+<script src="js/app/00-hooks.js?v=2"></script>
+<script src="js/app/01-sync-storage.js?v=2"></script>
+<script src="js/app/02-program-history.js?v=2"></script>
+<script src="js/app/03-grid-builder.js?v=2"></script>
+<script src="js/app/04-periodization.js?v=2"></script>
+<script src="js/app/05-nav-init-dashboard.js?v=2"></script>
 <script src="js/app/06-flags-load-core.js?v=1"></script>
 <script src="js/app/07-charts-wellness.js?v=1"></script>
-<script src="js/app/08-team-brief-pdf.js?v=1"></script>
-<script src="js/app/09-speed.js?v=1"></script>
-<script src="js/app/10-1rm-exercise-library.js?v=1"></script>
+<script src="js/app/08-team-brief-pdf.js?v=2"></script>
+<script src="js/app/09-speed.js?v=2"></script>
+<script src="js/app/10-1rm-exercise-library.js?v=2"></script>
 <script src="js/app/11-program-engine.js?v=1"></script>
-<script src="js/app/12-program-builder.js?v=1"></script>
-<script src="js/app/13-pb-presets-editor.js?v=1"></script>
-<script src="js/app/14-annual-plan.js?v=1"></script>
-<script src="js/app/15-exercise-db.js?v=1"></script>
+<script src="js/app/12-program-builder.js?v=2"></script>
+<script src="js/app/13-pb-presets-editor.js?v=2"></script>
+<script src="js/app/14-annual-plan.js?v=2"></script>
+<script src="js/app/15-exercise-db.js?v=2"></script>
 <script src="js/app/16-data-import.js?v=1"></script>
-<script src="js/app/17-print-pitchers-storage.js?v=1"></script>
+<script src="js/app/17-print-pitchers-storage.js?v=2"></script>
 <script src="js/app/18-calendar-teams.js?v=1"></script>
-<script src="js/app/19-start-ai.js?v=1"></script>
+<script src="js/app/19-start-ai.js?v=2"></script>
 <script src="js/app/20-links-editor-export.js?v=1"></script>
-<script src="js/app/21-rtp-workload.js?v=1"></script>
+<script src="js/app/21-rtp-workload.js?v=2"></script>
 
 </div><!-- /content -->
 </div><!-- /main -->
@@ -3672,43 +3681,42 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
 
 <script src="js/auth.js?v=3"></script>
 <script src="js/training-core.js?v=8"></script>
-<script src="js/load-ratios.js?v=5"></script>
+<script src="js/load-ratios.js?v=6"></script>
 <script src="js/ratio-table.js?v=3"></script>
-<script src="js/coach-loop.js?v=8"></script>
-<script src="js/coach-style.js?v=1"></script>
-<script src="js/speed-intel.js?v=3"></script>
-<script src="js/program-edit.js?v=2"></script>
-<script src="js/program-history.js?v=2"></script>
-<script src="js/annual-link.js?v=1"></script>
-<script src="js/annual-plan.js?v=4"></script>
-<script src="js/annual-groups.js?v=1"></script>
-<script src="js/live-links.js?v=5"></script>
-<script src="js/program-calendar.js?v=3"></script>
+<script src="js/coach-loop.js?v=9"></script>
+<script src="js/coach-style.js?v=2"></script>
+<script src="js/speed-intel.js?v=4"></script>
+<script src="js/program-edit.js?v=3"></script>
+<script src="js/program-history.js?v=3"></script>
+<script src="js/annual-link.js?v=2"></script>
+<script src="js/annual-plan.js?v=5"></script>
+<script src="js/annual-groups.js?v=2"></script>
+<script src="js/live-links.js?v=6"></script>
+<script src="js/program-calendar.js?v=4"></script>
 <script src="js/athlete-profile.js?v=3"></script>
 <script src="js/savant.js?v=3"></script>
-<script src="js/value-added.js?v=4"></script>
+<script src="js/value-added.js?v=5"></script>
 <script src="js/vald-sync.js?v=7"></script>
-<script src="js/jump-profile.js?v=11"></script>
+<script src="js/jump-profile.js?v=12"></script>
 <script src="js/mlb-norms.js?v=1"></script>
 <script src="js/jump-kpi.js?v=6"></script>
 <script src="js/jump-lma.js?v=1"></script>
 <script src="js/data-fixes.js?v=3"></script>
-<script src="js/year-review.js?v=7"></script>
+<script src="js/year-review.js?v=8"></script>
 <script src="js/year-goals.js?v=5"></script>
-<script src="js/athlete-kpi.js?v=5"></script>
+<script src="js/athlete-kpi.js?v=6"></script>
 <script src="js/data-check.js?v=5"></script>
 <script src="js/error-view.js?v=1"></script>
-<script src="js/offseason.js?v=1"></script>
+<script src="js/offseason.js?v=2"></script>
 <script src="js/year-writeup.js?v=3"></script>
 <script src="js/roster.js?v=1"></script>
 <script src="js/srpe.js?v=1"></script>
-<script src="js/ui-refresh.js?v=2"></script>
+<script src="js/ui-refresh.js?v=3"></script>
 <script src="js/throwing-parse.js?v=1"></script>
-<script src="js/throwing.js?v=2"></script>
+<script src="js/throwing.js?v=3"></script>
 <script src="js/kilo-gen.js?v=7"></script>
-<script src="js/method-library.js?v=4"></script>
-<script src="js/program-check.js?v=4"></script>
+<script src="js/method-library.js?v=5"></script>
+<script src="js/program-check.js?v=5"></script>
 <script src="js/plan-timeline.js?v=2"></script>
-<script src="js/my-templates.js?v=1"></script>
 </body>
 </html>
