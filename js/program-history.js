@@ -29,19 +29,16 @@ async function phRecord(db, rowId, st, by, changes, note, athlete, prevState) {
   return h;
 }
 
-// Record every write that goes through the log-safe writer (live edit, re-send, restore)
-(function () {
-  if (typeof peWriteProgram !== 'function') return;
-  var _w = peWriteProgram;
-  peWriteProgram = async function (db, rowId, newSt, opts) {
-    opts = opts || {};
-    var prev = null;
-    try { var h = await phLoad(db, rowId); if (!h.versions.length) { var r = await db.from('athlete_programs').select('pb_state').eq('id', String(rowId)).maybeSingle(); prev = r.data && r.data.pb_state ? (typeof r.data.pb_state === 'string' ? JSON.parse(r.data.pb_state) : r.data.pb_state) : null; } } catch (e) {}
-    var res = await _w.apply(this, arguments);
-    try { await phRecord(db, rowId, res.st, opts.by, res.changes, opts.note, newSt.athlete, prev); } catch (e) { console.warn('[history]', e); }
-    return res;
-  };
-})();
+// Called by peWriteProgram (js/program-edit.js) before every write to a live program:
+// when the program has no history yet, its current cloud copy becomes version 1.
+async function phPrevForFirstVersion(db, rowId) {
+  try {
+    var h = await phLoad(db, rowId);
+    if (h.versions.length) return null;
+    var r = await db.from('athlete_programs').select('pb_state').eq('id', String(rowId)).maybeSingle();
+    return r.data && r.data.pb_state ? (typeof r.data.pb_state === 'string' ? JSON.parse(r.data.pb_state) : r.data.pb_state) : null;
+  } catch (e) { return null; }
+}
 
 // ── History window ──
 function phWhen(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
@@ -114,28 +111,4 @@ async function phRestore(rowId, n) {
   } catch (e) { alert('Restore failed: ' + (e.message || e)); }
 }
 
-// ── Entry points: live bar and the "Edit a live program" card ──
-(function () {
-  if (typeof document === 'undefined') return;
-  if (typeof peRenderBar === 'function') {
-    var _b = peRenderBar;
-    peRenderBar = function () {
-      var x = _b.apply(this, arguments);
-      var bar = document.getElementById('pe-bar');
-      if (PE_LIVE && bar && !document.getElementById('ph-bar-btn')) {
-        var save = document.getElementById('pe-save');
-        if (save) save.insertAdjacentHTML('beforebegin', '<button id="ph-bar-btn" onclick="phOpen(PE_LIVE.rowId)" title="Every version of his program — view or restore" style="padding:8px 12px;background:rgba(255,255,255,.05);border:1px solid var(--border2);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">🕘 History</button>');
-      }
-      return x;
-    };
-  }
-  if (typeof peRenderPicker === 'function') {
-    var _p = peRenderPicker;
-    peRenderPicker = function () {
-      var x = _p.apply(this, arguments);
-      var open = document.querySelector('#pe-picker button[onclick^="peOpenLive"]');
-      if (open && !document.getElementById('ph-pick-btn')) open.insertAdjacentHTML('afterend', '<button id="ph-pick-btn" onclick="phOpen(document.getElementById(\'pe-pick\').value)" title="Versions of this program — view or restore" style="padding:6px 10px;background:rgba(255,255,255,.05);border:1px solid var(--border2);border-radius:6px;color:var(--text2);font-size:11px;cursor:pointer;">🕘</button>');
-      return x;
-    };
-  }
-})();
+// ── Entry points: the 🕘 buttons are drawn by peRenderBar / peRenderPicker (js/program-edit.js) ──

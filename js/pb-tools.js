@@ -176,38 +176,12 @@
       + row('This day · lift sets', dayT, 'sets', '', true) + row('This day · sprint m', dayT, 'sprint', '', false) + row('This day · 95%+ m', dayT, 'fast', '', false)
       + row('Whole week · lift sets', wkT, 'sets', '', true) + row('Whole week · sprint m', wkT, 'sprint', '', false) + row('Whole week · 95%+ m', wkT, 'fast', '', false);
   }
-  if (typeof xwRender === 'function') {
-    var _xr = xwRender;
-    xwRender = function () {
-      var x = _xr.apply(this, arguments);
-      try {
-        var h = document.getElementById('pb-xw'), tb = h && h.querySelector('table');
-        if (tb && XW.on) tb.insertAdjacentHTML('beforeend', totalsHTML(XW.di));
-      } catch (e) { console.warn('[pb totals]', e); }
-      return x;
-    };
-  }
+  Hooks.on('pb:xwRendered', function () {
+    var h = document.getElementById('pb-xw'), tb = h && h.querySelector('table');
+    if (tb && XW.on) tb.insertAdjacentHTML('beforeend', totalsHTML(XW.di));
+  }, 'weekly totals');
 
-  // ── 4. In-Season (2-day) builds 2 lift days ────────────────────────────────
-  if (typeof pbBuild === 'function') {
-    var _b = pbBuild;
-    pbBuild = function () {
-      var sel = document.getElementById('pb-phase'), opt = sel && sel.options[sel.selectedIndex];
-      var two = !!(opt && opt.value === 'inseason' && /2-day/i.test(opt.text));
-      var x = _b.apply(this, arguments);
-      if (two) {
-        weeks().forEach(function (w) {
-          (w.days || []).forEach(function (d) {
-            if (d.day === 'Fri' && d.type === 'lift' && !(d.blocks || []).length) { d.type = 'off'; d.label = 'OFF / Game'; }
-          });
-        });
-        st().inseasonDays = 2;
-        if (typeof pbRenderDayGrid === 'function') pbRenderDayGrid();
-        status('🔨 In-Season 2-day: Mon + Wed lift days');
-      }
-      return x;
-    };
-  }
+  // ── 4. In-Season (2-day) builds 2 lift days — now part of pbBuild (12-program-builder) ──
 
   // ── 5. Fit the screen ──────────────────────────────────────────────────────
   if (!document.getElementById('pbt-css')) {
@@ -226,7 +200,7 @@
   var VIEW_KEY = 'mw_draft_preview';   // not cubs_sc_* — the dashboard compresses and cloud-syncs those keys
   function nextMonday() { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return typeof TC !== 'undefined' && TC.localISO ? TC.localISO(d) : d.toISOString().slice(0, 10); }
   function prepped(ath, loc, start) {
-    var p = prepareForAthlete(st(), ath, { location: loc });
+    var p = prepareForAthlete(st(), ath, { location: loc, startDate: start });
     var s = p.st; s.athlete = ath; s.startDate = start;
     var no1rm = {};
     (s.weekData || []).forEach(function (w) { (w.days || []).forEach(function (d) { (d.blocks || []).forEach(function (b) { (b.exercises || []).forEach(function (e) {
@@ -276,36 +250,9 @@
       window.open('program.html?draft=1&preview=1', '_blank');
     };
   };
-  function addViewButton() {
-    if (document.getElementById('pbt-view-btn')) return;
-    var send = Array.prototype.find.call(document.querySelectorAll('button[onclick]'), function (b) { return b.getAttribute('onclick') === 'pbAssignAndPush()'; });
-    if (!send) return;
-    var b = document.createElement('button');
-    b.id = 'pbt-view-btn'; b.textContent = '👁 View as athlete';
-    b.title = 'See his page with this program — his lbs, swaps and RTP limits — before you send';
-    b.setAttribute('onclick', 'pbViewAsAthlete()');
-    b.style.cssText = 'width:100%;padding:8px;background:rgba(96,165,250,0.12);border:1px solid rgba(96,165,250,0.4);border-radius:7px;color:#93c5fd;font-size:11.5px;font-weight:700;cursor:pointer;';
-    send.parentNode.insertBefore(b, send.nextSibling);
-  }
-
-  // ── Hooks ──────────────────────────────────────────────────────────────────
-  if (typeof pbRenderDayGrid === 'function') {
-    var _g = pbRenderDayGrid;
-    pbRenderDayGrid = function () { var x = _g.apply(this, arguments); try { record(); } catch (e) {} return x; };
-  }
-  if (typeof pbOpenDay === 'function') {
-    var _o = pbOpenDay;
-    pbOpenDay = function () { var x = _o.apply(this, arguments); try { record(); } catch (e) {} return x; };
-  }
-  if (typeof pbRenderWeekTabs === 'function') {
-    var _t = pbRenderWeekTabs;
-    pbRenderWeekTabs = function () { var x = _t.apply(this, arguments); try { buttons(); } catch (e) {} return x; };
-  }
-  // The week tabs can draw before these scripts load (or not at all after a reload) — keep them filled in
-  function ensureTabs() {
-    var t = document.getElementById('pb-week-tabs');
-    if (t && t.offsetParent && weeks().length && !t.querySelector('button[onclick^="pbSelectWeek"]') && typeof pbRenderWeekTabs === 'function') pbRenderWeekTabs();
-  }
-  record(); buttons(); addViewButton(); ensureTabs();
-  setInterval(function () { addViewButton(); ensureTabs(); }, 1000);
+  // ── Hooks — the 👁 Preview as athlete button is in index.html ─────────────
+  Hooks.on('pb:dayGrid', record, 'undo · record');
+  Hooks.on('pb:dayOpened', record, 'undo · record');
+  Hooks.on('pb:weekTabs', buttons, 'undo · buttons');
+  record(); buttons();
 })();

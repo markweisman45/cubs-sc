@@ -57,6 +57,11 @@ function mtDays(t) { return t.days || ((t.pbState.weekData[0] || { days: [] }).d
 // athlete: name, '(Sandbox)' or null (= whoever the builder has selected)
 // opts.weeks: fit to a block length — repeats the template's weeks to fill, or cuts it short
 function mtLoadIntoBuilder(t, athlete, opts) {
+  var r = mtLoadIntoBuilderCore(t, athlete, opts);
+  Hooks.emit('pb:loaded', 'template');
+  return r;
+}
+function mtLoadIntoBuilderCore(t, athlete, opts) {
   opts = opts || {};
   if (!t || !t.pbState || !(t.pbState.weekData || []).length) { if (typeof showStatus === 'function') showStatus('⚠️ Template has no weeks'); return; }
   if (!athlete) athlete = (typeof pbMode !== 'undefined' && pbMode === 'sandbox') ? '(Sandbox)' : ((document.getElementById('pb-athlete') || {}).value || (typeof currentPlayer !== 'undefined' ? currentPlayer : '(Sandbox)'));
@@ -242,22 +247,9 @@ setTimeout(function () {
 }, 8000);
 
 // ── Your built-in phase templates (Intensification / Realization / In-Season / Deload) ──
-// loadPhaseTemplates() writes them into drafts; capture them once without touching your drafts
 function mtBuiltinPhases() {
-  if (MT.builtin) return MT.builtin;
-  MT.builtin = [];
-  if (typeof loadPhaseTemplates !== 'function' || typeof pbDrafts === 'undefined') return MT.builtin;
-  var keep = pbDrafts, ls = null, rs = window.renderPBDrafts, ss = window.showStatus, cf = window.confirm;
-  try { ls = localStorage.getItem(PB_DRAFTS_KEY); } catch (e) {}
-  try {
-    pbDrafts = []; window.renderPBDrafts = function () {}; window.showStatus = function () {}; window.confirm = function () { return true; };
-    loadPhaseTemplates();
-    MT.builtin = pbDrafts.map(function (d, i) { return { key: 'bi:' + i, name: d.name, pbState: d.pbState }; });
-  } catch (e) { console.error(e); }
-  finally {
-    pbDrafts = keep; window.renderPBDrafts = rs; window.showStatus = ss; window.confirm = cf;
-    try { if (ls === null) localStorage.removeItem(PB_DRAFTS_KEY); else localStorage.setItem(PB_DRAFTS_KEY, ls); } catch (e) {}
-  }
+  // Newest-first, as they used to appear in Saved Drafts — keys bi:0…3 are stored in Annual Plan blocks, so the order must not change
+  if (!MT.builtin) MT.builtin = buildPhaseTemplates().reverse().map(function (t, i) { return { key: 'bi:' + i, name: t.name, pbState: t.pbState }; });
   return MT.builtin;
 }
 
@@ -296,7 +288,7 @@ function pbStartTab(tab) {
     b.style.background = on ? 'rgba(99,102,241,0.85)' : 'transparent';
     b.style.color = on ? '#fff' : 'var(--text3)';
   });
-  try { localStorage.setItem('mt_start_tab', tab); } catch (e) {}
+  lsSave('mt_start_tab', tab);
   if (tab === 'saved' && typeof renderPBDrafts === 'function') renderPBDrafts();
   if (tab === 'tpl') mtRenderRecent();
 }
@@ -304,7 +296,7 @@ function mtRecent() { try { return JSON.parse(localStorage.getItem('mt_recent_v1
 function mtPushRecent(it) {
   var r = mtRecent().filter(function (x) { return x.key !== it.key; });
   r.unshift({ key: it.key, name: it.name, weeks: it.weeks, days: it.days });
-  try { localStorage.setItem('mt_recent_v1', JSON.stringify(r.slice(0, 5))); } catch (e) {}
+  lsSave('mt_recent_v1', JSON.stringify(r.slice(0, 5)));
 }
 function mtRenderRecent() {
   var host = document.getElementById('pb-tpl-recent'); if (!host) return;
@@ -510,14 +502,9 @@ function mtApplyPlan(p, rows, pitcher) {
 // ── Hooks ────────────────────────────────────────────────────────────────────
 (function () {
   // "Start Program for This Block" → load the block's phase template, sized to the block
-  if (typeof annualStartProgramForBlock === 'function') {
-    var _s = annualStartProgramForBlock;
-    annualStartProgramForBlock = function (blockId) {
-      var plan = typeof ANNUAL_PLANS !== 'undefined' ? ANNUAL_PLANS[annualPlanKey()] : null;
-      var b = plan && plan.blocks.find(function (x) { return x.id === blockId; });
-      var ath = (document.getElementById('annual-athlete') || {}).value || '';
-      var r = _s.apply(this, arguments);
-      // Close the Edit Block modal (the original's selector misses it once the browser normalizes the style)
+  Hooks.on('annual:start', function (ctx) {
+      var b = ctx.block, ath = ctx.athlete;
+      // Close the Edit Block modal (the core's selector misses it once the browser normalizes the style)
       var ab = document.getElementById('ab-save'); if (ab) { var ov = ab.closest('div[style*="fixed"]'); if (ov) ov.remove(); }
       if (b && b.tplKey) {
         mtEnsure(function () {
@@ -529,9 +516,7 @@ function mtApplyPlan(p, rows, pitcher) {
           }, 250);
         });
       }
-      return r;
-    };
-  }
+  }, 'annual block · load template');
   // Block modal: show which template the button will load
   if (typeof annualEditBlock === 'function') {
     var _e = annualEditBlock;
@@ -578,25 +563,11 @@ function mtApplyPlan(p, rows, pitcher) {
         + '<button onclick="pbExpandSetup();pbStartTab(\'saved\')" style="padding:8px 14px;background:rgba(255,255,255,0.05);border:1px solid var(--border2);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">📂 Saved</button></div></div>'
       : 'Pick a day above to program it.';
   }
-  if (typeof pbRenderDayGrid === 'function') {
-    var _dg = pbRenderDayGrid;
-    pbRenderDayGrid = function () { var r = _dg.apply(this, arguments); try { mtEmptyHint(); } catch (e) {} return r; };
-  }
+  Hooks.on('pb:dayGrid', mtEmptyHint, 'empty hint');
   setTimeout(mtEmptyHint, 0);
 
-  // ✏️ Edit a live program sits below Save & Send — it's a separate job from starting a program
-  if (typeof peRenderPicker === 'function') {
-    var _pp = peRenderPicker;
-    peRenderPicker = function () {
-      var r = _pp.apply(this, arguments);
-      try {
-        var host = document.getElementById('pe-picker'), save = document.getElementById('pb-program-name'), card = save && save.closest('.card');
-        if (host && card && card.nextElementSibling !== host) card.parentNode.insertBefore(host, card.nextSibling);
-      } catch (e) {}
-      return r;
-    };
-    try { peRenderPicker(); } catch (e) {}
-  }
+  // ✏️ Edit a live program: its card is in index.html, below Save & Send
+  try { peRenderPicker(); } catch (e) {}
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -887,7 +858,11 @@ function mtMethod(id) { for (var i = 0; i < MT_METHODS.length; i++) if (MT_METHO
 // ── Per-athlete stores ──
 var MT_TA_KEY = 'cubs_sc_training_age_v1', MT_SP_KEY = 'cubs_sc_speed_profile_v1';
 function mtStoreGet(k, name) { try { var o = JSON.parse(localStorage.getItem(k) || '{}'); return o[name]; } catch (e) { return null; } }
-function mtStoreSet(k, name, v) { try { var o = JSON.parse(localStorage.getItem(k) || '{}'); if (v === '' || v == null) delete o[name]; else o[name] = v; localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
+function mtStoreSet(k, name, v) {
+  var o = {}; try { o = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) {}
+  if (v === '' || v == null) delete o[name]; else o[name] = v;
+  lsSave(k, JSON.stringify(o), k === MT_TA_KEY ? 'training age' : 'speed profile');
+}
 function mtTrainingAge(name) { var v = mtStoreGet(MT_TA_KEY, name); return v == null ? null : +v; }
 function mtSetTrainingAge(name, v) { mtStoreSet(MT_TA_KEY, name, v === '' ? '' : +v); }
 function mtSpeedProfile(name) { return mtStoreGet(MT_SP_KEY, name) || {}; }
@@ -969,7 +944,15 @@ function mtMethodWarnings(ex) {
 
 // ── Pickers ──
 var MT_PICK_SRC_KEY = 'cubs_sc_method_src_v1';
+// ctx.week = the week being edited when the method was picked
 function mtApplyMethod(bi, ei, id) {
+  var ctx = { week: typeof PB_ACTIVE_DAY !== 'undefined' && PB_ACTIVE_DAY ? PB_ACTIVE_DAY.weekIdx : null, bi: bi, ei: ei, id: id };
+  Hooks.emit('pb:beforeMethod', ctx);
+  var r = mtApplyMethodCore(bi, ei, id);
+  Hooks.emit('pb:method', ctx);
+  return r;
+}
+function mtApplyMethodCore(bi, ei, id) {
   var ex = mtCurEx(bi, ei); if (!ex) return;
   if (ex.type === 'speed') {
     var s = mtSpeedPreset(id); if (!s) return;
@@ -999,6 +982,11 @@ function mtSel(id, label, opts, cur) {
     + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(cur == null ? '' : cur) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
 }
 function mtMethodMenu(bi, ei) {
+  var r = mtMethodMenuCore(bi, ei);
+  Hooks.emit('pb:methodMenu', bi, ei);
+  return r;
+}
+function mtMethodMenuCore(bi, ei) {
   var ex = mtCurEx(bi, ei); if (!ex) return;
   var speed = ex.type === 'speed', who = mtAthleteName();
   var list = speed ? MT_SPEED : MT_METHODS, sources = speed ? MT_SPEED_SOURCES : MT_SOURCES;
@@ -1117,15 +1105,11 @@ function mtDecorateDay() {
     }
   }
 }
-(function () {
-  if (typeof pbOpenDay !== 'function') return;
-  var _od = pbOpenDay;
-  pbOpenDay = function () { var r = _od.apply(this, arguments); try { mtDecorateDay(); } catch (e) { console.error(e); } return r; };
-})();
+Hooks.on('pb:dayOpened', function () { mtDecorateDay(); }, 'day checks');
 
 // ── ▦ Day across weeks + method scope + progression re-apply (js/pb-weeks.js) ──
 (function () {
   if (typeof xwToggle === 'function') return;
-  var s = document.createElement('script'); s.src = 'js/pb-weeks.js?v=1';
+  var s = document.createElement('script'); s.src = 'js/pb-weeks.js?v=2';
   document.head.appendChild(s);
 })();

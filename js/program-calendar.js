@@ -42,22 +42,8 @@ function pcalBuild() {
     return ev;
   };
   // Re-draw the calendar when live programs (re)load
-  if (typeof loadProgramRows === 'function') {
-    var _l = loadProgramRows;
-    loadProgramRows = function () {
-      var pr = _l.apply(this, arguments);
-      Promise.resolve(pr).then(function () { try { if (typeof currentPage !== 'undefined' && currentPage === 'calendar' && typeof renderCalendar === 'function') renderCalendar(); } catch (e) {} });
-      return pr;
-    };
-  }
-  if (typeof switchTab === 'function') {
-    var _s = switchTab;
-    switchTab = function (page) {
-      var r = _s.apply(this, arguments);
-      if (page === 'calendar' && typeof PROGRAM_ROWS !== 'undefined' && !PROGRAM_ROWS.length && typeof loadProgramRows === 'function') loadProgramRows();
-      return r;
-    };
-  }
+  Hooks.on('programs:rowsLoaded', function () { if (typeof currentPage !== 'undefined' && currentPage === 'calendar') renderCalendar(); }, 'calendar · redraw');
+  Hooks.on('nav:tab', function (page) { if (page === 'calendar' && typeof PROGRAM_ROWS !== 'undefined' && !PROGRAM_ROWS.length) loadProgramRows(); }, 'calendar · load programs');
 })();
 
 // Day-detail card for a program day
@@ -178,8 +164,5 @@ function pcalAddWorkout(dk) {
     var _rc = renderCalendar;
     renderCalendar = function () { var r = _rc.apply(this, arguments); if (active()) renderPlayerCalendar(); return r; };
   }
-  if (typeof loadProgramRows === 'function') {
-    var _l2 = loadProgramRows;
-    loadProgramRows = function () { var pr = _l2.apply(this, arguments); Promise.resolve(pr).then(function () { if (active()) renderPlayerCalendar(); }); return pr; };
-  }
+  Hooks.on('programs:rowsLoaded', function () { if (active()) renderPlayerCalendar(); }, 'player calendar · redraw');
 })();

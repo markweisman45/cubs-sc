@@ -127,10 +127,7 @@
     if (typeof pbRenderDayGrid === 'function') pbRenderDayGrid();
     if (typeof pbOpenDay === 'function') pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
   };
-  if (typeof pbLoadHint === 'function') {
-    var _lh = pbLoadHint;
-    pbLoadHint = function (ex) { var h = _lh.apply(this, arguments) || ''; try { return methodStrip(ex) + h; } catch (e) { return h; } };
-  }
+  window.pcMethodStrip = methodStrip;   // drawn under each lift row by pbLoadHint (13-pb-presets-editor)
 
   // ── Program Check ─────────────────────────────────────────────────────────
   // Straight-set tempo that brings TUT inside [lo, hi] — keeps an explosive concentric
@@ -382,44 +379,14 @@
   window.pcSendAnyway = function () { pcClose(); PC.sending = false; if (PC.onSend) PC.onSend(); };
   window.pcScan = pcScan;
 
-  // Runs before "Save & Send" — only stops you when something needs fixing
-  if (typeof pbAssignAndPush === 'function') {
-    var _send = pbAssignAndPush;
-    pbAssignAndPush = function () {
-      var self = this, args = arguments;
-      PC.onSend = function () { return _send.apply(self, args); };
-      try {
-        var L = typeof PB_STATE !== 'undefined' && PB_STATE && PB_STATE.weekData ? pcScan(PB_STATE) : [];
-        if (L.some(function (i) { return i.lvl === 'red'; })) { PC.list = L; PC.sending = true; pcModal(true); return; }
-      } catch (e) { console.warn('[program-check]', e); }
-      return PC.onSend();
-    };
-  }
-  // Button next to Save & Send
-  function addButton() {
-    if (document.getElementById('pc-btn')) return;
-    var send = Array.prototype.find.call(document.querySelectorAll('button[onclick]'), function (b) { return b.getAttribute('onclick') === 'pbAssignAndPush()'; });
-    if (!send) return;
-    var b = document.createElement('button');
-    b.id = 'pc-btn'; b.textContent = '✓ Program Check';
-    b.title = 'Pairs, stacked lifts, tempo × reps (TUT) and set schemes — with one-click fixes';
-    b.setAttribute('onclick', 'pcOpen(false)');
-    b.style.cssText = 'width:100%;padding:8px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);border-radius:7px;color:#86efac;font-size:11.5px;font-weight:700;cursor:pointer;';
-    send.parentNode.insertBefore(b, send);
-  }
-  // "🔄 Insert deload week" next to the week actions (Apply to all weeks / More)
-  function addDeloadButton() {
-    if (document.getElementById('pc-deload-btn')) return;
-    var anchor = Array.prototype.find.call(document.querySelectorAll('button[onclick]'), function (b) { return b.getAttribute('onclick') === 'pbApplyToAllWeeks()'; });
-    if (!anchor) return;
-    var b = document.createElement('button');
-    b.id = 'pc-deload-btn'; b.textContent = '🔄 Insert deload week';
-    b.title = 'Adds a deload copy of the selected week right after it — ~40% fewer sets, −10% load, no supra-max or combo eccentrics';
-    b.setAttribute('onclick', 'pcInsertDeload()');
-    b.style.cssText = 'padding:6px 12px;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.4);border-radius:6px;color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;';
-    anchor.parentNode.insertBefore(b, anchor);
-  }
-  // The builder can render after sign-in — keep checking until the Send button exists
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { addButton(); addDeloadButton(); }); else { addButton(); addDeloadButton(); }
-  setInterval(function () { addButton(); addDeloadButton(); }, 2000);
+  // Runs first on "Send to athlete" — only stops you when something needs fixing.
+  // The ✓ Program Check and 🔄 Insert deload week buttons are in index.html.
+  Hooks.gate('pb:send', function (next) {
+    PC.onSend = next;
+    try {
+      var L = typeof PB_STATE !== 'undefined' && PB_STATE && PB_STATE.weekData ? pcScan(PB_STATE) : [];
+      if (L.some(function (i) { return i.lvl === 'red'; })) { PC.list = L; PC.sending = true; pcModal(true); return; }
+    } catch (e) { console.warn('[program-check]', e); }
+    return next();
+  }, 10, 'program check');
 })();

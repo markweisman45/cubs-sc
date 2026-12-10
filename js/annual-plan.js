@@ -30,7 +30,7 @@ var AP_SQ = (function () {
   try { (JSON.parse(localStorage.getItem(AP_SQ_KEY) || '[]') || []).forEach(function (q) { if (q && q.key && !list.some(function (x) { return x.key === q.key; })) list.push(q); }); } catch (e) {}
   return list;
 })();
-function apSaveSQ() { try { localStorage.setItem(AP_SQ_KEY, JSON.stringify(AP_SQ.filter(function (q) { return !AP_SQ_DEFAULT.some(function (d) { return d.key === q.key; }); }))); } catch (e) {} }
+function apSaveSQ() { lsSave(AP_SQ_KEY, JSON.stringify(AP_SQ.filter(function (q) { return !AP_SQ_DEFAULT.some(function (d) { return d.key === q.key; }); })), 'annual plan sequences'); }
 function apSQ(key) { return AP_SQ.find(function (q) { return q.key === key; }) || null; }
 // A block's qualities: what was picked, else its phase type's quality band
 function apBlockSQ(b) {

@@ -25,7 +25,7 @@ function yrStats(a) {
 function yrOrd(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 function yrPctCol(p) { return p == null ? 'var(--text3)' : p >= 75 ? '#22c55e' : p <= 25 ? '#f87171' : '#cbd5e1'; }
 function yrStore() { try { return JSON.parse(localStorage.getItem(YR_KEY) || '{}'); } catch (e) { return {}; } }
-function yrSaveStore(o) { try { localStorage.setItem(YR_KEY, JSON.stringify(o)); } catch (e) {} if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800); }
+function yrSaveStore(o) { lsSave(YR_KEY, JSON.stringify(o), 'Year in Review notes'); if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800); }
 
 // ── Public MLB data: games, PA, SB/CS by season + IL stints ──────────────────
 async function yrMLB(id) {
@@ -307,6 +307,6 @@ async function renderYearInReview() {
     var el = document.getElementById('dash-review');
     if (el && el.classList.contains('active') && typeof currentPlayer !== 'undefined' && currentPlayer) renderYearInReview();
   };
-  if (typeof switchTab === 'function') { var _st = switchTab; switchTab = function (page) { var x = _st.apply(this, arguments); if (page === 'dashboard') setTimeout(draw, 0); return x; }; }
+  Hooks.on('nav:tab', function (page) { if (page === 'dashboard') setTimeout(draw, 0); }, 'year in review · draw');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(draw, 0); }); else setTimeout(draw, 0);
 })();

@@ -182,7 +182,7 @@ function loadRatioOverrides() {
   return JSON.parse(JSON.stringify(_lrOv));
 }
 function saveLoadRatioOverrides(ov) {
-  try { localStorage.setItem(LOAD_RATIO_OVERRIDES_KEY, JSON.stringify(ov || {})); } catch (e) {}
+  lsSave(LOAD_RATIO_OVERRIDES_KEY, JSON.stringify(ov || {}), 'load ratios');
 }
 
 // The [parent, ratio] rule for an exercise, or null. Coach overrides win.

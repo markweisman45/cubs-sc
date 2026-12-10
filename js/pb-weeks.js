@@ -91,6 +91,11 @@ function xwInput(wi, bi, ei, field, val, w, ph) {
 }
 
 function xwRender() {
+  var r = xwRenderCore();
+  Hooks.emit('pb:xwRendered');
+  return r;
+}
+function xwRenderCore() {
   var h = xwHost(); if (!h || !XW.on) return;
   var W = xwWeeks();
   if (!W.length) { h.innerHTML = '<div class="card" style="padding:14px;color:var(--text3);font-size:12px;">Build or load a program first.</div>'; return; }
@@ -323,107 +328,54 @@ function xwPropagate(bi, ei) {
   return n;
 }
 
-// ── Hooks ────────────────────────────────────────────────────────────────────
+// ── Hooks (js/app/00-hooks.js) ───────────────────────────────────────────────
 (function () {
-  // Week tabs: always render; add the ▦ toggle
-  if (typeof pbRenderWeekTabs === 'function') {
-    var _t = pbRenderWeekTabs;
-    pbRenderWeekTabs = function () {
-      var x = _t.apply(this, arguments);
-      var t = document.getElementById('pb-week-tabs');
-      if (t && xwWeeks().length && !document.getElementById('xw-toggle')) {
-        t.insertAdjacentHTML('afterbegin', '<button id="xw-toggle" onclick="xwToggle()" title="See one day across every week" style="padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;margin-right:6px;border:1px solid ' + (XW.on ? '#a78bfa' : 'rgba(167,139,250,0.4)') + ';background:' + (XW.on ? '#a78bfa' : 'rgba(167,139,250,0.12)') + ';color:#fff;">▦ ' + (XW.on ? 'Week view' : 'Day across weeks') + '</button>');
-      }
-      return x;
-    };
-  }
-  if (typeof pbRenderDayGrid === 'function') {
-    var _g = pbRenderDayGrid;
-    pbRenderDayGrid = function () {
-      var x = _g.apply(this, arguments);
-      try {
-        var t = document.getElementById('pb-week-tabs');
-        if (t && xwWeeks().length && !t.innerHTML.trim()) pbRenderWeekTabs();
-        if (!xwWeeks().length && XW.on) { XW.on = false; var h = document.getElementById('pb-xw'); if (h) h.innerHTML = ''; }
-      } catch (e) {}
-      return x;
-    };
-  }
+  // Week tabs: add the ▦ toggle
+  Hooks.on('pb:weekTabs', function () {
+    var t = document.getElementById('pb-week-tabs');
+    if (t && xwWeeks().length && !document.getElementById('xw-toggle')) {
+      t.insertAdjacentHTML('afterbegin', '<button id="xw-toggle" onclick="xwToggle()" title="See one day across every week" style="padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;margin-right:6px;border:1px solid ' + (XW.on ? '#a78bfa' : 'rgba(167,139,250,0.4)') + ';background:' + (XW.on ? '#a78bfa' : 'rgba(167,139,250,0.12)') + ';color:#fff;">▦ ' + (XW.on ? 'Week view' : 'Day across weeks') + '</button>');
+    }
+  }, 'day across weeks · toggle');
+  // Day grid: week tabs always drawn when there are weeks; leave the view when the program is cleared
+  Hooks.on('pb:dayGrid', function () {
+    var t = document.getElementById('pb-week-tabs');
+    if (t && xwWeeks().length && !t.innerHTML.trim()) pbRenderWeekTabs();
+    if (!xwWeeks().length && XW.on) { XW.on = false; var h = document.getElementById('pb-xw'); if (h) h.innerHTML = ''; }
+  }, 'day across weeks · tabs');
   // In the across-weeks view, clicking a day card picks that day
-  if (typeof pbOpenDay === 'function') {
-    var _o = pbOpenDay;
-    pbOpenDay = function (wi, di) {
-      var x = _o.apply(this, arguments);
-      if (XW.on) { var ed = document.getElementById('pb-session-editor'); if (ed) ed.style.display = 'none'; XW.di = di; xwRender(); }
-      return x;
-    };
-  }
-  // Methods: apply to the chosen weeks, then refresh this view
-  if (typeof mtApplyMethod === 'function') {
-    var _a = mtApplyMethod;
-    mtApplyMethod = function (bi, ei, id) {
-      var cw = PB_ACTIVE_DAY && PB_ACTIVE_DAY.weekIdx;
-      var x = _a.apply(this, arguments);
-      try {
-        if (PB_ACTIVE_DAY && PB_ACTIVE_DAY.weekIdx !== cw) PB_ACTIVE_DAY.weekIdx = cw;
-        var n = xwPropagate(bi, ei);
-        if (typeof pbRenderDayGrid === 'function') pbRenderDayGrid();
-        if (!XW.on && PB_ACTIVE_DAY) pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
-        if (XW.on) xwRender();
-        if (n && typeof showStatus === 'function') showStatus('🧪 Method applied to Week ' + (cw + 1) + ' + ' + n + ' more week' + (n === 1 ? '' : 's'));
-      } catch (e) { console.warn('[xw method]', e); }
-      return x;
-    };
-  }
-  if (typeof mtMethodMenu === 'function') {
-    var _m = mtMethodMenu;
-    mtMethodMenu = function () {
-      var x = _m.apply(this, arguments);
-      try {
-        var mo = document.getElementById('mt-method-modal'), body = mo && mo.querySelector('.mt-body');
-        if (body && xwWeeks().length > 1) {
-          var s = xwScope(), cw = (PB_ACTIVE_DAY || {}).weekIdx || 0;
-          var opt = function (v, l) { return '<label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;"><input type="radio" name="xw-scope" value="' + v + '"' + (s === v ? ' checked' : '') + ' style="accent-color:#f59e0b;">' + l + '</label>'; };
-          body.insertAdjacentHTML('afterbegin', '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--text2);padding:8px 10px;margin-bottom:10px;border-radius:8px;background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.3);">'
-            + '<b style="color:#fbbf24;">Apply to</b>' + opt('week', 'Week ' + (cw + 1) + ' only') + opt('forward', 'Week ' + (cw + 1) + ' and later') + opt('all', 'Every week') + '</div>');
-          body.querySelectorAll('input[name="xw-scope"]').forEach(function (r) { r.onchange = function () { try { localStorage.setItem(XW.scopeKey, r.value); } catch (e) {} }; });
-        }
-      } catch (e) { console.warn('[xw scope]', e); }
-      return x;
-    };
-  }
-  // Copying days / weeks: a method row keeps its method (wave + deload only); loads over 100% aren't capped
-  if (typeof _pbScaleEx === 'function') {
-    var _s = _pbScaleEx;
-    _pbScaleEx = function (ex, mSrc, mDst) {
-      if (ex && ex.method) { if ((mDst.label || '').indexOf('Deload') >= 0 && /^\d+$/.test(String(ex.sets || ''))) ex.sets = String(Math.max(1, Math.round(parseInt(ex.sets) * 0.6))); return ex; }
-      if (ex && /%/.test(String(ex.load || ''))) { var v = parseFloat((String(ex.load).match(/(\d+(?:\.\d+)?)/) || [])[1]); if (v > 100) return xwScale(ex, mSrc, mDst); }
-      return _s.apply(this, arguments);
-    };
-  }
+  Hooks.on('pb:dayOpened', function (wi, di) {
+    if (XW.on) { var ed = document.getElementById('pb-session-editor'); if (ed) ed.style.display = 'none'; XW.di = di; xwRender(); }
+  }, 'day across weeks · pick day');
+  // Methods: apply to the chosen weeks (scope picked in the method menu), then refresh this view
+  Hooks.on('pb:method', function (ctx) {
+    var cw = ctx.week;
+    if (PB_ACTIVE_DAY && PB_ACTIVE_DAY.weekIdx !== cw) PB_ACTIVE_DAY.weekIdx = cw;
+    var n = xwPropagate(ctx.bi, ctx.ei);
+    pbRenderDayGrid();
+    if (!XW.on && PB_ACTIVE_DAY) pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
+    if (XW.on) xwRender();
+    if (n && typeof showStatus === 'function') showStatus('🧪 Method applied to Week ' + (cw + 1) + ' + ' + n + ' more week' + (n === 1 ? '' : 's'));
+  }, 'method scope · apply');
+  Hooks.on('pb:methodMenu', function () {
+    var mo = document.getElementById('mt-method-modal'), body = mo && mo.querySelector('.mt-body');
+    if (!body || xwWeeks().length <= 1) return;
+    var s = xwScope(), cw = (PB_ACTIVE_DAY || {}).weekIdx || 0;
+    var opt = function (v, l) { return '<label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;"><input type="radio" name="xw-scope" value="' + v + '"' + (s === v ? ' checked' : '') + ' style="accent-color:#f59e0b;">' + l + '</label>'; };
+    body.insertAdjacentHTML('afterbegin', '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--text2);padding:8px 10px;margin-bottom:10px;border-radius:8px;background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.3);">'
+      + '<b style="color:#fbbf24;">Apply to</b>' + opt('week', 'Week ' + (cw + 1) + ' only') + opt('forward', 'Week ' + (cw + 1) + ' and later') + opt('all', 'Every week') + '</div>');
+    body.querySelectorAll('input[name="xw-scope"]').forEach(function (r) { r.onchange = function () { lsSave(XW.scopeKey, r.value, 'method scope'); }; });
+  }, 'method scope · menu');
   // After copying a day / week to the other weeks, step wave methods again (the copy flattens them)
-  [['pbApplyDayToAllWeeks', 'day'], ['pbApplyToAllWeeks', 'all']].forEach(function (p) {
-    if (typeof window[p[0]] !== 'function') return;
-    var f = window[p[0]];
-    window[p[0]] = function () {
-      var di = PB_ACTIVE_DAY ? PB_ACTIVE_DAY.dayIdx : null;
-      var x = f.apply(this, arguments);
-      try { xwRewave(p[1] === 'day' && di != null ? [di] : xwDays().map(function (d) { return d.di; })); if (XW.on) xwRender(); } catch (e) { console.warn('[xw rewave]', e); }
-      return x;
-    };
-  });
-  // Leaving / loading a program: keep the view in sync
-  ['pbBuild', 'mtLoadIntoBuilder'].forEach(function (fn) {
-    if (typeof window[fn] !== 'function') return;
-    var f = window[fn];
-    window[fn] = function () { var x = f.apply(this, arguments); try { if (XW.on) { XW.di = null; xwRender(); } } catch (e) {} return x; };
-  });
+  Hooks.on('pb:copiedToWeeks', function (dayIdxs) { xwRewave(dayIdxs); if (XW.on) xwRender(); }, 'wave methods · rewave');
+  // Building / loading a program: keep the view in sync
+  Hooks.on('pb:loaded', function () { if (XW.on) { XW.di = null; xwRender(); } }, 'day across weeks · reset');
   try { if (xwWeeks().length) pbRenderWeekTabs(); } catch (e) {}
 })();
 
 // ── Undo, week-to-week checks, weekly totals, View as athlete (js/pb-tools.js) ──
 (function () {
   if (typeof pbUndo === 'function') return;
-  var s = document.createElement('script'); s.src = 'js/pb-tools.js?v=1';
+  var s = document.createElement('script'); s.src = 'js/pb-tools.js?v=2';
   document.head.appendChild(s);
 })();

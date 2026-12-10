@@ -451,10 +451,7 @@ async function siPushSummaries(manual) {
     var _b = renderBriefCheckins;
     renderBriefCheckins = function () { try { renderBriefSpeed(); } catch (e) { console.warn('[speed-intel brief]', e); } return _b.apply(this, arguments); };
   }
-  if (typeof pbCheckRules === 'function') {
-    var _p = pbCheckRules;
-    pbCheckRules = function (state) { var out = _p.apply(this, arguments); try { out = out.concat(siPbAdvice(state)); } catch (e) {} return out; };
-  }
+  // siPbAdvice is added to the builder checks by pbCheckRules (js/coach-loop.js)
   // Keep athlete pages current: once per dashboard load, after program rows arrive
   setTimeout(function () { siPushSummaries(false); }, 15000);
   var he = document.getElementById('dash-heruns');

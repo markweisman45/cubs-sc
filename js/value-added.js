@@ -250,8 +250,5 @@ function vaProfileHTML(name) {
       return w;
     };
   }
-  if (typeof switchTab === 'function') {
-    var _s = switchTab;
-    switchTab = function (page) { var x = _s.apply(this, arguments); if (page === 'value') renderValueAdded(); return x; };
-  }
+  Hooks.on('nav:tab', function (page) { if (page === 'value') renderValueAdded(); }, 'value added · render');
 })();

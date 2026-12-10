@@ -39,6 +39,7 @@ async function loadProgramRows() {
       updateInboxBadge();
     } catch (e) { console.warn('[loadProgramRows]', e); }
     finally { _progRowsLoading = null; }
+    Hooks.emit('programs:rowsLoaded');   // calendar, inbox, live links, profiles refresh from PROGRAM_ROWS
   })();
   return _progRowsLoading;
 }
@@ -119,7 +120,7 @@ function wlAutoLiftLogs(name) {
 var EQUIP_KEY = 'cubs_sc_equipment_v1';
 var EQUIP = {};
 try { EQUIP = JSON.parse(localStorage.getItem(EQUIP_KEY) || '{}'); } catch (e) {}
-function saveEquip() { try { localStorage.setItem(EQUIP_KEY, JSON.stringify(EQUIP)); } catch (e) {} if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000); }
+function saveEquip() { lsSave(EQUIP_KEY, JSON.stringify(EQUIP), 'equipment'); if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000); }
 var EQUIP_LIST = [
   ['barbell', 'Barbell + rack'], ['trapbar', 'Trap bar'], ['safetybar', 'Safety squat bar'], ['db', 'Dumbbells'], ['kb', 'Kettlebells'],
   ['bench', 'Bench'], ['cable', 'Cable / functional trainer'], ['bands', 'Bands'], ['pullup', 'Pull-up bar'], ['landmine', 'Landmine'],
@@ -138,16 +139,25 @@ var LOCATION_DEFAULTS = {
 };
 var LOCATIONS = {};
 try { LOCATIONS = JSON.parse(localStorage.getItem(LOCATION_KEY) || '{}') || {}; } catch (e) { LOCATIONS = {}; }
-function saveLocations() { try { localStorage.setItem(LOCATION_KEY, JSON.stringify(LOCATIONS)); } catch (e) {} if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000); }
+function saveLocations() { lsSave(LOCATION_KEY, JSON.stringify(LOCATIONS), 'training locations'); if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000); }
 function _freshJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; } catch (e) { return fallback; } }
 function locationInfo(id) { var d = LOCATION_DEFAULTS[id]; if (!d) return null; LOCATIONS = _freshJSON(LOCATION_KEY, LOCATIONS); var o = LOCATIONS[id]; return { id: id, label: d.label, icon: d.icon, list: (o && o.list) || d.list }; }
 // Equipment list for a location + athlete. null = everything (no swaps).
-function equipmentFor(location, athlete) {
-  if (!location || location === 'auto') return athleteHas(athlete);
+// onDate (YYYY-MM-DD): the day being programmed — a dated equipment profile (a trip)
+// only counts on days inside its dates. "home" is an explicit choice, so it uses his
+// saved list whatever its dates.
+function equipmentFor(location, athlete, onDate) {
+  if (!location || location === 'auto') return athleteHas(athlete, onDate);
   if (location === 'facility') return null;
-  if (location === 'home') return athleteHas(athlete) || locationInfo('home').list;
+  if (location === 'home') { var p = equipProfile(athlete); return (p && p.list && p.list.length ? p.list : null) || locationInfo('home').list; }
   var li = locationInfo(location);
-  return li ? li.list.slice() : athleteHas(athlete);
+  return li ? li.list.slice() : athleteHas(athlete, onDate);
+}
+// Calendar date (YYYY-MM-DD) of a program day, from Week 1's start date; null without one
+function pbDayISO(st, wi, di) {
+  var d = typeof TC !== 'undefined' && TC.dayDate ? TC.dayDate(st, wi, di) : null;
+  if (!d) return null;
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
 // Coach-picked swaps are remembered per location and used first next time.
@@ -161,7 +171,7 @@ function saveSwapPref(from, to, envKey) {
   SWAP_PREFS[k] = SWAP_PREFS[k] || {};
   SWAP_PREFS[k][envKey || 'any'] = to;
   SWAP_PREFS[k].any = to;
-  try { localStorage.setItem(SWAP_PREF_KEY, JSON.stringify(SWAP_PREFS)); } catch (e) {}
+  lsSave(SWAP_PREF_KEY, JSON.stringify(SWAP_PREFS), 'exercise swap choices');
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 1000);
 }
 
@@ -219,7 +229,17 @@ function exEquipment(name) {
   return Object.keys(need);
 }
 function hasAll(need, have) { return need.every(function (id) { return id.split('|').some(function (x) { return have.indexOf(x) >= 0; }); }); }
-function athleteHas(athlete) { EQUIP = _freshJSON(EQUIP_KEY, EQUIP); var p = EQUIP[athlete]; return p && p.list && p.list.length ? p.list : null; }
+// Equipment profile: { list, note, updated, from?, to? }. from / to (YYYY-MM-DD) limit it to a
+// trip — on days outside them he's back on the full gym. No dates = always (e.g. his home gym).
+function equipProfile(athlete) { EQUIP = _freshJSON(EQUIP_KEY, EQUIP); var p = EQUIP[athlete]; return p && p.list && p.list.length ? p : null; }
+function equipTodayISO() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function equipActiveOn(p, iso) { iso = iso || equipTodayISO(); return !!p && !(p.from && iso < p.from) && !(p.to && iso > p.to); }
+function equipDates(p) {
+  if (!p || (!p.from && !p.to)) return 'no end date';
+  var f = function (s) { return new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+  return (p.from ? f(p.from) : 'now') + ' – ' + (p.to ? f(p.to) : 'no end date');
+}
+function athleteHas(athlete, onDate) { var p = equipProfile(athlete); return p && equipActiveOn(p, onDate) ? p.list : null; }
 var CAT_RELATED = {
   'Deadlift Variations': ['Hamstring', 'Deadlift Variation'], 'Hamstring': ['Deadlift Variations'],
   'UB Vertical Push': ['UB Vertical Press'], 'UB Vertical Press': ['UB Vertical Push'],
@@ -344,7 +364,7 @@ function applyEquipmentSwaps(st, player, defaultLocation, onlyWeeks) {
     if (onlyWeeks && onlyWeeks.indexOf(wi) < 0) return;
     (wk.days || []).forEach(function (day, di) {
       var loc = day.location || wk.location || defaultLocation || 'auto';
-      var have = equipmentFor(loc, player);
+      var have = equipmentFor(loc, player, pbDayISO(st, wi, di));
       if (!have) return;
       var inDay = {};
       (day.blocks || []).forEach(function (b) { (b.exercises || []).forEach(function (x) { if (x && x.name) inDay[x.name.toLowerCase()] = 1; }); });
@@ -379,15 +399,20 @@ function openEquipmentModal(athlete) {
     var have = (EQUIP[athlete] && EQUIP[athlete].list) || [];
     var set = EQUIP[athlete] && EQUIP[athlete].list;
     return '<div style="background:#1a1f2e;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:20px;width:560px;max-width:100%;max-height:90vh;overflow-y:auto;">'
-      + '<div style="font-size:17px;font-weight:700;color:#fff;">🏠 Home equipment</div>'
-      + '<div style="font-size:12px;color:var(--text3);margin:4px 0 14px;line-height:1.5;">When you send a program, anything this athlete can\'t do with what he has is swapped for the closest exercise in the same category. Leave everyone unset to send programs exactly as written.</div>'
+      + '<div style="font-size:17px;font-weight:700;color:#fff;">🏠 Home / travel equipment</div>'
+      + '<div style="font-size:12px;color:var(--text3);margin:4px 0 14px;line-height:1.5;">When you send a program, anything this athlete can\'t do with what he has is swapped for the closest exercise in the same category — and the builder shows a banner while it applies. For a trip, set the dates: on other days he\'s back on the full gym. Leave everyone unset to send programs exactly as written.</div>'
       + '<select id="eq-ath" style="width:100%;background:#0d1117;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:8px 10px;color:#fff;font-size:13px;margin-bottom:12px;">'
-      + Object.keys(PLAYERS).map(function (n) { var has = athleteHas(n); return '<option value="' + escHtml(n) + '"' + (n === athlete ? ' selected' : '') + '>' + escHtml(n) + (has ? ' · ' + has.length + ' items' : ' · not set (full facility)') + '</option>'; }).join('')
+      + Object.keys(PLAYERS).map(function (n) { var p = equipProfile(n); return '<option value="' + escHtml(n) + '"' + (n === athlete ? ' selected' : '') + '>' + escHtml(n) + (p ? ' · ' + p.list.length + ' items · ' + equipDates(p) + (equipActiveOn(p) ? '' : ' (not active today)') : ' · not set (full facility)') + '</option>'; }).join('')
       + '</select>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' + EQUIP_LIST.map(function (it) {
           return '<label style="display:flex;gap:8px;align-items:center;font-size:12px;color:#e2e8f0;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.03);cursor:pointer;"><input type="checkbox" class="eq-it" value="' + it[0] + '"' + (have.indexOf(it[0]) >= 0 ? ' checked' : '') + ' style="accent-color:#6366f1;">' + escHtml(it[1]) + '</label>';
         }).join('') + '</div>'
       + '<input id="eq-note" value="' + escHtml((EQUIP[athlete] && EQUIP[athlete].note) || '') + '" placeholder="Notes (e.g. DBs to 75 lb, no rack on weekends)" style="width:100%;margin-top:10px;background:#0d1117;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:8px 10px;color:#fff;font-size:12px;box-sizing:border-box;">'
+      + '<div style="display:flex;gap:10px;margin-top:10px;align-items:flex-end;flex-wrap:wrap;">'
+      +   '<label style="font-size:11px;color:#94a3b8;display:flex;flex-direction:column;gap:3px;">Active from<input id="eq-from" type="date" value="' + escHtml((EQUIP[athlete] && EQUIP[athlete].from) || '') + '" style="background:#0d1117;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:6px 8px;color:#fff;font-size:12px;"></label>'
+      +   '<label style="font-size:11px;color:#94a3b8;display:flex;flex-direction:column;gap:3px;">Until<input id="eq-to" type="date" value="' + escHtml((EQUIP[athlete] && EQUIP[athlete].to) || '') + '" style="background:#0d1117;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:6px 8px;color:#fff;font-size:12px;"></label>'
+      +   '<div style="font-size:11px;color:var(--text3);flex:1;min-width:180px;line-height:1.4;">Blank = always (his home gym). A trip: set both — e.g. hotel gyms for the honeymoon.</div>'
+      + '</div>'
       + '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap;">'
       + '<div style="display:flex;gap:6px;"><button id="eq-all" style="padding:7px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:6px;color:#cbd5e1;font-size:11px;cursor:pointer;">Full facility (clear)</button>'
       + '<button id="eq-home" style="padding:7px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:6px;color:#cbd5e1;font-size:11px;cursor:pointer;">Typical home gym</button></div>'
@@ -402,8 +427,12 @@ function openEquipmentModal(athlete) {
     m.querySelector('#eq-save').onclick = function () {
       var list = Array.prototype.map.call(m.querySelectorAll('.eq-it:checked'), function (c) { return c.value; });
       var note = m.querySelector('#eq-note').value.trim();
-      if (list.length) EQUIP[athlete] = { list: list, note: note, updated: new Date().toISOString() }; else delete EQUIP[athlete];
+      var from = m.querySelector('#eq-from').value, to = m.querySelector('#eq-to').value;
+      if (from && to && to < from) { alert('"Until" is before "Active from".'); return; }
+      if (list.length) { EQUIP[athlete] = { list: list, note: note, updated: new Date().toISOString() }; if (from) EQUIP[athlete].from = from; if (to) EQUIP[athlete].to = to; }
+      else delete EQUIP[athlete];
       saveEquip();
+      if (typeof pbRenderEquipBanner === 'function') pbRenderEquipBanner();
       m.querySelector('#eq-save').textContent = 'Saved ✓';
       setTimeout(function () { m.innerHTML = body(); wire(); }, 600);
     };
@@ -411,6 +440,72 @@ function openEquipmentModal(athlete) {
   m.innerHTML = body(); document.body.appendChild(m); wire();
   m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
 }
+
+// ── 2a. Equipment banner (Program Builder, above "Send to athlete") ─────────
+// Equipment never changes a program silently: whenever his equipment list applies
+// to this program, or the program already has swapped exercises, it says so here.
+function pbSwappedExercises(st) {
+  var out = [];
+  ((st && st.weekData) || []).forEach(function (w) { (w.days || []).forEach(function (d) { (d.blocks || []).forEach(function (b) { (b.exercises || []).forEach(function (x) { if (x && x.swappedFrom) out.push(x); }); }); }); });
+  return out;
+}
+function pbRenderEquipBanner() {
+  var host = document.getElementById('pb-equip-banner'); if (!host) return;
+  var st = typeof PB_STATE !== 'undefined' ? PB_STATE : null;
+  if (!st || !st.weekData || !st.weekData.length) { host.innerHTML = ''; return; }
+  var html = '', box = function (c, bg, inner) { return '<div style="padding:8px 10px;border-radius:7px;border:1px solid ' + c + ';background:' + bg + ';font-size:11px;line-height:1.45;color:var(--text2);margin-bottom:6px;">' + inner + '</div>'; };
+  var btn = function (onclick, label, col) { return '<button onclick="' + onclick + '" style="margin:6px 6px 0 0;padding:4px 9px;border-radius:5px;border:1px solid ' + col + ';background:transparent;color:' + col + ';font-size:10.5px;font-weight:700;cursor:pointer;">' + label + '</button>'; };
+  var sw = pbSwappedExercises(st);
+  if (sw.length) {
+    var eg = sw.slice(0, 2).map(function (x) { return escHtml(x.swappedFrom) + ' → ' + escHtml(x.name); }).join(', ');
+    html += box('rgba(251,191,36,0.45)', 'rgba(251,191,36,0.07)', '🔁 <b style="color:#fbbf24;">' + sw.length + ' exercise' + (sw.length === 1 ? ' was' : 's were') + ' swapped for equipment</b> in this program — ' + eg + (sw.length > 2 ? ' …' : '') + '.<br>' + btn('pbUndoEquipSwaps()', '↩ Put back what you wrote', '#fbbf24'));
+  }
+  var ath = st.athlete, p = ath && ath !== '(Sandbox)' ? equipProfile(ath) : null;
+  if (p) {
+    var first = escHtml(ath.split(' ')[0]), q = JSON.stringify(ath).replace(/"/g, '&quot;');
+    var days = [], inWin = 0;
+    st.weekData.forEach(function (w, wi) { (w.days || []).forEach(function (d, di) { var iso = pbDayISO(st, wi, di); if (iso) { days.push(iso); if (equipActiveOn(p, iso)) inWin++; } }); });
+    var active = days.length ? inWin > 0 : equipActiveOn(p);
+    var what = p.list.length + ' item' + (p.list.length === 1 ? '' : 's') + (p.note ? ' — ' + escHtml(p.note.length > 60 ? p.note.slice(0, 60) + '…' : p.note) : '');
+    if (active) {
+      html += box('rgba(96,165,250,0.45)', 'rgba(96,165,250,0.07)', '🏨 <b style="color:#93c5fd;">' + first + '\'s equipment list is on</b> (' + escHtml(equipDates(p)) + '): ' + what + '. Sending swaps anything he can\'t do'
+        + (days.length && inWin < days.length ? ' on the ' + inWin + ' program day' + (inWin === 1 ? '' : 's') + ' inside those dates' : '') + '.<br>'
+        + btn('openEquipmentModal(' + q + ')', '✎ Edit', '#93c5fd') + btn('pbEquipTurnOff(' + q + ')', 'Turn off — full gym', '#93c5fd'));
+    } else if (p.to && p.to < equipTodayISO()) {
+      html += '<div style="font-size:10px;color:var(--text3);margin-bottom:6px;">🏨 ' + first + '\'s travel equipment (' + escHtml(equipDates(p)) + ') has ended — this program sends as written.</div>';
+    } else if (days.length) {
+      html += '<div style="font-size:10px;color:var(--text3);margin-bottom:6px;">🏨 ' + first + '\'s equipment list (' + escHtml(equipDates(p)) + ') doesn\'t cover this program\'s dates — it sends as written.</div>';
+    }
+  }
+  host.innerHTML = html;
+}
+// "Turn off": ends his list yesterday — the list and notes stay for next time
+function pbEquipTurnOff(athlete) {
+  var p = equipProfile(athlete); if (!p) return;
+  if (!confirm('Turn off ' + athlete + '\'s equipment list (' + equipDates(p) + ')?\n\nPrograms send exactly as written (full gym). The list and notes are kept — set new dates in Edit to use it again.')) return;
+  var y = new Date(); y.setDate(y.getDate() - 1);
+  EQUIP[athlete].to = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+  if (EQUIP[athlete].from && EQUIP[athlete].from > EQUIP[athlete].to) EQUIP[athlete].from = EQUIP[athlete].to;
+  saveEquip();
+  pbRenderEquipBanner();
+  if (typeof showStatus === 'function') showStatus('🏟 ' + athlete.split(' ')[0] + ' is on the full gym — programs send as written');
+}
+// Put every swapped exercise back to the one you wrote (name, category, video, 1RM link)
+function pbUndoEquipSwaps() {
+  var sw = pbSwappedExercises(PB_STATE); if (!sw.length) return;
+  sw.forEach(function (x) {
+    var orig = x.swappedFrom, lib = typeof getExerciseByName === 'function' ? getExerciseByName(orig) : null;
+    x.name = orig;
+    if (lib) { if (lib.cat) x.cat = lib.cat; x.video = lib.video || ''; x.liftKey = lib.liftKey || ''; }
+    delete x.swappedFrom; delete x.swapLoc; delete x.calcWeight; delete x.calcWeightSource;
+  });
+  pbRenderDayGrid();
+  if (PB_ACTIVE_DAY) pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
+  if (typeof showStatus === 'function') showStatus('↩ Put back ' + sw.length + ' exercise' + (sw.length === 1 ? '' : 's') + ' — save or send to keep it');
+}
+Hooks.on('pb:dayGrid', pbRenderEquipBanner, 'equipment banner');
+Hooks.on('pb:loaded', pbRenderEquipBanner, 'equipment banner');
+Hooks.on('pb:athlete', pbRenderEquipBanner, 'equipment banner');
 
 // ── 2b. Location & travel (Program Builder) ─────────────────────────────────
 // Re-fits the builder's program to where the athlete will train — hotel gym,
@@ -641,6 +736,7 @@ function applyRTPLimits(st, athlete) {
 function prepareForAthlete(pbState, player, opts) {
   opts = opts || {};
   var st = pbComputeLoadsForAthlete(pbState, player);
+  if (opts.startDate) st.startDate = opts.startDate;   // so a dated (trip) equipment profile only swaps the days it covers
   var defLoc = opts.location || st.defaultLocation || 'auto';
   var res = applyEquipmentSwaps(st, player, defLoc);
   var swaps = [], missing = res.missing;
@@ -649,7 +745,7 @@ function prepareForAthlete(pbState, player, opts) {
   (st.weekData || []).forEach(function (wk) {
     (wk.days || []).forEach(function (day) {
       var loc = day.location || wk.location || defLoc;
-      if (equipmentFor(loc, player) && (day.blocks || []).some(function (b) { return (b.exercises || []).some(function (x) { return x && x.name; }); })) usedLocs[loc] = 1;
+      if (equipmentFor(loc, player, pbDayISO(st, (st.weekData || []).indexOf(wk), (wk.days || []).indexOf(day))) && (day.blocks || []).some(function (b) { return (b.exercises || []).some(function (x) { return x && x.name; }); })) usedLocs[loc] = 1;
       (day.blocks || []).forEach(function (block) {
         (block.exercises || []).forEach(function (ex) {
           if (!ex || !ex.name) return;
@@ -713,7 +809,13 @@ function projectACWR(athlete, st) {
 
 // ── 6b. Program checks ──────────────────────────────────────────────────────
 var HEAVY_LB_CATS = /squat|deadlift|hamstring|olympic/i;
+// Builder checks: these rules plus the speed-load advice from js/speed-intel.js
 function pbCheckRules(state) {
+  var out = pbCheckRulesCore(state);
+  if (typeof siPbAdvice === 'function') { try { out = out.concat(siPbAdvice(state)); } catch (e) { console.error('[speed advice]', e); } }
+  return out;
+}
+function pbCheckRulesCore(state) {
   var out = [];
   (state.weekData || []).forEach(function (wk, wi) {
     (wk.days || []).forEach(function (day, di) {
@@ -768,7 +870,7 @@ var INBOX_DONE_KEY = 'cubs_sc_inbox_done_v1';
 var INBOX_DONE = {};
 try { INBOX_DONE = JSON.parse(localStorage.getItem(INBOX_DONE_KEY) || '{}'); } catch (e) {}
 var INBOX_FILTER = 'open';
-function saveInboxDone() { try { localStorage.setItem(INBOX_DONE_KEY, JSON.stringify(INBOX_DONE)); } catch (e) {} }
+function saveInboxDone() { lsSave(INBOX_DONE_KEY, JSON.stringify(INBOX_DONE), 'Inbox checkmarks'); }
 function exNameAt(pb, wi, di, bi, ei) { var b = ((pb.weekData[wi] || {}).days || [])[di]; b = b && b.blocks && b.blocks[bi]; var e = b ? TC.namedExs(b)[ei] : null; return e ? e.name : 'exercise'; }
 function inboxItems() {
   var items = [], today = TC.localISO(), since = new Date(); since.setDate(since.getDate() - 21);

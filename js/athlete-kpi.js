@@ -87,10 +87,7 @@ async function apPushProfiles(onlyName, force) {
   var t = null;
   function soon(ms) { clearTimeout(t); t = setTimeout(function () { apPushProfiles(); }, ms || 8000); }
   // After live programs load (gives VALD / Savant / HE data time to load first)
-  if (typeof loadProgramRows === 'function') {
-    var _l = loadProgramRows;
-    loadProgramRows = function () { var pr = _l.apply(this, arguments); Promise.resolve(pr).then(function () { soon(8000); }); return pr; };
-  }
+  Hooks.on('programs:rowsLoaded', function () { soon(8000); }, 'athlete profiles · push');
   // Publishing goals in Year in Review pushes that athlete's profile right away
   if (typeof yrSaveNote === 'function') {
     var _y = yrSaveNote;
@@ -102,8 +99,6 @@ async function apPushProfiles(onlyName, force) {
     };
   }
   // A new send → profile follows a few seconds later
-  if (typeof persistPrograms === 'function') {
-    var _p = persistPrograms;
-    persistPrograms = function () { var r = _p.apply(this, arguments); if (typeof loadProgramRows === 'function') { clearTimeout(persistPrograms._t); persistPrograms._t = setTimeout(loadProgramRows, 4000); } return r; };
-  }
+  var reload = null;
+  Hooks.on('programs:saved', function () { clearTimeout(reload); reload = setTimeout(loadProgramRows, 4000); }, 'live programs · reload');
 })();

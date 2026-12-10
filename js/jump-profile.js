@@ -347,7 +347,7 @@ function jpBookmarkHTML() {
 }
 (function () {
   if (typeof document === 'undefined') return;
-  if (typeof switchTab === 'function') { var _s = switchTab; switchTab = function (page) { var x = _s.apply(this, arguments); if (page === 'jumps') renderJumpProfile(); return x; }; }
+  Hooks.on('nav:tab', function (page) { if (page === 'jumps') renderJumpProfile(); }, 'jumps · render');
 })();
 
 // VALD sync hand-off: with cloud security on, the bookmark on VALD Hub can't write by itself,

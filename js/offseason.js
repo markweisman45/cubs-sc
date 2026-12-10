@@ -28,7 +28,7 @@ function ofToken(athlete) {
   var a = new Uint8Array(9); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.random() * 256; });
   var tok = Array.prototype.map.call(a, function (b) { return 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]; }).join('');
   m[athlete] = tok;
-  try { localStorage.setItem(OF_LINKS_KEY, JSON.stringify(m)); } catch (e) {}
+  lsSave(OF_LINKS_KEY, JSON.stringify(m), 'off-season links');
   ofRegister(athlete, tok);
   return tok;
 }
@@ -131,7 +131,7 @@ function ofNextBlock(athlete) {
 // ── 5. Percentiles on athlete pages ──────────────────────────────────────────
 function ofPctMode() { try { return localStorage.getItem(OF_PCT_KEY) || '50'; } catch (e) { return '50'; } }
 function ofSetPct(v) {
-  try { localStorage.setItem(OF_PCT_KEY, v); } catch (e) {}
+  lsSave(OF_PCT_KEY, v, 'off-season setting');
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800);
   if (typeof apPushProfiles === 'function') apPushProfiles(null, true).then(function (n) { if (typeof showStatus === 'function') showStatus('📊 Athlete pages updated (' + n + ')'); });
 }
@@ -187,7 +187,7 @@ function renderRosterBoard() {
 // 📦 Bulk assign lives in js/bulk-assign.js — loaded the first time it's opened
 function ofBulkAssign() {
   if (typeof baOpen === 'function') return baOpen();
-  var s = document.createElement('script'); s.src = 'js/bulk-assign.js?v=1';
+  var s = document.createElement('script'); s.src = 'js/bulk-assign.js?v=2';
   s.onload = function () { baOpen(); };
   s.onerror = function () { alert('Couldn\'t load the bulk-assign tool — check your connection and try again.'); };
   document.head.appendChild(s);
@@ -228,24 +228,14 @@ async function ofFixDupes(athlete) {
     renderInbox = function () { var x = _r.apply(this, arguments); try { renderRosterBoard(); } catch (e) { console.warn('[roster board]', e); } return x; };
   }
   // Next-block send: Week 1 defaults to the Monday after his current block
-  if (typeof showPushProgramModal === 'function') {
-    var _m = showPushProgramModal;
-    showPushProgramModal = function (progId) {
-      var r = _m.apply(this, arguments);
-      try {
-        var p = (SAVED_PROGRAMS || []).find(function (x) { return String(x.id) === String(progId); });
-        var inp = document.getElementById('push-start-date');
-        if (p && inp && !(p.pushes || []).length && p.athlete && p.athlete !== '(Sandbox)') {
-          var want = OF_NEXT && OF_NEXT.athlete === p.athlete ? OF_NEXT.start : null;
-          if (!want) { var st = ofStats(p.athlete); if (st && !st.queued && st.span.end >= ofISO(new Date())) want = ofNextMonday(st.span.end); }
-          if (want && want > inp.value) { inp.value = want; inp.dispatchEvent(new Event('change')); }
-        }
-      } catch (e) {}
-      return r;
-    };
-  }
-  if (typeof loadProgramRows === 'function') {
-    var _l = loadProgramRows;
-    loadProgramRows = function () { var pr = _l.apply(this, arguments); Promise.resolve(pr).then(function () { ofRegisterAll(); }); return pr; };
-  }
+  Hooks.on('pb:pushModal', function (progId) {
+    var p = (SAVED_PROGRAMS || []).find(function (x) { return String(x.id) === String(progId); });
+    var inp = document.getElementById('push-start-date');
+    if (p && inp && !(p.pushes || []).length && p.athlete && p.athlete !== '(Sandbox)') {
+      var want = OF_NEXT && OF_NEXT.athlete === p.athlete ? OF_NEXT.start : null;
+      if (!want) { var st = ofStats(p.athlete); if (st && !st.queued && st.span.end >= ofISO(new Date())) want = ofNextMonday(st.span.end); }
+      if (want && want > inp.value) { inp.value = want; inp.dispatchEvent(new Event('change')); }
+    }
+  }, 'off-season · next block date');
+  Hooks.on('programs:rowsLoaded', function () { ofRegisterAll(); }, 'off-season · register');
 })();
