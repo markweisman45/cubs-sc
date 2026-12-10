@@ -40,7 +40,7 @@ test('Progression: linear load climbs every week; deload drops sets and load', (
 });
 
 // Program Builder tools: Day across weeks + week-to-week checks
-const xw = loadFiles(context(), ['js/pb-weeks.js', 'js/pb-tools.js']);
+const xw = loadFiles(context(), ['js/app/00-hooks.js', 'js/pb-weeks.js', 'js/pb-tools.js']);   // the week tools register on Hooks
 test('Scaling a % load: capped at 100% unless it started above 100%', () => {
   assert.strictEqual(xw.xwScale({ load: '70%' }, { load: 1 }, { load: 1.05 }).load, '74%');
   assert.strictEqual(xw.xwScale({ load: '98%' }, { load: 1 }, { load: 1.05 }).load, '100%');
