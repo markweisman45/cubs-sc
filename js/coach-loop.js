@@ -947,7 +947,7 @@ function renderInboxCore() {
   var el = document.getElementById('inbox-body'); if (!el) return;
   var all = inboxItems();
   var list = all.filter(function (i) { return INBOX_FILTER === 'all' ? true : INBOX_FILTER === 'done' ? INBOX_DONE[i.id] : !INBOX_DONE[i.id]; });
-  var colors = { pain: '#f87171', ready: '#f87171', missed: '#fbbf24', reps: '#fbbf24', strength: '#60a5fa', note: '#cbd5e1', speed: '#f59e0b', block: '#f59e0b', test: '#4ade80' };
+  var colors = { pain: '#f87171', ready: '#f87171', missed: '#fbbf24', reps: '#fbbf24', strength: '#60a5fa', note: '#cbd5e1', speed: '#f59e0b', block: '#f59e0b', test: '#4ade80', ramp: '#f59e0b' };
   document.getElementById('inbox-counts').textContent = all.filter(function (i) { return !INBOX_DONE[i.id]; }).length + ' open · ' + PROGRAM_ROWS.length + ' programs';
   el.innerHTML = list.length ? list.map(function (i) {
     return '<div class="card" style="padding:12px 14px;margin-bottom:8px;border-left:3px solid ' + colors[i.type] + ';' + (INBOX_DONE[i.id] ? 'opacity:.55;' : '') + '">'
@@ -960,6 +960,7 @@ function renderInboxCore() {
       + (i.type === 'block' && typeof ofNextBlock === 'function' ? '<button onclick="ofNextBlock(\'' + jsq(i.athlete) + '\')" style="padding:6px 10px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);border-radius:6px;color:#f59e0b;font-size:11px;font-weight:700;cursor:pointer;">⏭ Build next block</button>' : '')
       + (i.type === 'speed' ? '<button onclick="siOpenHE(\'' + jsq(i.athlete) + '\')" style="padding:6px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:6px;color:#f59e0b;font-size:11px;cursor:pointer;">HE Runs</button>' : '')
       + (i.rowId ? '<button onclick="peOpenLive(\'' + jsq(i.rowId) + '\')" title="Change his program — updates on his phone" style="padding:6px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:6px;color:#f59e0b;font-size:11px;cursor:pointer;">✏️ Edit</button>' : '')
+      + (i.rampWeek && typeof rampWeekOpen === 'function' ? '<button onclick="rampWeekOpen(\'' + jsq(i.athlete) + '\',\'' + jsq(i.rampWeek) + '\')" style="padding:6px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:6px;color:#fbbf24;font-size:11px;cursor:pointer;">⚾ Ramp week</button>' : '')
       + (i.rowId ? '<button onclick="inboxReply(\'' + jsq(i.id) + '\')" style="padding:6px 10px;background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.4);border-radius:6px;color:#a5b4fc;font-size:11px;cursor:pointer;">' + (i.type === 'speed' ? 'Message' : 'Reply') + '</button>'
       + '<a href="' + PUSH_BASE_URL + encodeURIComponent(i.rowId) + '" target="_blank" style="padding:6px 10px;background:rgba(255,255,255,.05);border:1px solid var(--border2);border-radius:6px;color:var(--text2);font-size:11px;text-decoration:none;">Open</a>' : '')
       + '<button onclick="inboxToggleDone(\'' + jsq(i.id) + '\')" style="padding:6px 10px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);border-radius:6px;color:var(--green);font-size:11px;cursor:pointer;">' + (INBOX_DONE[i.id] ? 'Reopen' : '✓ Done') + '</button>'
