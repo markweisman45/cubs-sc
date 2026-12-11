@@ -4,12 +4,10 @@
 // ══════════════════════════════════════════════
 function renderPitcherDashboard(p) {
   const panel = document.getElementById('pitcherPanel');
-  const hittingPanel = document.getElementById('hittingPanel');
   if (!panel) return;
 
   const isPitcher = ['SP','RP'].includes(p.pos);
   panel.style.display        = isPitcher ? 'block' : 'none';
-  if (hittingPanel) hittingPanel.style.display = isPitcher ? 'none' : 'block';
   if (!isPitcher) return;
 
   const pitcherData = ((importedData.pitcher || {})[currentPlayer] || [])
@@ -406,28 +404,8 @@ function programsImportMyTemplates() {
 function persistGames()     { lsSave(GAMES_KEY, JSON.stringify(GAME_SCHEDULE)); }
 function persistSchedule()  { lsSave(SCHEDULE_KEY, JSON.stringify(WORKOUT_SCHEDULE), 'workout schedule'); }
 
-// Called from generate buttons — shows save modal
-let _pendingSave = null;
 
 
-function confirmSaveProgram() {
-  const name  = document.getElementById('save-prog-name').value.trim();
-  const notes = document.getElementById('save-prog-notes').value.trim();
-  if (!name) { alert('Please enter a program name.'); return; }
-  if (!_pendingSave) return;
-
-  const prog = {
-    id: Date.now(),
-    name,
-    notes,
-    ..._pendingSave,
-  };
-  SAVED_PROGRAMS.unshift(prog);
-  persistPrograms();
-  closeModal('saveProgramModal');
-  showExportMsg('✓ Program saved to library!');
-  _pendingSave = null;
-}
 
 // Listeners on programs:deleted get the id and the program that was removed
 // (Annual Plan links, live links). Nothing is announced if you cancel.

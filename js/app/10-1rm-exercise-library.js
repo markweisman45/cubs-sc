@@ -79,7 +79,6 @@ function render1RMTable() {
   if (cl) {
     cl.innerHTML = RM_LIFTS.map(l=>`<option value="${l}">${l}</option>`).join('');
   }
-  update1RMStrip(athlete);
 }
 
 function previewLoad(input, lift, athlete) {
@@ -109,23 +108,9 @@ function save1RMs() {
   const msg = document.getElementById('rm-save-msg');
   msg.textContent = `✓ Saved ${Object.values(ATHLETE_1RM[athlete]).filter(Boolean).length} lifts for ${athlete}`;
   setTimeout(() => { msg.textContent = ''; }, 3000);
-  update1RMStrip(athlete);
   if (typeof rmOfferRefresh === 'function') rmOfferRefresh(athlete);   // new 1RM → offer to update his live programs
 }
 
-function update1RMStrip(athlete) {
-  const el = document.getElementById('oneRMStripContent');
-  if (!el) return;
-  const rms = ATHLETE_1RM[athlete] || {};
-  const filled = Object.entries(rms).filter(([,v])=>v);
-  if (!filled.length) {
-    el.innerHTML = `<span style="color:var(--yellow);">⚠ No 1RM data — loads will show percentages only</span>`;
-  } else {
-    el.innerHTML = filled.slice(0,5).map(([l,v])=>
-      `<span style="font-family:\'DM Mono\',monospace;font-size:11px;background:rgba(59,122,196,0.12);padding:2px 8px;border-radius:4px;color:var(--cubs-light-blue);">${l}: ${v} lbs</span>`
-    ).join(' ') + (filled.length > 5 ? ` <span style="color:var(--text3)">+${filled.length-5} more</span>` : '');
-  }
-}
 
 function calcLoad() {
   const athlete = document.getElementById('calc-athlete').value;
@@ -991,7 +976,7 @@ async function loadEnrichedFromSupabase() {
 
     if (merged > 0) {
       persistExerciseDB();
-      if (document.getElementById('page-library') && document.getElementById('page-library').classList.contains('active')) {
+      if (document.getElementById('prog-tab-library') && document.getElementById('prog-tab-library').style.display !== 'none') {
         renderLibrary();
       }
       if (typeof showStatus === 'function') showStatus('✅ Restored ' + merged + ' exercise' + (merged===1?'':'s') + ' from cloud backup');

@@ -381,7 +381,7 @@ function jpBookmarkHTML() {
       if (r.error) throw r.error;
       reply(true);
       try { if (typeof jpLoad === 'function') { await jpLoad(); if (typeof renderJumpProfile === 'function' && typeof currentDashTab !== 'undefined' && currentDashTab === 'jumps') renderJumpProfile(); } } catch (x) {}
-      if (typeof showToast === 'function') showToast('✅ VALD jumps updated');
+      if (typeof showStatus === 'function') showStatus('✅ VALD jumps updated');
     } catch (err) { reply(false, err.message || String(err)); }
     finally { setTimeout(function () { saving = false; }, 5000); }
   });

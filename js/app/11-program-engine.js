@@ -57,7 +57,7 @@ function syncVideosAcrossPrograms(showUI) {
 // MULTI-SCOPE PROGRAM BUILDER ENGINE
 // ══════════════════════════════════════════════
 
-let currentScope = 'day'; // 'day' | 'week' | 'meso'
+ // 'day' | 'week' | 'meso'
 
 // Day type labels and icons
 const DAY_TYPES = {

@@ -79,44 +79,12 @@ async function syncProgramsToSupabase() {
 }
 
 function openDropProgramModal() {
-  const builderOut = document.getElementById('programOutput');
-  const hasBuilder = builderOut && builderOut.innerHTML.trim().length > 100;
-  document.getElementById('drop-prog-source-info').textContent =
-    hasBuilder ? '✅ Builder program ready — click "Fill from Builder" to auto-fill' : '';
   document.getElementById('drop-prog-name').value = '';
   document.getElementById('drop-prog-content').value = '';
   document.getElementById('drop-prog-notes').value = '';
   openModal('dropProgramModal');
 }
 
-function fillFromBuilder() {
-  const out = document.getElementById('programOutput');
-  if (!out || !out.innerHTML.trim()) { alert('No program in builder.'); return; }
-  // Convert HTML to readable text for storage
-  const tmp = document.createElement('div');
-  tmp.innerHTML = out.innerHTML;
-  // Store the full HTML for rich rendering
-  document.getElementById('drop-prog-content').value = out.innerHTML;
-  document.getElementById('drop-prog-source-info').textContent = '✅ Program content loaded from builder';
-  // Also capture the structured week/day/block data if the rich grid builder
-  // has an active multi-week program — this is what lets "Load" later reopen
-  // it with working week tabs instead of just a flat read-only HTML snapshot.
-  if (typeof PB_STATE !== 'undefined' && PB_STATE.weekData && PB_STATE.weekData.length) {
-    window._pbDropPbState = JSON.parse(JSON.stringify(PB_STATE));
-  } else {
-    window._pbDropPbState = null;
-  }
-  // Auto-fill name from builder controls
-  const athlete = document.getElementById('prog-athlete')?.value || currentPlayer;
-  const meso    = document.getElementById('prog-meso')?.value || '';
-  const scope   = currentScope || 'day';
-  const mesoLabel = (MESO[meso]||{}).label || meso;
-  const scopeLabel = scope==='day'?'Session':scope==='week'?'Weekly Plan':'Mesocycle';
-  const today = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
-  if (!document.getElementById('drop-prog-name').value) {
-    document.getElementById('drop-prog-name').value = `${mesoLabel} ${scopeLabel} — ${today}`;
-  }
-}
 
 function dropProgram() {
   const name    = document.getElementById('drop-prog-name').value.trim();
@@ -158,66 +126,9 @@ function dropProgram() {
 }
 
 
-// ── EDIT ATHLETE PROGRAM ─────────────────────────────────────
-let _editingProgId = null;
 
 
-function editProgToggleView(view) {
-  const rendered    = document.getElementById('edit-prog-rendered');
-  const raw         = document.getElementById('edit-prog-raw');
-  const btnRendered = document.getElementById('edit-view-rendered');
-  const btnRaw      = document.getElementById('edit-view-raw');
-  if (!rendered || !raw) return;
 
-  if (view === 'rendered') {
-    // Sync raw → rendered if switching from raw
-    if (raw.style.display !== 'none') {
-      rendered.innerHTML = raw.value;
-    }
-    rendered.style.display = 'block';
-    raw.style.display      = 'none';
-    if (btnRendered) { btnRendered.style.background = 'rgba(59,122,196,0.3)'; btnRendered.style.borderColor = 'var(--blue)'; btnRendered.style.color = 'var(--blue)'; }
-    if (btnRaw)      { btnRaw.style.background = 'rgba(255,255,255,0.06)';      btnRaw.style.borderColor = 'var(--border)'; btnRaw.style.color = 'var(--text3)'; }
-  } else {
-    // Sync rendered → raw if switching from rendered
-    if (rendered.style.display !== 'none') {
-      raw.value = rendered.innerHTML;
-    }
-    rendered.style.display = 'none';
-    raw.style.display      = 'block';
-    if (btnRaw)      { btnRaw.style.background = 'rgba(59,122,196,0.3)';      btnRaw.style.borderColor = 'var(--blue)'; btnRaw.style.color = 'var(--blue)'; }
-    if (btnRendered) { btnRendered.style.background = 'rgba(255,255,255,0.06)'; btnRendered.style.borderColor = 'var(--border)'; btnRendered.style.color = 'var(--text3)'; }
-  }
-}
-
-function saveEditedProgram() {
-  if (!_editingProgId) return;
-  const progs = athletePrograms[currentPlayer] || [];
-  const prog  = progs.find(p => p.id === _editingProgId);
-  if (!prog) return;
-
-  // Pull values from form
-  prog.name  = document.getElementById('edit-prog-name')?.value?.trim()  || prog.name;
-  prog.notes = document.getElementById('edit-prog-notes')?.value?.trim() || '';
-  prog.type  = document.getElementById('edit-prog-type')?.value  || prog.type;
-  prog.phase = document.getElementById('edit-prog-phase')?.value || prog.phase;
-
-  // Get content from whichever view is active
-  const rendered = document.getElementById('edit-prog-rendered');
-  const raw      = document.getElementById('edit-prog-raw');
-  if (raw && raw.style.display !== 'none') {
-    prog.content = raw.value;
-  } else if (rendered) {
-    prog.content = rendered.innerHTML;
-  }
-
-  prog.modified = new Date().toISOString();
-
-  persistAthletePrograms();
-  closeModal('editProgramModal');
-  renderAthletePrograms();
-  showStatus('✅ Program "' + prog.name + '" saved');
-}
 
 
 function renderAthletePrograms() {
