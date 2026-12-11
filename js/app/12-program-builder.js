@@ -1018,8 +1018,13 @@ function pbCheckAutoSaveRestore() {
     // Only prompt if there's no program currently loaded, so we never
     // silently clobber something the coach is already actively working on.
     if (PB_STATE.weekData && PB_STATE.weekData.length) return;
+    // Ask once per auto-save: a "no" is remembered (on this device) until a newer auto-save exists
+    var DECLINED_KEY = 'pb_autosave_declined';
+    try { if (localStorage.getItem(DECLINED_KEY) === String(saved.savedAt)) return; } catch (e) {}
     var when = new Date(saved.savedAt).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
-    if (confirm('Found an auto-saved session from ' + when + ' (' + saved.state.athlete + ', ' + saved.state.phase + ') that was never saved as a draft. Restore it?')) {
+    if (!confirm('Found an auto-saved session from ' + when + ' (' + saved.state.athlete + ', ' + saved.state.phase + ') that was never saved as a draft. Restore it?')) {
+      try { localStorage.setItem(DECLINED_KEY, String(saved.savedAt)); } catch (e) {}
+    } else {
       PB_STATE = saved.state;
       pbRenderDayGrid();
       if (typeof pbRenderWeekTargets === 'function') pbRenderWeekTargets();
