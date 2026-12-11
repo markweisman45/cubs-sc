@@ -1160,13 +1160,7 @@ function wlTodayLocal() {
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 
-function wlAutoRunLogs(name) {
-  var p = PLAYERS[name];
-  if (!p || !p.recentGames) return [];
-  return p.recentGames.filter(function(g){ return g.date && g.dist; }).map(function(g) {
-    return { date: isoDate(g.date), run: g.dist };
-  });
-}
+// wlAutoRunLogs() lives in js/coach-loop.js (games + logged running from the full load series).
 
 function wlRender() {
   var el = document.getElementById('wl-body');

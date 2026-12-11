@@ -609,7 +609,6 @@ async function _initWithSupabase() {
     syncRemoveDeadKeys(db);
     try { if (typeof loadExerciseDB === 'function') loadExerciseDB(); } catch(e) {}
     try { ANNUAL_PLANS = JSON.parse(localStorage.getItem(ANNUAL_KEY) || '{}'); } catch(e) {}
-    try { MESO_PLANS   = JSON.parse(localStorage.getItem(MESO_KEY)   || '{}'); } catch(e) {}
     try { if (typeof rtpLoad === 'function') rtpLoad(); } catch(e) {}
     try { if (typeof wlLoad === 'function') wlLoad(); } catch(e) {}
     try { if (typeof loadPBPresets === 'function') loadPBPresets(); } catch(e) {}

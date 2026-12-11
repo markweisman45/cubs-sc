@@ -322,7 +322,7 @@ function showDayDetailCore(dk) {
         html += (typeof pcalCardHTML === 'function' ? pcalCardHTML(e.data) : '');
       } else if (e.type==='workout') {
         const dt2 = DAY_TYPES[e.data.sessionType]||{};
-        const prog = e.data.programId ? SAVED_PROGRAMS.find(p=>p.id===e.data.programId) : null;
+        const prog = e.data.programId ? SAVED_PROGRAMS.find(p=>p && String(p.id)===String(e.data.programId)) : null;
         html += `<div style="background:rgba(59,122,196,0.1);border:1px solid rgba(59,122,196,0.2);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px;">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
             <div style="font-size:20px;">${dt2.icon||'💪'}</div>
@@ -435,7 +435,7 @@ function populateScheduleWorkoutProgramPicker() {
 
   let opts = '<option value="">— Select a program —</option>';
 
-  // Per-athlete programs (Programs tab, Grid Builder, Periodization)
+  // Per-athlete program history (dashboard Programs tab)
   const athProgs = athlete
     ? (athletePrograms[athlete] || [])
     : Object.values(athletePrograms).flat();
@@ -449,9 +449,9 @@ function populateScheduleWorkoutProgramPicker() {
     opts += '</optgroup>';
   }
 
-  // Legacy session builder programs
+  // My Programs (Program Builder)
   if (SAVED_PROGRAMS.length) {
-    opts += '<optgroup label="Session Builder Programs">';
+    opts += '<optgroup label="My Programs">';
     opts += SAVED_PROGRAMS.map(p => '<option value="legacy:' + p.id + '">' + p.name + ' (' + (p.athlete||'') + ')</option>').join('');
     opts += '</optgroup>';
   }
@@ -506,14 +506,14 @@ function scheduleWorkout() {
     let prog, programId, programType;
     if (rawVal.startsWith('ath:')) {
       const id = rawVal.slice(4);
-      prog = Object.values(athletePrograms).flat().find(p => p.id === id);
+      prog = Object.values(athletePrograms).flat().find(p => p && String(p.id) === String(id));
       if (!prog) { alert('Program not found.'); return; }
       programId = rawVal; programType = 'athlete';
     } else {
-      const id = parseInt(rawVal.replace('legacy:',''));
-      prog = SAVED_PROGRAMS.find(p => p.id === id);
+      const id = rawVal.replace('legacy:','');
+      prog = SAVED_PROGRAMS.find(p => p && String(p.id) === id);
       if (!prog) { alert('Program not found.'); return; }
-      programId = id; programType = 'legacy';
+      programId = prog.id; programType = 'legacy';
     }
     entry = {
       id: Date.now(), date, athlete: athlete || prog.athlete || '',

@@ -18,7 +18,7 @@ async function shareProgram(progId) {
 
   // Inject video URLs and calculate actual weights from 1RM data
   if (prog.pbState && prog.pbState.weekData) {
-    var syncAthlete = prog.assignedTo || prog.athlete || athlete;
+    var syncAthlete = prog.assignedTo || prog.athlete || '';
     prog.pbState.weekData.forEach(function(wk) {
       (wk.days||[]).forEach(function(day) {
         (day.blocks||[]).forEach(function(block) {

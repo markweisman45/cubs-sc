@@ -31,17 +31,13 @@ var PLAYER_PHOTOS = {
 };
 
 var ANNUAL_PLANS = {};
-var MESO_PLANS   = {};
 var ANNUAL_KEY = 'cubs_sc_annual_v1';
-var MESO_KEY   = 'cubs_sc_meso_v1';
 
 function loadAnnualData() {
   try { ANNUAL_PLANS = JSON.parse(localStorage.getItem(ANNUAL_KEY)||'{}'); } catch(e) {}
-  try { MESO_PLANS   = JSON.parse(localStorage.getItem(MESO_KEY)||'{}');   } catch(e) {}
 }
 function saveAnnualData() {
   lsSave(ANNUAL_KEY, JSON.stringify(ANNUAL_PLANS), 'annual plan');
-  lsSave(MESO_KEY, JSON.stringify(MESO_PLANS), 'mesocycles');
 }
 
 var BLOCK_TYPES = {
@@ -642,16 +638,4 @@ function annualSave() {
 
 
 
-// Meso phase volume/load targets
-const MESO = {
-  inseason:{ label:'In-Season',          ballVol:6,  ballLoad:75, primVol:6,  primLoad:75, accVol:8,  accLoad:70 },
-  hyp1:    { label:'Hypertrophy 1',      ballVol:10, ballLoad:80, primVol:12, primLoad:80, accVol:15, accLoad:75 },
-  hyp2:    { label:'Hypertrophy 2',      ballVol:10, ballLoad:85, primVol:10, primLoad:85, accVol:12, accLoad:80 },
-  relstr:  { label:'Relative Strength',  ballVol:8,  ballLoad:88, primVol:8,  primLoad:88, accVol:10, accLoad:80 },
-  maxstr:  { label:'Maximum Strength',   ballVol:6,  ballLoad:92, primVol:6,  primLoad:92, accVol:9,  accLoad:85 },
-  power1:  { label:'Power 1 (Str-Speed)',ballVol:9,  ballLoad:78, primVol:9,  primLoad:78, accVol:15, accLoad:75 },
-  power2:  { label:'Power 2 (Spd-Str)',  ballVol:8,  ballLoad:70, primVol:8,  primLoad:70, accVol:15, accLoad:70 },
-  power3:  { label:'Power 3 (Accel)',    ballVol:8,  ballLoad:60, primVol:8,  primLoad:60, accVol:12, accLoad:60 },
-  restore: { label:'Restoration',        ballVol:6,  ballLoad:50, primVol:6,  primLoad:50, accVol:9,  accLoad:50 },
-};
 

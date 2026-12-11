@@ -610,7 +610,6 @@ function init() {
   render1RMTable();
   const cl = document.getElementById('calc-lift');
   if (cl) cl.innerHTML = RM_LIFTS.map(l=>`<option value="${l}">${l}</option>`).join('');
-  update1RMStrip('Nico Hoerner');
 } // end init
 
 function nameToId(name) { return name.replace(/[^a-zA-Z0-9]/g, '-'); }
@@ -822,20 +821,6 @@ function selectPlayerCore(name) {
   if (document.getElementById('dash-overview') && document.getElementById('dash-overview').classList.contains('active')) {
     renderPerfTable(p);
     renderVeloLeaderboard();
-  }
-
-  // Sync program builder controls from dashboard data
-  const playerData = PLAYERS[name];
-  if (playerData) {
-    const rdEl = document.getElementById('prog-readiness');
-    if (rdEl) rdEl.value = 'auto';
-    const acwrEl = document.getElementById('prog-acwr');
-    if (acwrEl) acwrEl.value = playerData.acwr > 1.25 ? 'high' : playerData.acwr < 0.75 ? 'low' : 'optimal';
-    const cmjEl = document.getElementById('prog-cmj');
-    if (cmjEl) {
-      const d = playerData.daysSinceCMJ;
-      cmjEl.value = d <= 1 ? '0' : d <= 3 ? '2' : d <= 6 ? '4' : '7';
-    }
   }
 }
 
