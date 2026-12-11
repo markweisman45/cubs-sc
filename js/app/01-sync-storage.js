@@ -112,6 +112,9 @@ function syncMetaRead() {
 }
 function syncMetaWrite(m) { try { _origLSSet.call(localStorage, SYNC_META_KEY, JSON.stringify(m)); } catch(e) {} }
 function syncTrackedKey(k) { return typeof k === 'string' && k.indexOf('cubs_sc') === 0 && SYNC_SKIP_KEYS.indexOf(k) === -1; }
+// Retired features' saved data (Grid Builder, old template flag): cleared from this browser so
+// "Sync now" can't put it back in the cloud.
+['cubs_sc_grid_v1', 'cubs_sc_templates_v4'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
 Storage.prototype.setItem = function(k, v) {
   var track = (this === window.localStorage) && !_syncMetaSuppress && !_syncBooting && syncTrackedKey(k);
   var changed = track ? (this.getItem(k) !== String(v)) : false;
