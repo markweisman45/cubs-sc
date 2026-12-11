@@ -180,6 +180,133 @@
   }
   window.rampWeekAgg = function (name) { var a = R && R.athletes[name]; return a ? weekAgg(daysFor(a)) : {}; };
 
+  // ── Athletes' logs: what they actually did (ramp_logs; saved from their link) ──
+  // log = { thr:{n,ft,mph,rpe}, hit:{n,live,mph,rpe}, run:{yd,mph,rpe}, pain, note, plan, skip, at }
+  var RL = {}, RL_LOADED = false, RL_LOADING = null;
+  window.rampLogs = function () { return RL; };
+  function rlLoad(force) {
+    if (RL_LOADING && !force) return RL_LOADING;
+    RL_LOADING = (async function () {
+      try {
+        var db = typeof getSupaClient === 'function' ? getSupaClient() : null; if (!db) return;
+        var q = await db.from('ramp_logs').select('athlete,day,log');
+        if (q.error) { console.warn('[ramp logs]', q.error.message); return; }
+        var next = {}; (q.data || []).forEach(function (x) { (next[x.athlete] = next[x.athlete] || {})[x.day] = x.log || {}; });
+        RL = next; RL_LOADED = true;
+        rerender();
+        try { if (typeof renderInbox === 'function' && document.getElementById('inbox-body')) renderInbox(); else if (typeof updateInboxBadge === 'function') updateInboxBadge(); } catch (e) {}
+      } catch (e) { console.warn('[ramp logs]', e); }
+    })();
+    return RL_LOADING;
+  }
+  window.rampLogsReload = function () { return rlLoad(true); };
+  setTimeout(function () { rlLoad(); }, 2500);
+  setInterval(function () { if (document.visibilityState === 'visible') rlLoad(true); }, 5 * 60 * 1000);
+
+  // RPE ↔ % of max — same scale the athlete page shows him (target RPE sits low on purpose)
+  function pctRpe(x) { return Math.min(10, Math.max(2, Math.round(5 + (x - 0.78) / 0.22 * 5))); }
+  function rpePct(r) { return r ? Math.max(0.5, Math.min(1, 0.78 + (r - 5) / 5 * 0.22)) : 0; }
+  function actualPct(o, max, planPct, asPlanned) {
+    if (!o) return { p: 0, est: false };
+    if (o.mph && max) return { p: o.mph / max, est: false };
+    if (asPlanned && planPct) return { p: planPct, est: false, rpe: o.rpe };
+    if (o.rpe) return { p: rpePct(o.rpe), est: true, rpe: o.rpe };
+    return { p: 0, est: false };
+  }
+  // Above plan: mph → more than 8 points of max over the plan; RPE → 2+ over the target RPE he was shown
+  function overPlan(label, a, plan) {
+    if (!plan || !a.p) return '';
+    if (a.est) return a.rpe >= pctRpe(plan) + 2 ? label + ' RPE ' + a.rpe + ' vs target ' + pctRpe(plan) : '';
+    return a.p > plan + 0.08 ? label + ' ' + Math.round(a.p * 100) + '% vs plan ' + Math.round(plan * 100) + '%' : '';
+  }
+  // One day: plan vs what he logged
+  function dayCompare(a, d) {
+    var L = ((RL[a.name] || {})[d[IX.date]]) || null;
+    var mt = String(d[IX.maxThrow] || ''), ft = /^\d+$/.test(mt) ? +mt : (mt === 'cap' && a.cap ? a.cap : 0);
+    var P = { thr: d[IX.throws], ft: ft, tp: d[IX.tp], hit: d[IX.swings], live: d[IX.pitches], sp: d[IX.sp], yd: d[IX.sprintYd], rp: d[IX.rp] };
+    var work = !!(d[IX.throwing] || d[IX.hitting] || d[IX.running]);
+    var out = { date: d[IX.date], d: d, plan: P, log: L, work: work };
+    if (L && !L.skip) {
+      var t = actualPct(L.thr, a.maxThrow, P.tp, L.plan), s = actualPct(L.hit, a.maxBat, P.sp, L.plan), r = actualPct(L.run, a.maxSprint, P.rp, L.plan);
+      out.act = { thr: (L.thr || {}).n || 0, ft: (L.thr || {}).ft || 0, tp: t, hit: (L.hit || {}).n || 0, live: (L.hit || {}).live || 0, sp: s, yd: (L.run || {}).yd || 0, rp: r };
+      out.over = [overPlan('throw', t, P.tp), overPlan('swing', s, P.sp), overPlan('sprint', r, P.rp)].filter(Boolean);
+    }
+    return out;
+  }
+  // A week for one athlete: planned vs done volume, days logged
+  function weekCompare(name, wsISO) {
+    var a = R && R.athletes[name]; if (!a) return null;
+    a = Object.assign({ name: name }, a);
+    var today = iso(new Date()), ws = D(wsISO), we = iso(add(ws, 6));
+    var days = daysFor(a).filter(function (d) { return d[IX.date] >= wsISO && d[IX.date] <= we; });
+    var w = { days: [], workDays: 0, due: 0, logged: 0, skipped: 0, pain: [], over: [], pT: 0, aT: 0, pS: 0, aS: 0, pY: 0, aY: 0 };
+    days.forEach(function (d) {
+      var c = dayCompare(a, d); w.days.push(c);
+      if (!c.work) return;
+      w.workDays++;
+      if (d[IX.date] > today) return;
+      w.due++;
+      if (c.log) { w.logged++; if (c.log.skip) w.skipped++; if (c.log.pain && c.log.pain !== 'none') w.pain.push(c.date); if (c.over && c.over.length) w.over.push(c.date); }
+      w.pT += c.plan.thr || 0; w.pS += c.plan.hit || 0; w.pY += c.plan.yd || 0;
+      if (c.act) { w.aT += c.act.thr; w.aS += c.act.hit; w.aY += c.act.yd; }
+    });
+    var parts = [[w.aT, w.pT], [w.aS, w.pS], [w.aY, w.pY]].filter(function (x) { return x[1] > 0; });
+    w.vol = parts.length ? parts.reduce(function (s, x) { return s + Math.min(1.5, x[0] / x[1]); }, 0) / parts.length : null;
+    return w;
+  }
+  window.rampWeekCompare = weekCompare;
+  function cellFor(name, w, wk) {
+    var c = weekCompare(name, wk);
+    if (!c || !c.workDays) return '';
+    if (!c.due) return { html: '', title: '' };
+    var col, txt;
+    if (!c.logged) { col = '#475569'; txt = '–'; }
+    else {
+      var v = c.vol == null ? 1 : c.vol, cov = c.logged / c.due;
+      col = c.pain.length ? '#ef4444' : (v >= 0.9 && cov >= 0.8) ? '#22c55e' : (v >= 0.6 && cov >= 0.5) ? '#f59e0b' : '#ef4444';
+      txt = c.vol == null ? '✓' : Math.round(c.vol * 100);
+    }
+    var tip = name + ' · ' + c.logged + '/' + c.due + ' days logged' + (c.skipped ? ' (' + c.skipped + ' skipped)' : '')
+      + (c.pT ? '\nThrows ' + num(c.aT) + ' / ' + num(c.pT) : '') + (c.pS ? '\nSwings ' + num(c.aS) + ' / ' + num(c.pS) : '') + (c.pY ? '\nSprint yd ' + num(c.aY) + ' / ' + num(c.pY) : '')
+      + (c.pain.length ? '\n🚩 Sore: ' + c.pain.map(fmt).join(', ') : '') + (c.over.length ? '\n⚡ Above plan: ' + c.over.map(fmt).join(', ') : '') + '\nClick for day by day';
+    return { html: '<div class="rmp-lv" style="background:' + col + '44;color:#fff;cursor:pointer;">' + (c.pain.length ? '🚩' : '') + txt + '</div>', title: tip };
+  }
+
+  // Day-by-day modal
+  window.rampWeekOpen = function (name, wk) {
+    var c = weekCompare(name, wk); if (!c) return;
+    var a = R.athletes[name];
+    var m = document.getElementById('rampLogModal');
+    if (!m) { m = document.createElement('div'); m.id = 'rampLogModal'; m.className = 'modal-overlay'; m.style.display = 'none'; document.body.appendChild(m); }
+    var cell = function (act, plan, unit) { if (!plan && !act) return '<td style="color:var(--text3);">—</td>'; var bad = plan && act != null && act < plan * 0.8, hi = plan && act > plan * 1.15; return '<td' + (bad ? ' style="color:#fbbf24;"' : hi ? ' style="color:#f87171;"' : '') + '>' + (act == null ? '<span style="color:var(--text3);">' + num(plan) + '</span>' : num(act) + (plan ? '<span style="color:var(--text3);"> / ' + num(plan) + '</span>' : '')) + (unit || '') + '</td>'; };
+    var pcell = function (A, k, plan) {
+      var x = A && A[k]; if (!plan && !(x && x.p)) return '<td style="color:var(--text3);">—</td>';
+      var hi = x && overPlan('', x, plan);
+      var shown = !x || !x.p ? '<span style="color:var(--text3);">—</span>' : x.est ? 'RPE ' + x.rpe : Math.round(x.p * 100) + '%';
+      var tgt = plan ? (x && x.est ? 'RPE ' + pctRpe(plan) : Math.round(plan * 100) + '%') : '';
+      return '<td' + (hi ? ' style="color:#f87171;font-weight:700;"' : '') + '>' + shown + (tgt ? '<span style="color:var(--text3);"> / ' + tgt + '</span>' : '') + '</td>';
+    };
+    var today = iso(new Date());
+    var rows = c.days.map(function (x) {
+      var d = x.d, L = x.log, A = x.act || null, dn = D(x.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      if (!x.work) return '<tr style="color:var(--text3);"><td>' + dn + '</td><td colspan="8">Off</td></tr>';
+      var status = !L ? (x.date > today ? '<span style="color:var(--text3);">upcoming</span>' : '<span style="color:#94a3b8;">not logged</span>') : L.skip ? '<span style="color:#fbbf24;">skipped</span>' : L.plan ? '<span style="color:#4ade80;">as planned</span>' : '<span style="color:#4ade80;">logged</span>';
+      var pain = L && L.pain && L.pain !== 'none' ? ' <span style="color:#f87171;">🚩 ' + esc(L.pain === 'arm' ? 'arm/shoulder' : L.pain === 'leg' ? 'hamstring/leg' : 'other') + '</span>' : '';
+      var r = '<tr><td style="white-space:nowrap;">' + dn + '<div style="font-size:10px;">' + status + pain + '</div></td>'
+        + cell(A ? A.thr : null, x.plan.thr) + cell(A ? A.ft || null : null, x.plan.ft, ' ft') + pcell(A, 'tp', x.plan.tp)
+        + cell(A ? A.hit : null, x.plan.hit) + pcell(A, 'sp', x.plan.sp)
+        + cell(A ? A.yd : null, x.plan.yd) + pcell(A, 'rp', x.plan.rp) + '<td style="max-width:180px;font-size:11px;color:var(--text2);">' + esc((L && L.note) || '') + '</td></tr>';
+      return r;
+    }).join('');
+    m.innerHTML = '<div class="modal-box" style="width:960px;max-width:96vw;max-height:88vh;overflow:auto;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;"><div><div style="font-family:\'Bebas Neue\',sans-serif;font-size:22px;letter-spacing:1px;color:#6BA3F8;">⚾ ' + esc(name) + ' — week of ' + esc(fmt(wk)) + '</div>'
+      + '<div style="font-size:11px;color:var(--text3);margin-top:2px;">' + esc(a.group + (a.pos ? ' · ' + a.pos : '')) + ' · max arm ' + (a.maxThrow || '—') + ' / bat ' + (a.maxBat || '—') + ' / sprint ' + (a.maxSprint || '—') + ' mph · done / plan · RPE = no radar, compared with the target RPE he was shown</div></div>'
+      + '<button onclick="closeModal(\'rampLogModal\')" style="background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer;">✕</button></div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:12px;" class="rmp-tbl"><thead><tr style="color:var(--text3);font-size:10px;text-transform:uppercase;letter-spacing:.06em;text-align:left;"><th>Day</th><th>Throws</th><th>Longest</th><th>Throw %</th><th>Swings</th><th>Swing %</th><th>Sprint yd</th><th>Sprint %</th><th>Note</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + '<div style="font-size:11px;color:var(--text3);margin-top:10px;">Yellow = under 80% of the planned volume · red = over 115% of planned volume, or effort above plan (mph: 8+ points of max over the planned %; RPE: 2+ over his target RPE).</div></div>';
+    openModal('rampLogModal');
+  };
+
   // ── Styles ─────────────────────────────────────────────────────────────
   var css = ''
     + '.apg tr.rmp td.c{padding:1px;}'
@@ -190,6 +317,7 @@
     + '.rmp-pill{display:inline-block;padding:2px 9px;border-radius:100px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,.15);color:var(--text2);margin-left:4px;background:transparent;}'
     + '.rmp-pill.on{background:#f59e0b;color:#111;border-color:#f59e0b;}'
     + '.rmp-pill.on.lk{background:#ef4444;color:#fff;border-color:#ef4444;}'
+    + '.rmp-tbl td,.rmp-tbl th{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top;}'
     + '.rmp-btn{display:inline-block;padding:2px 9px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,.15);color:#fff;background:rgba(255,255,255,.06);margin-left:6px;}';
   var st = document.createElement('style'); st.id = 'rmp-css'; st.textContent = css; document.head.appendChild(st);
 
@@ -264,6 +392,15 @@
           var t = Math.round(Math.max(a.tpMax, a.spMax, a.rpMax) * 100);
           return td(w, t ? t : '', 'font-size:9px;color:var(--text2);', 'Highest % of max this week — throw ' + Math.round(a.tpMax * 100) + '% · swing ' + Math.round(a.spMax * 100) + '% · sprint ' + Math.round(a.rpMax * 100) + '%');
         }).join(''));
+        if (!P) {
+          inRamp.forEach(function (n) {
+            rows += row('Done vs plan' + (isGrp ? ' · ' + esc(n.split(' ').slice(-1)[0]) : ''), W.map(function (w) {
+              var k = key(w), c = cellFor(n, w, k);
+              if (!c || !c.html) return td(w, '');
+              return '<td class="c' + (w.isToday ? ' today' : '') + '" title="' + esc(c.title) + '" onclick="rampWeekOpen(\'' + esc(n).replace(/'/g, '&#39;') + '\',\'' + k + '\')">' + c.html + '</td>';
+            }).join(''));
+          });
+        }
         return insert(h, W, rows);
       } catch (e) { console.error('[ramp] annual', e); return h; }
   }, 'baseball ramp · plan rows');
@@ -272,6 +409,33 @@
     var at = notes >= 0 ? notes : h.lastIndexOf('</tbody>');
     return h.slice(0, at) + rows + h.slice(at);
   }
+
+  // Inbox: soreness flags, skipped days with a reason, work well above the planned intensity
+  Hooks.transform('inbox:items', function (items) {
+    try {
+      if (!R || !R.athletes) return items;
+      var since = iso(add(new Date(), -21));
+      Object.keys(RL).forEach(function (name) {
+        var a = R.athletes[name]; if (!a) return;
+        a = Object.assign({ name: name }, a);
+        var byDate = {}; daysFor(a).forEach(function (d) { byDate[d[IX.date]] = d; });
+        var row = (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).filter(function (r) { return r.athlete === name; }).slice(-1)[0];
+        Object.keys(RL[name]).forEach(function (dk) {
+          if (dk < since) return;
+          var L = RL[name][dk] || {}, d = byDate[dk], base = { athlete: name, program: 'Baseball ramp', date: dk, rowId: row ? row.id : null, rampWeek: iso(monday(D(dk))) };
+          var where = d ? 'Wk ' + d[IX.week] + ' · ' + (d[IX.phase] || '') : 'Ramp day';
+          if (L.pain && L.pain !== 'none') items.push(Object.assign({ id: 'ramp|' + name + '|' + dk + '|pain', type: 'pain', pri: 1, title: '🚩 Ramp — sore: ' + (L.pain === 'arm' ? 'arm / shoulder' : L.pain === 'leg' ? 'hamstring / leg' : 'other'), detail: where + (L.note ? ' · "' + L.note + '"' : '') }, base));
+          if (L.skip) items.push(Object.assign({ id: 'ramp|' + name + '|' + dk + '|skip', type: 'missed', pri: 3, title: '⏸ Skipped a ramp day', detail: where + (L.note ? ' · "' + L.note + '"' : '') }, base));
+          else if (d) {
+            var c = dayCompare(a, d);
+            if (c.over && c.over.length) items.push(Object.assign({ id: 'ramp|' + name + '|' + dk + '|over', type: 'ramp', pri: 2, title: '⚡ Ramp — above planned intensity', detail: where + ' · ' + c.over.join(' · ') }, base));
+            if (L.note && !(L.pain && L.pain !== 'none')) items.push(Object.assign({ id: 'ramp|' + name + '|' + dk + '|note', type: 'note', pri: 4, title: '💬 Ramp note', detail: where + ' · "' + L.note + '"' }, base));
+          }
+        });
+      });
+    } catch (e) { console.warn('[ramp inbox]', e); }
+    return items;
+  }, 'baseball ramp · athlete logs');
 
   // Cloud data loads after first paint — pick up the ramp key when it lands
   var _seen = localStorage.getItem(KEY);

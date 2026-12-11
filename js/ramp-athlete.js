@@ -10,6 +10,7 @@
   var F = ['date', 'track', 'week', 'phase', 'throwing', 'defense', 'hitting', 'running', 'note', 'tp', 'sp', 'rp', 'tc', 'hc', 'rc', 'throws', 'swings', 'sprintYd', 'accels', 'curved', 'pitches', 'totalFt', 'tof', 'maxThrow'];
   var IX = {}; F.forEach(function (k, i) { IX[k] = i; });
   var RAMP = null, DAYS = [], SEL = null, LOADED = false;
+  var LOGS = {}, PENDING = {}, SAVED_AT = {}, LK = '';  // his ramp logs { 'YYYY-MM-DD': log }, unsent days, last save time
 
   var pad = function (n) { return String(n).padStart(2, '0'); };
   var iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -44,7 +45,28 @@
     + '.rp-note{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:rgba(252,211,77,.1);border:1px solid rgba(252,211,77,.3);color:#FCD34D;font-size:13px;font-weight:600;}'
     + '.rp-off{padding:28px 14px;text-align:center;color:var(--text2);font-size:15px;border-radius:16px;background:var(--surface);border:1px solid var(--border);margin-bottom:12px;}'
     + '.rp-key{font-size:11px;color:var(--text3);line-height:1.6;margin:6px 2px 90px;}'
-    + '.rp-key b{color:var(--text2);}';
+    + '.rp-key b{color:var(--text2);}'
+    + '.rp-d .ck{position:absolute;top:3px;right:5px;font-size:9px;color:#4ade80;}'
+    + '.rp-d{position:relative;}'
+    + '.rp-log{margin:0 0 12px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--border);border-left:3px solid #4ade80;}'
+    + '.rp-log .h{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}'
+    + '.rp-log .q{display:flex;gap:8px;margin-bottom:12px;}'
+    + '.rp-log .q button{flex:1;padding:10px 6px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:#fff;font-size:13px;font-weight:700;cursor:pointer;}'
+    + '.rp-log .q button.pl{background:rgba(74,222,128,.14);border-color:rgba(74,222,128,.45);color:#4ade80;}'
+    + '.rp-log .sec{font-size:11px;font-weight:700;color:var(--text2);margin:10px 0 6px;}'
+    + '.rp-log .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}'
+    + '.rp-log label{display:block;font-size:10px;color:var(--text3);font-weight:600;letter-spacing:.04em;}'
+    + '.rp-log input,.rp-log select,.rp-log textarea{width:100%;box-sizing:border-box;margin-top:3px;padding:9px 8px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:#fff;font-size:16px;font-family:inherit;}'
+    + '.rp-log .pc{font-size:10px;color:var(--text3);margin-top:3px;min-height:12px;}'
+    + '.rp-log .pc.hi{color:#fbbf24;}'
+    + '.rp-log .chips{display:flex;gap:6px;flex-wrap:wrap;}'
+    + '.rp-log .chips button{padding:7px 12px;border-radius:100px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:12px;font-weight:700;cursor:pointer;}'
+    + '.rp-log .chips button.on{background:rgba(248,113,113,.18);border-color:#f87171;color:#fca5a5;}'
+    + '.rp-log .chips button.on.ok{background:rgba(74,222,128,.14);border-color:#4ade80;color:#4ade80;}'
+    + '.rp-log .sv{margin-top:12px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-l);color:#fff;font-size:15px;font-weight:800;cursor:pointer;}'
+    + '.rp-log .st{font-size:11px;color:var(--text3);text-align:center;margin-top:8px;}'
+    + '.rp-log .st.ok{color:#4ade80;}'
+    + '.rp-log .st.bad{color:#fbbf24;}';
   document.head.appendChild(st);
 
   // ── Load ───────────────────────────────────────────────────────────────
@@ -64,6 +86,7 @@
       }
     } catch (x) { console.warn('[ramp]', x); }
     prep();
+    await loadLogs();
     tabBtn();
     try { if (localStorage.getItem('ctab') === 'ramp' && DAYS.length) TAB = 'ramp'; } catch (x) {}
     if (typeof renderAll === 'function' && PROG) renderAll();
@@ -84,6 +107,118 @@
     var b = document.createElement('button'); b.id = 'tab-ramp'; b.innerHTML = '<span class="ti">⚾</span>BASEBALL';
     b.onclick = function () { setTab('ramp'); };
     var prof = document.getElementById('tab-profile'); bar.insertBefore(b, prof || null);
+  }
+
+  // ── His logs: what he actually did each ramp day ───────────────────────
+  // log = { thr:{n,ft,mph,rpe}, hit:{n,live,mph,rpe}, run:{yd,mph,rpe}, pain:'none'|'arm'|'leg'|'other', note, plan:1 (as planned), skip:1, at }
+  function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (x) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (x) {} }
+  async function loadLogs() {
+    LK = 'crlog_' + (LINK_TOK || (PROG && PROG.athlete) || '');
+    LOGS = lsGet(LK, {}); PENDING = lsGet(LK + '_p', {});
+    try {
+      if (typeof SUPA === 'undefined' || !SUPA) return;
+      if (LINK_TOK) {
+        var r = await SUPA.rpc('athlete_get_ramp_logs', { tok: LINK_TOK });
+        if (!r.error && r.data) { var cloud = r.data; Object.keys(PENDING).forEach(function (k) { if (LOGS[k]) cloud[k] = LOGS[k]; }); LOGS = cloud; lsSet(LK, LOGS); }
+        flush();
+      } else if (PROG && PROG.athlete) {   // coach preview (signed in): read only
+        var q = await SUPA.from('ramp_logs').select('day,log').eq('athlete', PROG.athlete);
+        if (!q.error && q.data) { LOGS = {}; q.data.forEach(function (x) { LOGS[x.day] = x.log; }); }
+      }
+    } catch (x) { console.warn('[ramp logs]', x); }
+  }
+  async function flush() {
+    if (!LINK_TOK || typeof SUPA === 'undefined' || !SUPA) return;
+    var keys = Object.keys(PENDING);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      try { var r = await SUPA.rpc('athlete_save_ramp_log', { tok: LINK_TOK, day: k, log: LOGS[k] || {} }); if (r.error) throw r.error; delete PENDING[k]; SAVED_AT[k] = 'ok'; }
+      catch (x) { SAVED_AT[k] = 'bad'; console.warn('[ramp log save]', x); }
+    }
+    lsSet(LK + '_p', PENDING);
+  }
+  function planned(d) {
+    var A = RAMP.athlete, mt = String(d[IX.maxThrow] || '');
+    var ft = /^\d+$/.test(mt) ? +mt : (mt === 'cap' && A.cap ? A.cap : 0);
+    return {
+      thr: d[IX.throwing] ? { n: d[IX.throws] || 0, ft: ft, pct: d[IX.tp] || 0 } : null,
+      hit: d[IX.hitting] ? { n: d[IX.swings] || 0, live: d[IX.pitches] || 0, pct: d[IX.sp] || 0 } : null,
+      run: d[IX.running] ? { yd: d[IX.sprintYd] || 0, pct: d[IX.rp] || 0 } : null
+    };
+  }
+  window.rampPct = function (k, max) {   // live "% of max" under an mph box
+    var inp = document.getElementById('rl-' + k + '-mph'), out = document.getElementById('rl-' + k + '-pc'); if (!inp || !out) return;
+    var v = parseFloat(inp.value), d = dayOf(SEL), P = d ? planned(d) : null, want = P && P[k] ? P[k].pct : 0;
+    if (!v || !max) { out.textContent = ''; out.className = 'pc'; return; }
+    var pc = Math.round(v / max * 100);
+    out.textContent = pc + '% of your max' + (want ? ' · plan ' + Math.round(want * 100) + '%' : '');
+    out.className = 'pc' + (want && pc > Math.round(want * 100) + 8 ? ' hi' : '');
+  };
+  var PAIN = null;
+  window.rampPain = function (p) { PAIN = p; document.querySelectorAll('#rl-pain button').forEach(function (b) { var on = b.getAttribute('data-p') === p; b.className = on ? ('on' + (p === 'none' ? ' ok' : '')) : ''; }); };
+  function val(id) { var el = document.getElementById(id); if (!el) return undefined; var v = String(el.value || '').trim(); if (v === '') return undefined; var n = parseFloat(v); return isNaN(n) ? undefined : n; }
+  function clean(o) { Object.keys(o).forEach(function (k) { if (o[k] === undefined || o[k] === null || o[k] === '') delete o[k]; }); return o; }
+  async function store(dk, log) {
+    log.at = new Date().toISOString();
+    LOGS[dk] = log; PENDING[dk] = 1; SAVED_AT[dk] = 'saving';
+    lsSet(LK, LOGS); lsSet(LK + '_p', PENDING);
+    renderAll();
+    await flush();
+    renderAll();
+  }
+  window.rampLogSave = function () {
+    var dk = SEL, d = dayOf(dk); if (!d) return;
+    var P = planned(d), log = {};
+    if (P.thr) log.thr = clean({ n: val('rl-thr-n'), ft: val('rl-thr-ft'), mph: val('rl-thr-mph'), rpe: val('rl-thr-rpe') });
+    if (P.hit) log.hit = clean({ n: val('rl-hit-n'), live: val('rl-hit-live'), mph: val('rl-hit-mph'), rpe: val('rl-hit-rpe') });
+    if (P.run) log.run = clean({ yd: val('rl-run-yd'), mph: val('rl-run-mph'), rpe: val('rl-run-rpe') });
+    ['thr', 'hit', 'run'].forEach(function (k) { if (log[k] && !Object.keys(log[k]).length) delete log[k]; });
+    var note = (document.getElementById('rl-note') || {}).value; if (note && note.trim()) log.note = note.trim().slice(0, 500);
+    var prev = LOGS[dk] || {};
+    log.pain = PAIN || prev.pain || 'none';
+    if (!log.thr && !log.hit && !log.run && !log.note && log.pain === 'none') { alert('Fill in what you did (or tap "Did it as planned").'); return; }
+    store(dk, log);
+  };
+  window.rampLogPlanned = function () {
+    var dk = SEL, d = dayOf(dk); if (!d) return;
+    var P = planned(d), log = { plan: 1, pain: PAIN || 'none' };
+    if (P.thr) log.thr = clean({ n: P.thr.n || undefined, ft: P.thr.ft || undefined, rpe: P.thr.pct ? rpe(P.thr.pct) : undefined });
+    if (P.hit) log.hit = clean({ n: P.hit.n || undefined, live: P.hit.live || undefined, rpe: P.hit.pct ? rpe(P.hit.pct) : undefined });
+    if (P.run) log.run = clean({ yd: P.run.yd || undefined, rpe: P.run.pct ? rpe(P.run.pct) : undefined });
+    var note = (document.getElementById('rl-note') || {}).value; if (note && note.trim()) log.note = note.trim().slice(0, 500);
+    store(dk, log);
+  };
+  window.rampLogSkip = function () {
+    var dk = SEL; if (!dayOf(dk)) return;
+    var note = (document.getElementById('rl-note') || {}).value;
+    if (!note || !note.trim()) { note = prompt('Skipped today — what happened? (optional)') || ''; }
+    store(dk, clean({ skip: 1, pain: PAIN || 'none', note: note.trim().slice(0, 500) }));
+  };
+  function logHTML(d) {
+    var dk = SEL, A = RAMP.athlete, P = planned(d), L = LOGS[dk] || {}, pv = function (o, k) { return o && o[k] != null ? o[k] : ''; };
+    if (dk > todayISO()) return '';
+    if (!P.thr && !P.hit && !P.run) return '';
+    PAIN = L.pain || null;
+    var preview = !LINK_TOK;
+    var inp = function (id, label, v, ph, extra) { return '<div><label>' + label + '</label><input id="' + id + '" type="number" inputmode="decimal" value="' + e(v) + '" placeholder="' + e(ph) + '"' + (extra || '') + (preview ? ' disabled' : '') + '>'; };
+    var rpeSel = function (id, v) { var o = '<option value="">—</option>'; for (var i = 1; i <= 10; i++) o += '<option' + (+v === i ? ' selected' : '') + '>' + i + '</option>'; return '<div><label>OR EFFORT (RPE)</label><select id="' + id + '"' + (preview ? ' disabled' : '') + '>' + o + '</select><div class="pc"></div></div>'; };
+    var mph = function (k, v, max) { return inp('rl-' + k + '-mph', 'TOP MPH', v, max ? 'max ' + max : 'radar / sensor', ' step="0.1" oninput="rampPct(\'' + k + '\',' + (max || 0) + ')"') + '<div class="pc" id="rl-' + k + '-pc"></div></div>'; };
+    var st = SAVED_AT[dk], saved = L.at ? new Date(L.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    var status = st === 'saving' ? '<div class="st">Saving…</div>'
+      : (st === 'bad' || PENDING[dk]) ? '<div class="st bad">Saved on your phone — will send when you\'re back online.</div>'
+      : saved ? '<div class="st ok">✓ Logged ' + (L.skip ? '(skipped) ' : L.plan ? '(as planned) ' : '') + saved + '</div>' : '';
+    var h = '<div class="rp-log"><div class="h"><span>📝 What you did</span>' + (L.at ? '<span style="color:#4ade80;">✓ LOGGED</span>' : '') + '</div>';
+    if (preview) h += '<div class="st" style="margin:0 0 10px;">Coach preview — athletes log this on their link.</div>';
+    else h += '<div class="q"><button class="pl" onclick="rampLogPlanned()">✓ Did it as planned</button><button onclick="rampLogSkip()">Skipped today</button></div>';
+    if (P.thr) h += '<div class="sec">🎯 Throwing</div><div class="row">' + inp('rl-thr-n', 'THROWS', pv(L.thr, 'n'), P.thr.n || '') + '</div>' + inp('rl-thr-ft', 'LONGEST (FT)', pv(L.thr, 'ft'), P.thr.ft || '') + '</div>' + mph('thr', pv(L.thr, 'mph'), A.maxThrow) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-thr-rpe', pv(L.thr, 'rpe')) + '</div>';
+    if (P.hit) h += '<div class="sec">🏏 Hitting</div><div class="row">' + inp('rl-hit-n', 'SWINGS', pv(L.hit, 'n'), P.hit.n || '') + '</div>' + (P.hit.live ? inp('rl-hit-live', 'LIVE PITCHES', pv(L.hit, 'live'), P.hit.live) + '</div>' : '<div></div>') + mph('hit', pv(L.hit, 'mph'), A.maxBat) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-hit-rpe', pv(L.hit, 'rpe')) + '</div>';
+    if (P.run) h += '<div class="sec">🏃 Running</div><div class="row">' + inp('rl-run-yd', 'SPRINT YD', pv(L.run, 'yd'), P.run.yd || '') + '</div><div></div>' + mph('run', pv(L.run, 'mph'), A.maxSprint) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-run-rpe', pv(L.run, 'rpe')) + '</div>';
+    var chip = function (p, t) { var on = (L.pain || '') === p; return '<button data-p="' + p + '" class="' + (on ? 'on' + (p === 'none' ? ' ok' : '') : '') + '"' + (preview ? ' disabled' : ' onclick="rampPain(\'' + p + '\')"') + '>' + t + '</button>'; };
+    h += '<div class="sec">Anything sore or tight?</div><div class="chips" id="rl-pain">' + chip('none', 'All good') + chip('arm', 'Arm / shoulder') + chip('leg', 'Hamstring / leg') + chip('other', 'Other') + '</div>';
+    h += '<div class="sec">Note (optional)</div><textarea id="rl-note" rows="2" maxlength="500" placeholder="Anything your coach should know"' + (preview ? ' disabled' : '') + '>' + e(L.note || '') + '</textarea>';
+    if (!preview) h += '<button class="sv" onclick="rampLogSave()">Save</button>';
+    return h + status + '</div>';
   }
 
   // ── View ───────────────────────────────────────────────────────────────
@@ -110,7 +245,7 @@
     for (var i = 0; i < 7; i++) {
       var dt = add(ws, i), dk = iso(dt), x = dayOf(dk), work = x && (x[IX.throws] || x[IX.swings] || x[IX.sprintYd] || x[IX.running] || x[IX.defense]);
       var c = !x ? 'transparent' : /game|sim/i.test(x[IX.throwing] + x[IX.hitting]) ? '#F87171' : work ? '#5B8CF5' : 'rgba(255,255,255,.12)';
-      h += '<div class="rp-d' + (dk === SEL ? ' on' : '') + (dk === td ? ' td' : '') + (!work ? ' off' : '') + '" style="--c:' + c + ';" onclick="rampSel(\'' + dk + '\')"><div class="a">' + dt.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase() + '</div><div class="b">' + dt.getDate() + '</div><i></i></div>';
+      h += '<div class="rp-d' + (dk === SEL ? ' on' : '') + (dk === td ? ' td' : '') + (!work ? ' off' : '') + '" style="--c:' + c + ';" onclick="rampSel(\'' + dk + '\')">' + (LOGS[dk] ? '<span class="ck">✓</span>' : '') + '<div class="a">' + dt.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase() + '</div><div class="b">' + dt.getDate() + '</div><i></i></div>';
     }
     h += '</div>';
     if (!d) {
@@ -125,9 +260,10 @@
         h += card('🧤', 'Defense', '', d[IX.defense], '', 0, TL);
         h += card('🏏', 'Hitting', 'hc', d[IX.hitting], target(d[IX.sp], A.maxBat, 0) + (d[IX.swings] ? '<div class="g"><div><b>' + d[IX.swings] + '</b><span>SWINGS</span></div><div><b>' + (d[IX.pitches] || '—') + '</b><span>LIVE PITCHES</span></div><div><b>' + (A.maxBat || '—') + '</b><span>YOUR MAX MPH</span></div></div>' : ''), d[IX.hc], HL);
         h += card('🏃', 'Running', 'rc', d[IX.running], target(d[IX.rp], A.maxSprint, 1) + (d[IX.sprintYd] || d[IX.accels] ? '<div class="g"><div><b>' + (d[IX.sprintYd] || 0) + '</b><span>SPRINT YD</span></div><div><b>' + (d[IX.accels] || 0) + '</b><span>ACCELS</span></div><div><b>' + (d[IX.curved] || 0) + '</b><span>CURVED</span></div></div>' : ''), d[IX.rc], RL);
+        h += logHTML(d);
       }
     }
-    h += '<div class="rp-key"><b>Target</b> = % of your max and the mph that means for you. <b>No radar, bat sensor or GPS?</b> Go by RPE (1–10, 10 = all-out): it\'s set lower than the % because a "75% effort" throw or swing usually comes out much harder than 75%. <b>Lvl</b> = how game-like the work is. <b>Live pitches</b> = pitches where you have to decide (takes and check swings count). Any arm or hamstring issue — stop and tell your coach.</div>';
+    h += '<div class="rp-key"><b>Target</b> = % of your max and the mph that means for you. <b>No radar, bat sensor or GPS?</b> Go by RPE (1–10, 10 = all-out): it\'s set lower than the % because a "75% effort" throw or swing usually comes out much harder than 75%. <b>Lvl</b> = how game-like the work is. <b>Live pitches</b> = pitches where you have to decide (takes and check swings count). Any arm or hamstring issue — stop, tap it in <b>What you did</b>, and tell your coach. <b>Did it as planned</b> logs the day\'s numbers in one tap; change any box and Save if it was different.</div>';
     return h + '</div>';
   }
   window.rampNav = function (n) { SEL = iso(add(D(SEL), n)); renderAll(); window.scrollTo({ top: 0 }); };
