@@ -696,6 +696,7 @@ body.offseason #acwrRecs { display: none; }
     <button class="nav-btn" onclick="switchTab('spring', this)" data-ico="award">Spring Readiness</button>
     <div class="mw-nav-label">Data</div>
     <button class="nav-btn" onclick="switchTab('import', this)" data-ico="upload">Data Import</button>
+    <button class="nav-btn" onclick="sciOpenMethods()" data-ico="file" title="How every number is built and when a change is real">Methods</button>
   </div>
 
   <details class="mw-backup">
@@ -758,6 +759,7 @@ body.offseason #acwrRecs { display: none; }
         <div class="off-season-only card section-mb" style="padding:10px 14px;border-color:rgba(147,197,253,.35);background:rgba(59,130,246,.06);font-size:12px;color:#bfdbfe;">
           🌙 <b>Off-season</b> — in-season load alarms are paused (ACWR, strain, HE-run and hitting flags). The numbers below are from his last tracked games and aren't scored.
         </div>
+        <div id="sci-load-host"></div>
 
         <!-- Program Compliance — real completion data pulled from the shared program link -->
         <div class="card section-mb" id="compliance-card" style="display:none;">
@@ -777,7 +779,7 @@ body.offseason #acwrRecs { display: none; }
                 border-radius:8px;border:2px solid rgba(255,255,255,0.1);flex-shrink:0;
                 background:#1a1f2e;">
               <div style="flex:1;">
-                <div class="card-title" style="margin-bottom:4px;">TODAY'S STRAIN</div>
+                <div class="card-title" style="margin-bottom:4px;" title="Foster weekly strain (load × monotony) — descriptive, not a readiness score">WEEKLY STRAIN · DESCRIPTIVE</div>
                 <div class="status-badge yellow" id="statusBadge" style="display:inline-block;">● MONITOR</div>
               </div>
             </div>
@@ -804,7 +806,7 @@ body.offseason #acwrRecs { display: none; }
           <!-- ACWR + Readiness Trend stacked on right -->
           <div style="display:flex;flex-direction:column;gap:16px;">
             <div class="card">
-              <div class="card-title">ACWR — High Effort + Total Distance</div>
+              <div class="card-title" title="Acute:chronic ratios inflate when chronic load is low, share data between the two windows and predict injury poorly — read the load summary above first">ACWR — High Effort + Total Distance <span style="font-size:10px;font-weight:500;color:var(--text3);letter-spacing:0;text-transform:none;">· context only</span></div>
               <div class="acwr-display" id="acwrDisplay">
                 <div>
                   <div class="acwr-num caution" id="acwrNum">1.064</div>
@@ -1992,7 +1994,7 @@ body.offseason #acwrRecs { display: none; }
 
       <!-- Top speed chart -->
       <div class="card" style="margin-bottom:14px;padding:12px;">
-        <div class="card-title" style="margin-bottom:8px;">Top Speed per Game</div>
+        <div class="card-title" id="he-speed-title" style="margin-bottom:8px;">Top Speed per Game</div>
         <div class="chart-wrap tall"><canvas id="heSpeedChart"></canvas></div>
       </div>
 
@@ -2798,7 +2800,7 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/app/06-flags-load-core.js?v=3"></script>
 <script src="js/app/07-charts-wellness.js?v=2"></script>
 <script src="js/app/08-team-brief-pdf.js?v=3"></script>
-<script src="js/app/09-speed.js?v=4"></script>
+<script src="js/app/09-speed.js?v=5"></script>
 <script src="js/app/10-1rm-exercise-library.js?v=5"></script>
 <script src="js/app/11-program-engine.js?v=4"></script>
 <script src="js/app/12-program-builder.js?v=6"></script>
@@ -2885,16 +2887,17 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/athlete-profile.js?v=5"></script>
 <script src="js/savant.js?v=3"></script>
 <script src="js/value-added.js?v=7"></script>
-<script src="js/vald-sync.js?v=7"></script>
-<script src="js/jump-profile.js?v=14"></script>
+<script src="js/vald-sync.js?v=8"></script>
+<script src="js/jump-profile.js?v=15"></script>
 <script src="js/mlb-norms.js?v=1"></script>
 <script src="js/jump-kpi.js?v=7"></script>
-<script src="js/jump-lma.js?v=2"></script>
+<script src="js/jump-lma.js?v=3"></script>
+<script src="js/sci.js?v=1"></script>
 <script src="js/data-fixes.js?v=5"></script>
-<script src="js/year-review.js?v=10"></script>
+<script src="js/year-review.js?v=11"></script>
 <script src="js/year-goals.js?v=6"></script>
 <script src="js/athlete-kpi.js?v=7"></script>
-<script src="js/data-check.js?v=6"></script>
+<script src="js/data-check.js?v=7"></script>
 <script src="js/error-view.js?v=2"></script>
 <script src="js/offseason.js?v=4"></script>
 <script src="js/year-writeup.js?v=4"></script>
@@ -2907,9 +2910,9 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/method-library.js?v=9"></script>
 <script src="js/program-check.js?v=6"></script>
 <script src="js/plan-timeline.js?v=3"></script>
-<script src="js/team-view.js?v=3"></script>
+<script src="js/team-view.js?v=4"></script>
 <script src="js/plan-tabs.js?v=1"></script>
-<script src="js/spring-readiness.js?v=1"></script>
-<script src="js/block-review.js?v=1"></script>
+<script src="js/spring-readiness.js?v=2"></script>
+<script src="js/block-review.js?v=2"></script>
 </body>
 </html>
