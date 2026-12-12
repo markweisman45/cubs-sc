@@ -264,24 +264,6 @@
     cal.parentElement.insertBefore(b, cal.nextSibling);
   }
 
-  function addTile() {
-    var grid = document.getElementById('landing-grid');
-    if (!grid || document.getElementById('ptl-tile')) return;
-    var cal = [].find.call(grid.children, function (c) { return /^Calendar/.test(c.textContent.trim()); });
-    if (!cal) return;
-    var t = cal.cloneNode(true);
-    t.id = 'ptl-tile';
-    t.removeAttribute('onclick');
-    if (t.children[0]) t.children[0].innerHTML = ICON.replace('width="18" height="18"', 'width="22" height="22" style="color:#FF6A13"');
-    if (t.children[1]) t.children[1].textContent = 'Plan Timeline';
-    if (t.children[2]) t.children[2].textContent = 'Every athlete\'s program blocks on one season timeline';
-    t.addEventListener('click', function () {
-      if (typeof enterApp === 'function') enterApp('calendar');
-      setTimeout(function () { open(); }, 50);
-    });
-    cal.parentElement.insertBefore(t, cal.nextSibling);
-  }
-
   function css() {
     if (document.getElementById('ptl-css')) return;
     var s = document.createElement('style');
@@ -329,7 +311,7 @@
     document.head.appendChild(s);
   }
 
-  function init() { try { css(); buildPage(); addNav(); addTile(); wrapSwitch(); } catch (e) { console.warn('plan-timeline init', e); } }
+  function init() { try { css(); buildPage(); addNav(); wrapSwitch(); } catch (e) { console.warn('plan-timeline init', e); } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // the sidebar/landing can be rebuilt after sign-in; re-check a few times
   [800, 2500, 6000].forEach(function (t) { setTimeout(init, t); });
