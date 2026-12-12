@@ -127,7 +127,7 @@
     if (typeof pbRenderDayGrid === 'function') pbRenderDayGrid();
     if (typeof pbOpenDay === 'function') pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
   };
-  window.pcMethodStrip = methodStrip;   // drawn under each lift row by pbLoadHint (13-pb-presets-editor)
+  window.pcMethodStrip = methodStrip;   // drawn in each lift row's ⋯ panel (js/pb-ux.js)
 
   // ── Program Check ─────────────────────────────────────────────────────────
   // Straight-set tempo that brings TUT inside [lo, hi] — keeps an explosive concentric

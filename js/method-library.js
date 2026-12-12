@@ -78,6 +78,7 @@ function mtLoadIntoBuilderCore(t, athlete, opts) {
     }
   }
   st.weeks = st.weekData.length; st.activeWeek = 0; st.athlete = athlete;
+  st.phaseLabel = pbuTemplateTitle(t.name);   // the template's own phase name, not the internal phase key
   if (opts.startDate) st.startDate = opts.startDate;
   delete st._savedProgId;
   PB_STATE = st;
@@ -303,7 +304,7 @@ function mtRenderRecent() {
   host.innerHTML = r.length ? '<div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin:2px 0 5px;">Recent</div>'
     + r.map(function (x) {
       return '<button onclick="mtLoadKey(\'' + mtEsc(x.key) + '\')" title="Load for the athlete above" style="display:block;width:100%;text-align:left;padding:6px 8px;margin-bottom:4px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;color:var(--text2);font-size:11px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'
-        + mtEsc(x.name) + ' <span style="color:var(--text3);font-size:10px;">· ' + (x.weeks || '?') + ' wk · ' + (x.days || '?') + 'd</span></button>';
+        + mtEsc(x.name) + ' <span style="color:var(--text3);font-size:10px;">· ' + (x.days || '?') + '-day · ' + (x.weeks || '?') + ' wk</span></button>';
     }).join('') : '';
 }
 function mtLoadKey(key, athlete) {
@@ -366,7 +367,7 @@ function mtRenderLibrary(m) {
         var open = f.open === t.key, w1 = open ? (t.pbState.weekData[0] || { days: [] }) : null;
         return '<div style="border:1px solid ' + (open ? 'rgba(99,102,241,0.45)' : 'rgba(255,255,255,0.08)') + ';border-radius:8px;padding:9px 11px;margin-bottom:6px;background:rgba(255,255,255,0.02);">'
           + '<div style="display:flex;align-items:center;gap:10px;">'
-          + '<div class="mt-open" data-key="' + mtEsc(t.key) + '" style="flex:1;min-width:0;cursor:pointer;"><div style="font-size:13px;color:#fff;font-weight:600;">' + mtEsc(t.name) + ' <span style="color:var(--text3);font-weight:400;font-size:11px;">' + (open ? '▴' : '▾') + '</span></div>'
+          + '<div class="mt-open" data-key="' + mtEsc(t.key) + '" style="flex:1;min-width:0;cursor:pointer;"><div style="font-size:13px;color:#fff;font-weight:600;">' + mtEsc(t.name) + (t.days && !/\d\s*-?\s*day/i.test(t.name) ? ' <span style="color:#a5b4fc;font-weight:700;">· ' + t.days + '-day</span>' : '') + ' <span style="color:var(--text3);font-weight:400;font-size:11px;">' + (open ? '▴' : '▾') + '</span></div>'
           + '<div style="font-size:10px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.weeks + ' wk · ' + t.days + ' days/wk' + (t.variant === 'pitcher' ? ' · pitcher' : '') + (t.source ? ' · ' + mtEsc(t.source) : '') + '</div></div>'
           + (t.kind === 'method' ? '<button class="mt-save" data-key="' + mtEsc(t.key) + '" title="Save a copy to My Templates to edit and reuse" style="padding:5px 8px;background:none;border:1px solid rgba(255,255,255,0.12);border-radius:5px;color:var(--text3);font-size:11px;cursor:pointer;">⭐</button>' : '')
           + '<button class="mt-load" data-key="' + mtEsc(t.key) + '" style="padding:6px 14px;background:#6366f1;border:none;border-radius:6px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Load</button></div>'
@@ -1067,7 +1068,8 @@ function mtDayChecks(d) {
 function mtDecorateDay() {
   if (typeof PB_ACTIVE_DAY === 'undefined' || !PB_ACTIVE_DAY) return;
   var day = PB_STATE.weekData[PB_ACTIVE_DAY.weekIdx] && PB_STATE.weekData[PB_ACTIVE_DAY.weekIdx].days[PB_ACTIVE_DAY.dayIdx];
-  document.querySelectorAll('button[onclick^="pbGenerateExerciseNote("]').forEach(function (btn) {
+  // Each row's ✕ anchors it: speed rows get ⚡ in the row, lift rows get 🧪 in their ⋯ panel (js/pb-ux.js)
+  document.querySelectorAll('#pb-session-editor button[onclick^="pbRemoveEx("]').forEach(function (btn) {
     if (btn.getAttribute('data-mt')) return;
     var a = (btn.getAttribute('onclick').match(/\((\d+),(\d+)\)/) || []); if (!a.length) return;
     var bi = +a[1], ei = +a[2], ex = mtCurEx(bi, ei); if (!ex) return;
@@ -1077,7 +1079,9 @@ function mtDecorateDay() {
     b.title = cm ? (speed ? 'Speed method: ' : 'Method: ') + cm[2] : (speed ? 'Apply a speed method (ALTIS zones, targets, rest, cues)' : 'Apply a training method (tempo, load, rest, notes)');
     b.textContent = speed ? '⚡' : '🧪'; b.style.cssText = 'background:none;border:none;cursor:pointer;font-size:12px;padding:1px 3px;' + (cm ? 'filter:drop-shadow(0 0 3px #f59e0b);' : 'opacity:.55;');
     b.onclick = function () { mtMethodMenu(bi, ei); };
-    btn.parentNode.insertBefore(b, btn);
+    var panel = document.querySelector('#pb-session-editor [data-pbu-panel="' + bi + '-' + ei + '"]');
+    if (speed) btn.parentNode.insertBefore(b, btn.parentNode.firstChild);
+    else if (panel) { b.textContent = '🧪 ' + (cm ? cm[2] : 'Training method'); b.style.cssText = 'background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:4px;color:var(--text2);cursor:pointer;font-size:10px;padding:2px 7px;' + (cm ? 'color:#fbbf24;' : ''); panel.insertBefore(b, panel.firstChild); }
     var warn = mtMethodWarnings(ex), row = btn.parentNode.parentNode, extra = '';
     if (speed) { var z = mtSpeedZone(ex), mss = mtMSS(mtAthleteName()); if (z && mss) extra = '🎯 ' + mtZoneTarget(z, mss.v); }
     if ((warn.length || extra) && row && row.parentNode) {

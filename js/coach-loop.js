@@ -820,14 +820,17 @@ function pbCheckRulesCore(state) {
       var blocks = (day.blocks || []).filter(function (b) { return b.blockType !== 'session-header' && TC.namedExs(b).length; });
       if (!blocks.length) return;
       var where = 'W' + wk.week + ' ' + day.day;
+      // Conditioning (ESD) days: order and pairing rules don't apply
+      var esdDay = day.type === 'esd' || /\b(esd|conditioning|aerobic|energy system)/i.test(day.label || '') || blocks.every(function (b) { return b.blockType === 'esd' || b.blockType === 'prep' || b.blockType === 'mobility'; });
       var hasSpeed = blocks.some(function (b) { return b.blockType === 'speed'; });
       var mainBlocks = blocks.filter(function (b) { return b.blockType !== 'prep' && b.blockType !== 'mobility'; });
-      if (hasSpeed && mainBlocks.length && mainBlocks[0].blockType !== 'speed') out.push({ wi: wi, di: di, level: 'warn', msg: where + ': speed block isn\'t first' });
+      if (!esdDay && hasSpeed && mainBlocks.length && mainBlocks[0].blockType !== 'speed') out.push({ wi: wi, di: di, level: 'warn', msg: where + ': speed block isn\'t first' });
       var unpaired = [], letters = {};
       blocks.forEach(function (b) {
         if (b.blockType === 'prep' || b.blockType === 'mobility' || b.blockType === 'esd') return;
         TC.namedExs(b).forEach(function (ex) { if (!ex.pair) unpaired.push(ex.name); else if (b.blockType !== 'speed') letters[ex.pair] = (letters[ex.pair] || 0) + 1; });   // single sprint letters (C, D, E) are normal in a speed block
       });
+      if (esdDay) { unpaired = []; letters = {}; }
       if (unpaired.length) out.push({ wi: wi, di: di, level: 'info', msg: where + ': not paired — ' + unpaired.slice(0, 3).join(', ') + (unpaired.length > 3 ? ' +' + (unpaired.length - 3) : '') });
       Object.keys(letters).forEach(function (l) { if (letters[l] === 1) out.push({ wi: wi, di: di, level: 'info', msg: where + ': pair ' + l + ' has one exercise' }); });
       blocks.forEach(function (b) { TC.namedExs(b).forEach(function (ex) {
@@ -845,15 +848,32 @@ function pbCheckRulesCore(state) {
   });
   return out;
 }
+// The same issue on the same day in several weeks is one line: "Sat, all 4 weeks: pair A has one exercise"
+function pbGroupChecks(list, nWeeks) {
+  var groups = [], by = {};
+  list.forEach(function (x) {
+    var m = String(x.msg).match(/^W(\d+) (\w+): (.*)$/);
+    var key = m ? m[2] + '|' + x.level + '|' + m[3] : 'x|' + groups.length;
+    if (!by[key]) { by[key] = { wi: x.wi, di: x.di, level: x.level, day: m ? m[2] : '', text: m ? m[3] : x.msg, weeks: {} }; groups.push(by[key]); }
+    if (m) by[key].weeks[m[1]] = 1;
+  });
+  groups.forEach(function (g) {
+    var w = Object.keys(g.weeks).map(Number).sort(function (a, b) { return a - b; });
+    var when = !w.length ? '' : (w.length === nWeeks && nWeeks > 1) ? 'all ' + nWeeks + ' weeks'
+      : (w.length > 2 && w[w.length - 1] - w[0] === w.length - 1) ? 'W' + w[0] + '–W' + w[w.length - 1] : w.map(function (n) { return 'W' + n; }).join(', ');
+    g.label = g.day ? g.day + (when ? ', ' + when : '') + ': ' + g.text : g.text;
+  });
+  return groups.sort(function (a, b) { return (a.level === 'warn' ? 0 : 1) - (b.level === 'warn' ? 0 : 1); });
+}
 function pbRenderChecks() {
   var el = document.getElementById('pb-checks'); if (!el) return;
   if (!PB_STATE.weekData || !PB_STATE.weekData.length) { el.innerHTML = ''; return; }
-  var list = pbCheckRules(PB_STATE);
+  var list = pbGroupChecks(pbCheckRules(PB_STATE), PB_STATE.weekData.length);
   var warn = list.filter(function (x) { return x.level === 'warn'; }).length;
   if (!list.length) { el.innerHTML = '<div style="font-size:10px;color:var(--green);">✓ Program checks passed</div>'; return; }
   el.innerHTML = '<details><summary style="cursor:pointer;font-size:10px;color:' + (warn ? '#f59e0b' : 'var(--text2)') + ';">' + (warn ? '⚠ ' : 'ⓘ ') + list.length + ' program check' + (list.length === 1 ? '' : 's') + '</summary>'
     + '<div style="margin-top:6px;max-height:160px;overflow-y:auto;">' + list.map(function (x) {
-      return '<div onclick="pbSelectWeek(' + x.wi + ');pbOpenDay(' + x.wi + ',' + x.di + ')" style="cursor:pointer;font-size:10px;line-height:1.4;padding:3px 0;color:' + (x.level === 'warn' ? '#fbbf24' : 'var(--text3)') + ';">' + escHtml(x.msg) + '</div>';
+      return '<div onclick="pbSelectWeek(' + x.wi + ');pbOpenDay(' + x.wi + ',' + x.di + ')" style="cursor:pointer;font-size:10px;line-height:1.4;padding:3px 0;color:' + (x.level === 'warn' ? '#fbbf24' : 'var(--text3)') + ';">' + (x.level === 'warn' ? '⚠ ' : 'ⓘ ') + escHtml(x.label) + '</div>';
     }).join('') + '</div></details>';
 }
 function pbDayChecksHTML(wi, di) {
