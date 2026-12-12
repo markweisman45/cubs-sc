@@ -598,7 +598,7 @@ function renderPBDrafts() {
           + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:6px;">'
           +   '<div style="min-width:0;">'
           +     '<div style="font-size:11px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+d.name+'</div>'
-          +     '<div style="font-size:9px;color:'+athleteColor+';">'+d.athlete+' · '+d.phase+' · '+d.weeks+'wk · '+date+'</div>'
+          +     '<div style="font-size:9px;color:'+athleteColor+';">'+escHtml([d.athlete, d.phase || (d.pbState && d.pbState.phase) || '', (function () { var w = d.weeks || (d.pbState && d.pbState.weekData && d.pbState.weekData.length); return w ? w + 'wk' : ''; })(), isNaN(new Date(d.updated)) ? '' : date].filter(Boolean).join(' · '))+'</div>'
           +   '</div>'
           + '</div>'
           + '<div style="display:flex;gap:4px;flex-wrap:wrap;">'
