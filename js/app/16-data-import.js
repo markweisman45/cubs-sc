@@ -532,14 +532,7 @@ function safeParseDate(d) {
 // Local calendar date as YYYY-MM-DD. Accepts a Date or any date string the
 // dashboard uses. Replaces toISOString().slice(0,10), which is UTC and rolls
 // over to tomorrow in the evening in US time zones.
-// Escape text before putting it into innerHTML / attributes
-function escHtml(v) {
-  return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
-}
-// Escape a value for use inside a single-quoted JS string in an inline handler, e.g. onclick="f('${jsq(name)}')"
-function jsq(v) {
-  return escHtml(String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-}
+// escHtml / jsq live in js/util.js (loaded first)
 // Shared small stat helpers (were copy-pasted into several functions)
 function p90(arr){ if(!arr || !arr.length) return 0; var s=arr.slice().sort(function(a,b){return a-b;}); return s[Math.floor(s.length*0.9)]; }
 function avg(arr){ return arr && arr.length ? arr.reduce(function(s,v){return s+v;},0)/arr.length : 0; }
