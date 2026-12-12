@@ -48,7 +48,7 @@ var Hooks = (function () {
   function emit(name) {
     var args = Array.prototype.slice.call(arguments, 1);
     (after[name] || []).slice().forEach(function (h) {
-      try { h.fn.apply(null, args); } catch (e) { console.error('[hook ' + name + (h.label ? ' · ' + h.label : '') + ']', e); }
+      try { h.fn.apply(null, args); } catch (e) { hookErr(name, h, e); }
     });
   }
   function gate(name, fn, order, label) {
@@ -65,6 +65,12 @@ var Hooks = (function () {
     }
     return next();
   }
+  // A broken listener never stops the others; it is reported (console + js/error-log.js) instead of lost
+  function hookErr(name, h, e) {
+    var where = 'hook ' + name + (h.label ? ' · ' + h.label : '');
+    console.error('[' + where + ']', e);
+    try { if (typeof window !== 'undefined' && window.__errLog && window.__errLog.caught) window.__errLog.caught(e, where); } catch (x) {}
+  }
   function transform(name, fn, label) {
     (transforms[name] = transforms[name] || []).push({ fn: fn, label: label || fn.name || '' });
   }
@@ -72,7 +78,7 @@ var Hooks = (function () {
     var args = Array.prototype.slice.call(arguments, 2);
     (transforms[name] || []).forEach(function (h) {
       try { var v = h.fn.apply(null, [value].concat(args)); if (v !== undefined) value = v; }
-      catch (e) { console.error('[hook ' + name + (h.label ? ' · ' + h.label : '') + ']', e); }
+      catch (e) { hookErr(name, h, e); }
     });
     return value;
   }

@@ -48,5 +48,23 @@
     log((r && (r.message || r.toString && r.toString())) || 'Unhandled promise rejection', '', 0, 0, r && r.stack, 'promise');
   });
   window.addEventListener('load', function () { ready = true; setTimeout(flush, 500); });
-  window.__errLog = { log: function (msg, where) { log(String(msg), where || 'manual', 0, 0, new Error().stack, 'manual'); } };
+  // This page load's errors, for the sidebar badge (js/error-view.js) — the cloud copy is in Data Check
+  var recent = [];
+  function note(kind, message, where) {
+    recent.push({ t: Date.now(), kind: kind, message: cut(message, 300), where: cut(where, 160) });
+    if (recent.length > 50) recent.shift();
+    try { window.dispatchEvent(new CustomEvent('errlog:new')); } catch (e) {}
+  }
+  window.addEventListener('error', function (e) { if (e && e.message) note('error', e.message, file(e.filename) + (e.lineno ? ':' + e.lineno : '')); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; note('promise', (r && (r.message || String(r))) || 'Unhandled promise rejection', ''); });
+  window.__errLog = {
+    log: function (msg, where) { note('manual', String(msg), where || 'manual'); log(String(msg), where || 'manual', 0, 0, new Error().stack, 'manual'); },
+    // An error a try/catch handled (a hook, a renderer) — logged instead of silently swallowed
+    caught: function (err, where) {
+      var msg = (err && (err.message || String(err))) || 'Error';
+      note('caught', msg, where || '');
+      log(msg, where || 'caught', 0, 0, err && err.stack, 'caught');
+    },
+    recent: function () { return recent.slice(); }
+  };
 })();

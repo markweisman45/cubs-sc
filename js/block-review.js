@@ -17,7 +17,7 @@ var BR_METRICS = [
 ];
 function brAll() { try { return JSON.parse(localStorage.getItem(BR_KEY) || '{}') || {}; } catch (e) { return {}; } }
 function brSaveAll(o) { if (typeof lsSave === 'function') lsSave(BR_KEY, JSON.stringify(o), 'block reviews'); else localStorage.setItem(BR_KEY, JSON.stringify(o)); if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800); }
-function brEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s); }
+function brEsc(s) { return escHtml(s); }   // js/util.js
 function brISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function brAdd(iso, n) { var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); d.setDate(d.getDate() + n); return brISO(d); }
 function brFmt(iso) { if (!iso) return '—'; var p = String(iso).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }

@@ -14,7 +14,7 @@ var YR = { mlb: {}, loading: {}, edit: false };
 var YR_KEY = 'cubs_sc_yir_v1';
 var YR_HALF = '-07-01';   // second half starts July 1
 function yrYears() { var d = new Date(), y = d.getFullYear(); if (d.getMonth() < 3) y--; return [y - 2, y - 1, y].map(String); }
-function yrEsc(x) { return typeof escHtml === 'function' ? escHtml(String(x == null ? '' : x)) : String(x == null ? '' : x); }
+function yrEsc(x) { return escHtml(x); }   // js/util.js
 function yrD(s) { if (!s) return null; var d = typeof safeParseDate === 'function' ? safeParseDate(s) : new Date(s); return d && !isNaN(d) ? d : null; }
 function yrIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function yrStats(a) {

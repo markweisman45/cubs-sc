@@ -13,8 +13,8 @@
 // ═════════════════════════════════════════════════════════════════════════════
 var PBU = { open: {}, weeks: false };
 
-function pbuEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function pbuJsq(s) { return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+function pbuEsc(s) { return escHtml(s); }   // js/util.js
+function pbuJsq(s) { return jsq(s); }   // js/util.js
 function pbuRefresh() {
   if (typeof pbRenderDayGrid === 'function') pbRenderDayGrid();
   if (typeof PB_ACTIVE_DAY !== 'undefined' && PB_ACTIVE_DAY && typeof pbOpenDay === 'function') pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);

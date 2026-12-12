@@ -12,8 +12,8 @@ var OF_LINKS_KEY = 'cubs_sc_athlete_links_v1';
 var OF_PCT_KEY = 'cubs_sc_ap_pct_v1';
 var OF_NEXT = null;   // { athlete, start } — pre-fills Week 1 when sending his next block
 
-function ofEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s); }
-function ofJsq(s) { return typeof jsq === 'function' ? jsq(s) : String(s).replace(/'/g, "\\'"); }
+function ofEsc(s) { return escHtml(s); }   // js/util.js
+function ofJsq(s) { return jsq(s); }   // js/util.js
 function ofISO(d) { return TC.localISO(d); }
 function ofParse(s) { return TC.parseISO ? TC.parseISO(s) : new Date(s + 'T12:00:00'); }
 function ofFmt(s) { var d = s instanceof Date ? s : ofParse(s); return d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; }
@@ -157,7 +157,7 @@ function renderRosterBoard() {
 // 📦 Bulk assign lives in js/bulk-assign.js — loaded the first time it's opened
 function ofBulkAssign() {
   if (typeof baOpen === 'function') return baOpen();
-  var s = document.createElement('script'); s.src = 'js/bulk-assign.js?v=2';
+  var s = document.createElement('script'); s.src = 'js/bulk-assign.js?v=c81fee14';
   s.onload = function () { baOpen(); };
   s.onerror = function () { alert('Couldn\'t load the bulk-assign tool — check your connection and try again.'); };
   document.head.appendChild(s);

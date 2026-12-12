@@ -1,15 +1,37 @@
-# Runs the automated tests (tests/*.test.js) on every push and pull request.
-# A red ✗ next to a commit on GitHub means a core calculation or the page
-# structure broke — check the Actions tab for which test and why.
+# Runs on every push and pull request. A red ✗ next to a commit on GitHub means
+# something broke — open the Actions tab to see which step and why.
+#   stamps   every script reference has a current ?v= stamp (npm run stamp fixes it)
+#   check    no new undefined names, broken onclick handlers, missing ids, duplicate definitions
+#   unit     core calculations (ACWR, loads, progressions, noise bands, page structure)
+#   e2e      the dashboard and athlete page in a real headless browser (8 suites)
 name: tests
 on: [push, pull_request]
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
-      - run: npm test
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: stamps
+        run: npm run stamp:check
+      - name: check
+        run: npm run check
+      - name: unit
+        run: npm test
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: e2e
+        run: npm run e2e

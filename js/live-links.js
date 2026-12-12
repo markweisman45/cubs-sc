@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 var LL_ROWS = null, _llLoading = null;
 
-function llEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s); }
+function llEsc(s) { return escHtml(s); }   // js/util.js
 function llLocalIds() { return (typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : []).map(function (p) { return String(p.id); }); }
 function llFmt(iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
 

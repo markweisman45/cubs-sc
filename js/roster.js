@@ -10,7 +10,7 @@ var RM_POS = {
   pit: ['SP', 'RP']
 };
 function rmGroupOf(p) { return isClientPos(p.pos) ? 'client' : isPitcherPos(p.pos) ? 'pit' : 'pos'; }
-function rmEsc(v) { return typeof escHtml === 'function' ? escHtml(v) : String(v == null ? '' : v); }
+function rmEsc(v) { return escHtml(v); }   // js/util.js
 
 function rmSaveEntry(name, entry) {
   var R = rosterRead(); R[name] = Object.assign({}, R[name] || {}, entry); rosterWrite(R);

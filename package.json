@@ -1,12 +1,23 @@
 {
   "name": "mw-sc-dashboard",
   "private": true,
-  "description": "Mark Weisman S&C dashboard — static site; this file is only for the automated tests",
+  "description": "Mark Weisman S&C dashboard — static site; this file is only for the checks and tests (see CLAUDE.md)",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "e2e": "node tests/e2e/run.js",
+    "check": "node tools/check.js",
+    "stamp": "node tools/stamp.js",
+    "stamp:check": "node tools/stamp.js --check",
+    "verify": "npm run stamp:check && npm run check && npm test && npm run e2e"
   },
   "devDependencies": {
     "acorn": "^8.14.0",
-    "acorn-walk": "^8.3.4"
+    "acorn-walk": "^8.3.4",
+    "chart.js": "4.4.1",
+    "chartjs-plugin-annotation": "3.0.1",
+    "eslint": "^8.57.1",
+    "globals": "^17.15.0",
+    "playwright": "1.65.2",
+    "xlsx": "0.18.5"
   }
 }

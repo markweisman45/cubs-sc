@@ -177,7 +177,7 @@ var SI = (function () {
 // ═══════════════════════════ Dashboard layer ═══════════════════════════════
 var SI_COL = { red: '#f87171', yellow: '#fbbf24', ok: '#22c55e', none: 'var(--text3)', idle: 'var(--text3)', nodata: 'var(--text3)' };
 var _siCache = { key: null, all: null, prof: null };
-function siEsc(x) { return typeof escHtml === 'function' ? escHtml(String(x == null ? '' : x)) : String(x == null ? '' : x); }
+function siEsc(x) { return escHtml(x); }   // js/util.js
 function siFmt(isoStr) { if (!isoStr) return '—'; var p = isoStr.split('-'); return (+p[1]) + '/' + (+p[2]); }
 function siToday() { return SI.iso(new Date()); }
 function siHE() { return typeof heRunsData !== 'undefined' ? heRunsData : {}; }

@@ -19,7 +19,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 var XW = { on: false, di: null, scopeKey: 'cubs_sc_method_scope_v1' };
 
-function xwEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function xwEsc(s) { return escHtml(s); }   // js/util.js
 function xwWeeks() { return (typeof PB_STATE !== 'undefined' && PB_STATE.weekData) || []; }
 function xwScope() { try { return localStorage.getItem(XW.scopeKey) || 'forward'; } catch (e) { return 'forward'; } }
 
@@ -376,6 +376,6 @@ function xwPropagate(bi, ei) {
 // ── Undo, week-to-week checks, weekly totals, View as athlete (js/pb-tools.js) ──
 (function () {
   if (typeof pbUndo === 'function') return;
-  var s = document.createElement('script'); s.src = 'js/pb-tools.js?v=2';
+  var s = document.createElement('script'); s.src = 'js/pb-tools.js?v=cb7ef112';
   document.head.appendChild(s);
 })();
