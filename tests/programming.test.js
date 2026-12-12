@@ -135,3 +135,26 @@ test('A new lift fills the block\'s open pair before starting a new letter', () 
   const s = { blocks: [{ blockType: 'speed', exercises: [{ pair: 'A' }, { pair: 'A' }, { pair: 'B' }, { pair: 'C' }] }] };
   assert.strictEqual(pr.pbNextPair(s, 0), 'C', 'speed blocks keep single sprint letters');
 });
+
+// ── Spring Readiness: target parsing and scoring ─────────────────────────────
+const sr = loadNames(context(), ['js/spring-readiness.js'], ['srParseTarget', 'srScore', 'srMetricFor', 'srInSeason', 'SR_METRICS']);
+test('Spring targets parse ≥ / ≤ / ≈ (±)', () => {
+  assert.deepStrictEqual({ ...sr.srParseTarget('≥ 68.2 W/kg') }, { op: 'ge', v: 68.2, tol: null });
+  assert.deepStrictEqual({ ...sr.srParseTarget('≤ 4.30 s') }, { op: 'le', v: 4.3, tol: null });
+  assert.deepStrictEqual({ ...sr.srParseTarget('≈ 202 (±2) lb') }, { op: 'eq', v: 202, tol: 2 });
+  assert.strictEqual(sr.srParseTarget('hold steady'), null);
+});
+test('Spring targets score Met / Close / Behind / Needs test', () => {
+  const pp = sr.srMetricFor('Peak power / BM'), bw = sr.srMetricFor('Body weight');
+  assert.strictEqual(pp.k, 'ppbm');
+  assert.strictEqual(sr.srMetricFor('Concentric peak power / BM').k, 'cppbm');
+  assert.strictEqual(sr.srScore({ op: 'ge', v: 68.2 }, pp, 69), 'met');
+  assert.strictEqual(sr.srScore({ op: 'ge', v: 68.2 }, pp, 66.5), 'close');
+  assert.strictEqual(sr.srScore({ op: 'ge', v: 68.2 }, pp, 64), 'behind');
+  assert.strictEqual(sr.srScore({ op: 'ge', v: 68.2 }, pp, null), 'test');
+  assert.strictEqual(sr.srScore({ op: 'eq', v: 202, tol: 2 }, bw, 203.5), 'met');
+  assert.strictEqual(sr.srScore({ op: 'eq', v: 202, tol: 2 }, bw, 206), 'close');
+  assert.strictEqual(sr.srScore({ op: 'eq', v: 202, tol: 2 }, bw, 210), 'behind');
+  assert.ok(sr.srInSeason('next season (in-season check)', 'Sprint speed'));
+  assert.ok(!sr.srInSeason('Spring Training testing', 'CMJ jump height'));
+});
