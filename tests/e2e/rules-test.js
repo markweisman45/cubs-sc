@@ -91,6 +91,45 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
   ok('Reload + Spring templates follow the speed rules', !cont.bad.length, cont.bad);
   ok('French contrast peak → Spring Ramp week 1: same volume, PR in week 2, taper ≤ 90%', !cont.gaps.length, cont.gaps);
 
+  // Speed starts from the athlete: last program he was sent (he did it) vs a level for athletes not on the program
+  const sp = await p.evaluate(() => {
+    const names = Object.keys(PLAYERS), trained = names[0], fresh = names[1];
+    const prog = mrBuild({ athlete: '(Sandbox)', phase: 'french', weeks: 4, days: 4 });
+    const d = new Date(); d.setDate(d.getDate() - 35);
+    SAVED_PROGRAMS.push({ id: 990001, name: 'French Contrast Peak', athlete: trained, isAssigned: true, assignedDate: isoDate(d), pbState: prog });
+    const st = mrSpeedStart(trained), un = mrSpeedStart(fresh, 'none');
+    const acc = mrBuild({ athlete: trained, phase: 'accumulation', weeks: 4, days: 4 });
+    const accU = mrBuild({ athlete: fresh, phase: 'accumulation', weeks: 4, days: 4, startLevel: 'none' });
+    const hsd = (s, w) => mrWeekSpeed(s.weekData[w]).hsd;
+    // Spring ramp fitted to each
+    mrSetStartLevel(fresh, 'none');
+    mtLoadIntoBuilder(mtItem('mw:spring-4'), trained); const rT = JSON.parse(JSON.stringify(PB_STATE));
+    mtLoadIntoBuilder(mtItem('mw:spring-4'), fresh); const rF = JSON.parse(JSON.stringify(PB_STATE));
+    return { trained, fresh, src: st.src, label: st.label, accel: st.themes.accel, maxv: st.themes.maxv, lastPR: st.lastPR, un: un.themes.accel,
+      accW1: hsd(acc, 0), accUW1: hsd(accU, 0), accCk: mrCheck(acc).length + mrCheck(accU).length,
+      rampT: [0, 1, 2].map(w => hsd(rT, w)), rampF: [0, 1, 2].map(w => hsd(rF, w)), shortT: rT.mrRamp, shortF: rF.mrRamp, ckF: mrCheck(rF).map(i => i.text), ckT: mrCheck(rT).length };
+  });
+  ok('start from his last program (assumed done)', sp.src === 'program' && /French Contrast Peak/.test(sp.label) && sp.accel.join() === '6,15' && sp.maxv.join() === '4,30' && sp.lastPR, sp);
+  ok('trained athlete keeps his volume into the next phase', sp.accW1.Tue === 120 && sp.accW1.Mon === 90, sp.accW1);
+  ok('athlete not on the program starts low', sp.un.join() === '4,10' && sp.accUW1.Mon === 40 && sp.accUW1.Tue === 60 && sp.accCk === 0, sp);
+  ok('Spring Ramp: trained athlete gets full volume', sp.rampT[0].Mon === 90 && sp.rampT[0].Tue === 120 && sp.shortT.weeksShort === 0 && sp.ckT === 0, { r: sp.rampT, s: sp.shortT });
+  ok('Spring Ramp: untrained builds ≤10% and says how many weeks short', sp.rampF[0].Mon <= 40 && sp.rampF[1].Mon <= sp.rampF[0].Mon * 1.1 + 0.5 && sp.shortF.weeksShort > 0 && !sp.ckF.length, { r: sp.rampF, s: sp.shortF, ck: sp.ckF });
+  await p.evaluate(() => { const i = SAVED_PROGRAMS.findIndex(x => x.id === 990001); if (i >= 0) SAVED_PROGRAMS.splice(i, 1); });
+
+  // References page
+  const refs = await p.evaluate(() => {
+    refOpen(); const t = document.getElementById('ref-modal').innerText;
+    const links = [...document.querySelectorAll('#ref-modal a[target=_blank]')].map(a => a.href);
+    document.getElementById('ref-t').value = 'Test doc'; document.getElementById('ref-u').value = 'https://example.com/x'; refAdd();
+    const added = /Test doc/.test(document.getElementById('ref-modal').innerText);
+    refHide('https://example.com/x'); const gone = !/Test doc/.test(document.getElementById('ref-modal').innerText);
+    const btn = !!document.querySelector('.nav-btn[onclick="refOpen()"]');
+    document.getElementById('ref-modal').remove();
+    return { ramp: /Position Player Ramp-Up 2027/.test(t), spec: /ALTIS Speed Programming Spec/.test(t), rules: /My Rules/.test(t), n: links.length, added, gone, btn };
+  });
+  ok('References: docs, dashboard pages, add/remove', refs.ramp && refs.spec && refs.rules && refs.n >= 4 && refs.added && refs.gone && refs.btn, refs);
+  await p.evaluate(() => refOpen()); await shot('references'); await p.evaluate(() => document.getElementById('ref-modal').remove());
+
   // Rules check catches violations
   const bad = await p.evaluate(() => {
     const st = mrBuild({ phase: 'accumulation', weeks: 4, days: 4 });
