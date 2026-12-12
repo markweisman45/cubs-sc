@@ -66,6 +66,7 @@ function mtLoadIntoBuilderCore(t, athlete, opts) {
   if (!athlete) athlete = (typeof pbMode !== 'undefined' && pbMode === 'sandbox') ? '(Sandbox)' : ((document.getElementById('pb-athlete') || {}).value || (typeof currentPlayer !== 'undefined' ? currentPlayer : '(Sandbox)'));
   if (String(athlete).indexOf('grp:') === 0) athlete = '(Sandbox)';
   var st = JSON.parse(JSON.stringify(t.pbState));
+  st = Hooks.run('mt:template', st, t, athlete);   // e.g. js/my-rules.js: Mark's exercises in course templates
   var src = st.weekData, n = opts.weeks || src.length;
   if (n !== src.length) {
     st.weekData = [];
@@ -361,6 +362,7 @@ function mtRenderLibrary(m) {
     + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;">'
     + chip('src', 'all', 'All sources') + chip('src', 'mine', '⭐ My templates') + chip('src', 'lib', '🧢 Your library') + chip('src', 'method', '🧭 Method library (courses)')
     + '<span style="margin-left:auto;font-size:10px;color:var(--text3);">' + list.length + ' templates · tap a name to preview</span></div>';
+  bar = Hooks.run('mt:libBar', bar);
   var rows = list.length ? cats.map(function (c) {
     return '<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin:14px 0 6px;">' + mtEsc(c) + '</div>'
       + list.filter(function (t) { return t.category === c; }).map(function (t) {
