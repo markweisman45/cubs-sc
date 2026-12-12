@@ -459,6 +459,7 @@ function annualShowBlockModal(existing, startDateStr) {
     + '<button id="ab-cancel" style="padding:7px 14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#94a3b8;font-size:12px;cursor:pointer;">Cancel</button>'
     + '<button id="ab-save" style="padding:7px 18px;background:#6366f1;border:none;border-radius:6px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Save Block</button></div></div>';
   document.body.appendChild(m);
+  Hooks.emit('annual:blockModal', m, existing);   // e.g. js/annual-speed.js adds "build from my rules"
 
   m.querySelector('#ab-save').onclick = function () {
     var start = m.querySelector('#ab-start').value, weeks = Math.max(1, Math.min(52, parseInt(m.querySelector('#ab-weeks').value) || 4));
@@ -474,6 +475,7 @@ function annualShowBlockModal(existing, startDateStr) {
       esd: ESD_QUALS.map(function (_, i) { return parseInt(m.querySelector('#esd-' + i).value) || 0; })
     });
     if (existing.auto && (b.startDate !== existing.startDate || b.weeks !== existing.weeks)) b.auto = false;   // coach took over the dates
+    b = Hooks.run('annual:blockSave', b, m, existing);
     var idx = plan.blocks.findIndex(function (x) { return x.id === b.id; });
     if (idx >= 0) plan.blocks[idx] = b; else plan.blocks.push(b);
     saveAnnualData(); m.remove(); renderAnnualPlan();

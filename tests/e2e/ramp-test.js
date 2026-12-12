@@ -110,6 +110,16 @@ const RAMP = { v: 1, importedAt: '2026-12-01T00:00:00Z', plans: { 'Middle IF': p
   });
   ok('week compare: 3 due, 3 logged, Tue pain + over', coach.w.due === 3 && coach.w.logged === 3 && coach.w.pain.join() === '2027-01-05' && coach.w.over.join() === '2027-01-05', coach.w);
   ok('annual plan has Done vs plan row', coach.rows.includes('Done vs plan') && !!coach.cellTitle, coach.rows);
+  const run = await p.evaluate(async () => {
+    enterApp('program'); switchTab('program', document.querySelector('.nav-btn[onclick*="\'program\'"]')); switchProgTab('annual', document.getElementById('ptab-annual'));
+    await new Promise(r => setTimeout(r, 600));
+    const sel = document.getElementById('annual-athlete'); sel.value = 'Nico Hoerner'; sel.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 500));
+    const tr = [...document.querySelectorAll('#annual-grid tr.asp')].find(r => /Total running/.test(r.textContent));
+    const td = tr && [...tr.querySelectorAll('td.c')].find(x => x.textContent);
+    const ag = rampWeekAgg('Nico Hoerner')['2027-01-04'];
+    return { row: !!tr, title: td && td.title, text: td && td.textContent, ramp: ag && ag.sprintYd };
+  });
+  ok('annual plan: total running includes the Baseball Ramp sprint yards', run.row && /Baseball Ramp \d+ yd/.test(run.title || ''), run);
   ok('cell tooltip has volumes', /3\/3 days logged/.test(coach.cellTitle || '') && /Swings 135 \/ 130/.test(coach.cellTitle || ''), coach.cellTitle);
   ok('modal day by day', /as planned/.test(coach.mt) && /arm\/shoulder/.test(coach.mt) && /Arm tight at the end/.test(coach.mt) && /94%/.test(coach.mt) && /upcoming/.test(coach.mt), coach.mt);
   ok('inbox: pain + above plan, with week button', coach.items.some(x => /^pain:🚩 Ramp — sore: arm/.test(x)) && coach.items.some(x => /^ramp:⚡ Ramp — above planned intensity.*swing 94% vs plan 65%/.test(x)) && coach.btns >= 2, { items: coach.items, btns: coach.btns });

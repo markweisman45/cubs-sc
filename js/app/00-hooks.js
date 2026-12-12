@@ -39,6 +39,7 @@
 //   programs:athleteList               renderAthletePrograms  (02-program-history)
 //   programs:rowsLoaded                loadProgramRows        (coach-loop)
 //   annual:beforeStart / annual:start (blockId, ctx)   annualStartProgramForBlock (14-annual-plan)
+//   annual:blockModal (modal, block) · annual:blockSave transform (block, modal)   annualShowBlockModal (annual-plan)
 //   nav:tab (page)                     switchTab              (05-nav-init-dashboard)
 var Hooks = (function () {
   var after = {}, gates = {}, transforms = {};

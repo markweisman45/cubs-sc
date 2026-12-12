@@ -116,6 +116,49 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
   ok('Spring Ramp: untrained builds ≤10% and says how many weeks short', sp.rampF[0].Mon <= 40 && sp.rampF[1].Mon <= sp.rampF[0].Mon * 1.1 + 0.5 && sp.shortF.weeksShort > 0 && !sp.ckF.length, { r: sp.rampF, s: sp.shortF, ck: sp.ckF });
   await p.evaluate(() => { const i = SAVED_PROGRAMS.findIndex(x => x.id === 990001); if (i >= 0) SAVED_PROGRAMS.splice(i, 1); });
 
+  // Annual Plan: blocks from the rules, ⚡ speed rows carried block to block, flags, Start Program
+  const ann = await p.evaluate(async () => {
+    const who = Object.keys(PLAYERS).find(n => !isPitcherPos(PLAYERS[n].pos));
+    enterApp('program'); switchTab('program', document.querySelector('.nav-btn[onclick*="\'program\'"]')); switchProgTab('annual', document.getElementById('ptab-annual'));
+    await new Promise(r => setTimeout(r, 800));
+    const sel = document.getElementById('annual-athlete'); sel.value = who; sel.dispatchEvent(new Event('change'));
+    await new Promise(r => setTimeout(r, 500));
+    const end = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n * 7 - 1); return isoDate(d); };
+    const blk = (id, ph, s, n, extra) => Object.assign({ id, type: ASP_TYPE[ph] || 'spring', startDate: s, endDate: end(s, n), weeks: n, speed: [40, 30, 15, 10, 5], esd: [50, 30, 20] }, ph ? { mrPhase: ph, mrDays: 4 } : {}, extra || {});
+    const plan = apPlan(true);
+    plan.blocks = [blk('t1', 'accumulation', '2026-11-02', 4), blk('t2', 'intensification', '2026-11-30', 4), blk('t3', 'realization', '2026-12-28', 4), blk('t4', 'french', '2027-01-25', 4), blk('t5', '', '2027-02-22', 3, { type: 'spring', tplKey: 'mw:spring-4' })];
+    mrSetStartLevel(who, 'some');
+    renderAnnualPlan(); await new Promise(r => setTimeout(r, 300));
+    const cells = () => { const tr = [...document.querySelectorAll('#annual-grid tr.asp')].find(r => /High-speed/.test(r.querySelector('td.lbl').textContent)); return tr ? [...tr.querySelectorAll('td.c')].map(td => ({ t: td.textContent, flag: /ef4444/.test(td.getAttribute('style') || ''), title: td.title })).filter(x => x.t) : []; };
+    const c1 = cells();
+    const M = apModel(who, apYear(), apPlan()); const S = aspSpeedModel(M);
+    const fcW4 = S['2027-02-15'], spW1 = S['2027-02-22'], spW2 = S['2027-03-01'], spW3 = S['2027-03-08'];
+    const total = !![...document.querySelectorAll('#annual-grid tr.asp td.lbl')].find(x => /Total running/.test(x.textContent));
+    // break it: a linked program for the French contrast block with a big Tue jump in its W2
+    const prog = mrBuild({ athlete: who, phase: 'french', weeks: 4, days: 4 });
+    prog.weekData[1].days.find(d => d.day === 'Tue').blocks[0].exercises.find(e => mrSpeedKind(e) === 'maxv').reps = '9';
+    SAVED_PROGRAMS.push({ id: 990002, name: 'FC test', athlete: who, pbState: Object.assign(prog, { startDate: '2027-01-25' }) });
+    plan.blocks[3].linkedProgramId = '990002'; plan.blocks[3].linkedProgramName = 'FC test';
+    renderAnnualPlan(); await new Promise(r => setTimeout(r, 300));
+    const c2 = cells();
+    // block modal: switch a block to the rules and back
+    annualEditBlock('t2'); await new Promise(r => setTimeout(r, 200));
+    const hasSel = !!document.getElementById('asp-phase'); document.getElementById('asp-phase').value = 'realization'; document.getElementById('ab-save').click();
+    const t2 = apPlan().blocks.find(b => b.id === 't2');
+    // Start Program for the accumulation block → built from the rules for him
+    annualStartProgramForBlock('t1'); await new Promise(r => setTimeout(r, 1200));
+    const st = PB_STATE;
+    const i = SAVED_PROGRAMS.findIndex(x => x.id === 990002); if (i >= 0) SAVED_PROGRAMS.splice(i, 1);
+    return { who, n: c1.length, flags1: c1.filter(x => x.flag).map(x => x.title), stars: c1.filter(x => /★/.test(x.t)).length, fcW4: fcW4 && fcW4.hsd, spW1: spW1 && spW1.hsd, spSrc: spW1 && spW1.src, spPr: [spW1 && spW1.pr, spW2 && spW2.pr, spW3 && spW3.pr], total,
+      flags2: c2.filter(x => x.flag).map(x => x.title.split('\n')[1] || ''), hasSel, t2: { ph: t2.mrPhase, type: t2.type }, built: st && st.mrRules && st.mrRules.phase, builtWeeks: st && st.weekData.length, athleteBuilt: st && st.athlete };
+  });
+  ok('annual: speed row across rule blocks + spring, no flags', ann.n >= 19 && !ann.flags1.length && ann.stars >= 4 && ann.total, ann);
+  ok('annual: French contrast peak → Spring Ramp with no jump', ann.fcW4 === ann.spW1 && ann.spSrc === 'tpl' && ann.spPr.join() === 'false,true,false', ann);
+  ok('annual: a linked program that jumps > 10% is flagged', ann.flags2.some(t => /more than 10%/.test(t)), ann.flags2);
+  ok('annual: block can be set to my rules', ann.hasSel && ann.t2.ph === 'realization' && ann.t2.type === 'realization', ann.t2);
+  ok('annual: Start Program builds from my rules', ann.built === 'accumulation' && ann.builtWeeks === 4 && ann.athleteBuilt === ann.who, ann);
+  await shot('annual');
+
   // References page
   const refs = await p.evaluate(() => {
     refOpen(); const t = document.getElementById('ref-modal').innerText;

@@ -73,6 +73,11 @@ ship them, and tell him in plain language what changed.
   recent sent program as of today (Mark: assume they follow it); not on it → a level Mark picks
   (`cubs_sc_speed_start_v1`). The generator and the 🌵 Spring Ramp (`mrRampFit`, a `mt:template`
   transform) build from there at ≤ +10% a session; the ramp reports how many weeks short of full volume.
+- Annual Plan (`js/annual-speed.js`): a block can be "from my rules" (`b.mrPhase`, `b.mrDays`; set in the block
+  modal via `annual:blockModal` / `annual:blockSave`) — 🚀 Start Program builds it with `mrBuild`. ⚡ Speed rows:
+  high-speed yd / PR weeks per week from the live or linked program, else the block template, else projected from
+  the rules carrying the last week's volume on; > 10% jumps and back-to-back PRs outlined. 🏃 Total running adds
+  the Baseball Ramp sheet's sprint yd (`rampWeekAgg`).
 - 📚 References (`js/references.js`, sidebar): links to Mark's docs + dashboard pages; adds/hides in `cubs_sc_docs_v1`.
 
 ## Data and safety
