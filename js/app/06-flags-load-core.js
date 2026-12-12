@@ -4,6 +4,7 @@
 // PLAYER FLAGS SYSTEM
 // ══════════════════════════════════════════════════════════════════════════════
 
+var IN_SEASON_FLAGS = ['speed', 'speed_trend', 'no_runs', 'spike', 'exit_velo', 'bat_speed'];
 function computePlayerFlags(playerName) {
   var p = PLAYERS[playerName];
   if (!p) return [];
@@ -258,6 +259,8 @@ function computePlayerFlags(playerName) {
     }
   }
 
+  // Off-season: game-load, HE-run and hitting flags are in-season alarms — leave them out
+  if (typeof isOffseason === 'function' && isOffseason()) flags = flags.filter(function (f) { return IN_SEASON_FLAGS.indexOf(f.type) < 0; });
   return flags;
 }
 
@@ -455,6 +458,7 @@ function acwrColor(acwr) {
   return z === 'red' ? 'var(--red)' : z === 'yellow' ? 'var(--yellow)' : 'var(--green)';
 }
 function acwrLabel(acwr) {
+  if (typeof isOffseason === 'function' && isOffseason()) return 'OFF-SEASON · NOT SCORED';
   if (acwr > 1.25) return 'HIGH RISK';
   if (acwr > 1.15) return 'MONITOR — HIGH';
   if (acwr < 0.75) return 'DELOAD / REST';

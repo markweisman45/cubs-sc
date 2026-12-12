@@ -8,6 +8,7 @@ var currentDashTab = "review";   // Year in Review is the player landing tab
 // Home = the Team view (the old tile menu is gone; the sidebar has every page)
 function showLandingScreen() { enterApp('team'); }
 
+var PLAN_SUBS = ['program', 'programs', 'calendar', 'timeline'];
 function enterApp(page) {
   var root = document.getElementById('app-root'); if (root) root.style.display = '';
   // Reuse switchTab entirely rather than duplicate its logic — it needs the
@@ -16,7 +17,8 @@ function enterApp(page) {
   var dashSub = (page === 'jumps' || page === 'value') ? page : null;   // these are Dashboard tabs now
   if (dashSub) page = 'dashboard';
   var realBtn = document.querySelector('.nav-btn[onclick*="\'' + page + '\'"]');
-  if (realBtn) switchTab(page, realBtn);
+  if (PLAN_SUBS.indexOf(page) >= 0 && typeof planOpen === 'function') planOpen(page);
+  else if (realBtn) switchTab(page, realBtn);
   if (dashSub) { var tb = document.querySelector('#dashTabs .tab-btn[onclick*="\'' + dashSub + '\'"]'); if (tb) switchDashTab(dashSub, tb); }
 }
 
@@ -29,10 +31,12 @@ function switchTab(page, btn) {
 function switchTabCore(page, btn) {
   // Daily Brief is an in-season page — off-season it sends you to the Team view
   if (page === 'brief' && isOffseason()) { page = 'team'; btn = document.querySelector('.nav-btn[onclick*="\'team\'"]') || btn; }
+  // Program Builder, My Programs, Calendar and Plan Timeline are sub tabs of one Plan button
+  if (PLAN_SUBS.indexOf(page) >= 0) btn = document.getElementById('nav-plan') || btn;
   currentPage = page;
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  ['team','dashboard','program','programs','calendar','brief','import','inbox'].forEach(p => {
+  if (btn) btn.classList.add('active');
+  ['team','spring','dashboard','program','programs','calendar','brief','import','inbox'].forEach(p => {
     const el = document.getElementById('page-'+p);
     if (!el) return;
     el.classList.toggle('page',   p !== page);
