@@ -571,13 +571,6 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
     };
   }
 
-  // ═══ LANDING: same icons, one accent ════════════════════════════════════
-  var LANDING_ICO = { dashboard: 'dash', program: 'bar', programs: 'folder', calendar: 'cal', jumps: 'jump', value: 'trend', inbox: 'inbox', brief: 'brief', team: 'users', import: 'upload' };
-  if (typeof LANDING_CARDS !== 'undefined' && typeof renderLandingGrid === 'function') {
-    LANDING_CARDS.forEach(function (c) { if (LANDING_ICO[c.page]) c.icon = '<span style="color:var(--mw-accent);display:flex;">' + ico(LANDING_ICO[c.page], 22) + '</span>'; c.color = '#FF6A13'; });
-    try { renderLandingGrid(); } catch (e) {}
-  }
-
   // ── Boot ─────────────────────────────────────────────────────────────────
   function boot() {
     try { decorateNav(); } catch (e) { console.error('[ui-refresh] nav', e); }

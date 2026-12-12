@@ -480,6 +480,7 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
   padding: 20px;
 }
 .modal-overlay.open { display: flex !important; }
+body.offseason .in-season-only { display: none !important; }
 .modal-box {
   background: var(--bg2);
   border: 1px solid var(--border2);
@@ -654,22 +655,11 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
   <div id="ex-tooltip-mechanism" style="font-size:11px;color:rgba(255,255,255,0.7);line-height:1.5;margin-bottom:6px;"></div>
   <div id="ex-tooltip-baseball" style="font-size:11px;color:#F0997B;line-height:1.5;border-top:1px solid rgba(255,255,255,0.1);padding-top:6px;display:none;"></div>
 </div>
-<div id="landing-screen" style="min-height:100vh;background:linear-gradient(160deg,#060810 0%,#0A1230 55%,#0E1B45 100%);display:flex;align-items:center;justify-content:center;padding:40px 24px;">
-  <div style="max-width:920px;width:100%;">
-    <div style="text-align:center;margin-bottom:44px;">
-      <div style="display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#1A3B7A,#0E2355);border:1px solid rgba(255,255,255,.14);font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:.04em;color:#fff;margin-bottom:12px;">MW</div>
-      <div style="font-family:'Bebas Neue',sans-serif;font-size:34px;letter-spacing:.04em;color:#fff;line-height:1;">MARK WEISMAN STRENGTH &amp; CONDITIONING</div>
-      <div style="font-size:13px;color:#8892AA;margin-top:8px;">Mark Weisman &middot; Select where you want to go</div>
-    </div>
-    <div id="landing-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;"></div>
-  </div>
-</div>
-
-<div class="app" id="app-root" style="display:none;">
+<div class="app" id="app-root">
 
 <!-- ── SIDEBAR ── -->
 <aside class="sidebar">
-  <div class="sidebar-logo" onclick="showLandingScreen()" style="cursor:pointer;" title="Back to home">
+  <div class="sidebar-logo" onclick="showLandingScreen()" style="cursor:pointer;" title="Team view">
     <div class="logo-badge">
       <div class="logo-icon" style="font-family:'Bebas Neue',sans-serif;letter-spacing:.04em;">MW</div>
       <div class="logo-text">
@@ -685,11 +675,12 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
   </div>
 
   <div class="sidebar-nav">
-    <div class="mw-nav-label">Athlete</div>
-    <button class="nav-btn active" onclick="switchTab('dashboard', this)" data-ico="dash">Dashboard</button>
     <div class="mw-nav-label">Today</div>
-    <button class="nav-btn" onclick="switchTab('brief', this)" data-ico="brief">Daily Brief</button>
+    <button class="nav-btn active" onclick="switchTab('team', this)" data-ico="users">Team</button>
+    <button class="nav-btn in-season-only" onclick="switchTab('brief', this)" data-ico="brief">Daily Brief</button>
     <button class="nav-btn" onclick="switchTab('inbox', this)" data-ico="inbox">Inbox<span id="inbox-badge" style="display:none;"></span></button>
+    <div class="mw-nav-label">Athlete</div>
+    <button class="nav-btn" onclick="switchTab('dashboard', this)" data-ico="dash">Dashboard</button>
     <div class="mw-nav-label">Plan</div>
     <button class="nav-btn" onclick="switchTab('calendar', this)" data-ico="cal">Calendar</button>
     <button class="nav-btn" onclick="switchTab('program', this)" data-ico="bar">Program Builder</button>
@@ -738,7 +729,8 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
 
     <!-- ══ DASHBOARD PAGES ══ -->
     
-<div id="page-dashboard">
+<div id="page-team" class="active" style="padding:4px 2px 30px;"></div>
+<div id="page-dashboard" class="page">
 
 
       <!-- YEAR IN REVIEW / OFF-SEASON TAB (player landing page) -->
@@ -2788,14 +2780,14 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
 <script src="js/app/01-sync-storage.js?v=4"></script>
 <script src="js/app/02-program-history.js?v=5"></script>
 <script src="js/app/04-periodization.js?v=3"></script>
-<script src="js/app/05-nav-init-dashboard.js?v=5"></script>
+<script src="js/app/05-nav-init-dashboard.js?v=6"></script>
 <script src="js/app/06-flags-load-core.js?v=2"></script>
 <script src="js/app/07-charts-wellness.js?v=2"></script>
 <script src="js/app/08-team-brief-pdf.js?v=3"></script>
 <script src="js/app/09-speed.js?v=4"></script>
 <script src="js/app/10-1rm-exercise-library.js?v=5"></script>
 <script src="js/app/11-program-engine.js?v=4"></script>
-<script src="js/app/12-program-builder.js?v=4"></script>
+<script src="js/app/12-program-builder.js?v=5"></script>
 <script src="js/app/13-pb-presets-editor.js?v=3"></script>
 <script src="js/app/14-annual-plan.js?v=5"></script>
 <script src="js/app/16-data-import.js?v=3"></script>
@@ -2865,15 +2857,15 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
 <script src="js/training-core.js?v=8"></script>
 <script src="js/load-ratios.js?v=6"></script>
 <script src="js/ratio-table.js?v=3"></script>
-<script src="js/coach-loop.js?v=12"></script>
+<script src="js/coach-loop.js?v=13"></script>
 <script src="js/coach-style.js?v=2"></script>
-<script src="js/speed-intel.js?v=5"></script>
+<script src="js/speed-intel.js?v=6"></script>
 <script src="js/program-edit.js?v=4"></script>
 <script src="js/program-history.js?v=3"></script>
 <script src="js/annual-link.js?v=3"></script>
 <script src="js/annual-plan.js?v=6"></script>
 <script src="js/annual-groups.js?v=3"></script>
-<script src="js/live-links.js?v=6"></script>
+<script src="js/live-links.js?v=7"></script>
 <script src="js/program-calendar.js?v=5"></script>
 <script src="js/athlete-profile.js?v=5"></script>
 <script src="js/savant.js?v=3"></script>
@@ -2893,12 +2885,14 @@ body.offseason .season-toggle { color:#93c5fd; border-color:rgba(96,165,250,.45)
 <script src="js/year-writeup.js?v=4"></script>
 <script src="js/roster.js?v=2"></script>
 <script src="js/srpe.js?v=2"></script>
-<script src="js/ui-refresh.js?v=4"></script>
+<script src="js/ui-refresh.js?v=5"></script>
 <script src="js/throwing-parse.js?v=1"></script>
 <script src="js/throwing.js?v=5"></script>
 <script src="js/kilo-gen.js?v=7"></script>
 <script src="js/method-library.js?v=7"></script>
 <script src="js/program-check.js?v=5"></script>
-<script src="js/plan-timeline.js?v=2"></script>
+<script src="js/plan-timeline.js?v=3"></script>
+<script src="js/team-view.js?v=1"></script>
+<script src="js/block-review.js?v=1"></script>
 </body>
 </html>

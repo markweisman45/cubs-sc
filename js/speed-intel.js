@@ -342,7 +342,7 @@ function renderSpeedIntel() {
 
 function siOpenHE(name) {
   if (typeof selectPlayer === 'function') selectPlayer(name);
-  var nb = document.querySelector('.nav-btn'); if (typeof switchTab === 'function' && nb) switchTab('dashboard', nb);
+  if (typeof enterApp === 'function') enterApp('dashboard');
   setTimeout(function () { var b = [].find.call(document.querySelectorAll('.tab-btn'), function (x) { return /HE Runs/.test(x.textContent); }); if (b) b.click(); }, 50);
 }
 

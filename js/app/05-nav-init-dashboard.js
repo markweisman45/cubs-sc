@@ -5,40 +5,11 @@
 // ══════════════════════════════════════════════
 var currentDashTab = "review";   // Year in Review is the player landing tab
 
-var LANDING_CARDS = [
-  { page:'dashboard', icon:'📊', title:'Dashboard', desc:'Athlete performance, strain, ACWR, and status at a glance', color:'#1E4FCC' },
-  { page:'program',   icon:'💪', title:'Program Builder', desc:'Build, edit, and AI-generate training programs', color:'#7c3aed' },
-  { page:'programs',  icon:'📁', title:'My Programs', desc:'Saved programs, drafts, and templates', color:'#22c55e' },
-  { page:'calendar',  icon:'📆', title:'Calendar', desc:'Scheduled sessions across the roster', color:'#f59e0b' },
-  { page:'jumps',     icon:'🦘', title:'Jumps', desc:'CMJ and ABCMJ from VALD — profile, session trends and MLB position norms in one place', color:'#f97316' },
-  { page:'value',     icon:'📈', title:'Value Added', desc:'Tools, defense, baserunning and WAR from Savant & FanGraphs vs age curve and league average', color:'#0E3386' },
-  { page:'inbox',     icon:'📥', title:'Inbox', desc:'Pain reports, missed sessions, strength changes and athlete notes', color:'#6366f1' },
-  { page:'brief',     icon:'📋', title:'Daily Brief', desc:"Today's readiness and status across every athlete", color:'#06b6d4' },
-  { page:'import',    icon:'📥', title:'Data Import', desc:'ForceDecks, Statcast, HE Runs, and manual entry', color:'#ef4444' },
-];
-
-function renderLandingGrid() {
-  var el = document.getElementById('landing-grid');
-  if (!el) return;
-  el.innerHTML = LANDING_CARDS.map(function(c) {
-    return '<div onclick="enterApp(\''+c.page+'\')" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:22px 20px;cursor:pointer;transition:all .15s;" '
-      + 'onmouseover="this.style.background=\'rgba(255,255,255,0.06)\';this.style.borderColor=\''+c.color+'66\';this.style.transform=\'translateY(-2px)\';" '
-      + 'onmouseout="this.style.background=\'rgba(255,255,255,0.03)\';this.style.borderColor=\'rgba(255,255,255,0.08)\';this.style.transform=\'none\';">'
-      + '<div style="width:44px;height:44px;border-radius:10px;background:'+c.color+'22;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:14px;">'+c.icon+'</div>'
-      + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:5px;">'+c.title+'</div>'
-      + '<div style="font-size:11.5px;color:#8892AA;line-height:1.5;">'+c.desc+'</div>'
-      + '</div>';
-  }).join('');
-}
-
-function showLandingScreen() {
-  document.getElementById('landing-screen').style.display = 'flex';
-  document.getElementById('app-root').style.display = 'none';
-}
+// Home = the Team view (the old tile menu is gone; the sidebar has every page)
+function showLandingScreen() { enterApp('team'); }
 
 function enterApp(page) {
-  document.getElementById('landing-screen').style.display = 'none';
-  document.getElementById('app-root').style.display = '';
+  var root = document.getElementById('app-root'); if (root) root.style.display = '';
   // Reuse switchTab entirely rather than duplicate its logic — it needs the
   // real button element (for active-state styling), so find the sidebar's
   // own button for this page instead of reimplementing the switch.
@@ -49,7 +20,6 @@ function enterApp(page) {
   if (dashSub) { var tb = document.querySelector('#dashTabs .tab-btn[onclick*="\'' + dashSub + '\'"]'); if (tb) switchDashTab(dashSub, tb); }
 }
 
-renderLandingGrid();
 
 function switchTab(page, btn) {
   var r = switchTabCore(page, btn);
@@ -57,10 +27,12 @@ function switchTab(page, btn) {
   return r;
 }
 function switchTabCore(page, btn) {
+  // Daily Brief is an in-season page — off-season it sends you to the Team view
+  if (page === 'brief' && isOffseason()) { page = 'team'; btn = document.querySelector('.nav-btn[onclick*="\'team\'"]') || btn; }
   currentPage = page;
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  ['dashboard','program','programs','calendar','brief','import','inbox'].forEach(p => {
+  ['team','dashboard','program','programs','calendar','brief','import','inbox'].forEach(p => {
     const el = document.getElementById('page-'+p);
     if (!el) return;
     el.classList.toggle('page',   p !== page);
@@ -586,7 +558,7 @@ function loadWellness() {
 
 
 
-let currentPlayer = "Nico Hoerner";let currentPage = "dashboard";
+let currentPlayer = "Nico Hoerner";let currentPage = "team";
 let charts = {};
 
 // ══════════════════════════════════════════════
@@ -636,6 +608,7 @@ function toggleSeasonMode() {
 function toggleSeasonModeCore() {
   lsSave(SEASON_KEY, isOffseason() ? 'in' : 'off');
   applySeasonMode();
+  if (typeof currentPage !== 'undefined' && currentPage === 'brief' && isOffseason()) enterApp('team');
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySeasonMode); else setTimeout(applySeasonMode, 0);
@@ -810,7 +783,7 @@ function selectPlayerCore(name) {
   const p = PLAYERS[name];
   document.getElementById('topbarPlayer').textContent = name;
   const _ls = playerLoadSeries(name);
-  document.getElementById('topbarMeta').innerHTML = `${escHtml(posLabel(p))} · ` + (_ls.last !== null ? `Data through <span>${fmtDate(new Date(_ls.last))}</span>` : `<span>No load data</span>`);
+  document.getElementById('topbarMeta').innerHTML = `${escHtml(posLabel(p))} · ` + (_ls.last !== null ? (isOffseason() ? `Off-season · last tracked load <span>${fmtDate(new Date(_ls.last))}</span>` : `Data through <span>${fmtDate(new Date(_ls.last))}</span>`) : `<span>No load data</span>`);
   renderDashboard();
   applyPitcherTabs(name);
   if (typeof renderProgramCompliance === 'function') renderProgramCompliance();

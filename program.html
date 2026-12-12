@@ -85,6 +85,13 @@ input,textarea{font-family:inherit;}
 .block-head{display:flex;align-items:center;gap:8px;padding:0 4px 8px;}
 .block-head .bi{font-size:15px;}
 .block-head .bn{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#fff;}
+/* One-tap logging: block done, whole session as written */
+.blk-done{margin-left:8px;padding:6px 10px;border-radius:9px;border:1px solid rgba(74,222,128,.45);background:rgba(74,222,128,.12);color:#4ade80;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;}
+.blk-done.all{background:rgba(74,222,128,.22);}
+.quick-all{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid rgba(74,222,128,.45);background:rgba(74,222,128,.1);color:#fff;cursor:pointer;text-align:left;font-family:inherit;}
+.quick-all b{display:block;font-size:15px;color:#4ade80;}
+.quick-all span{display:block;font-size:12px;color:var(--text2);margin-top:2px;}
+.quick-all .qa-i{font-size:22px;}
 .block-head .bc{margin-left:auto;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.08em;}
 .group{border-radius:16px;background:var(--surface);border:1px solid var(--border);margin-bottom:10px;overflow:hidden;}
 .group-head{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.04em;border-bottom:1px solid var(--border);background:rgba(255,255,255,0.02);}
@@ -983,9 +990,16 @@ function exHTML(wi, di, bi, ei, block, ex, tag){
     var txt = (s0.weight ? s0.weight + ' lbs' + TC.loadSuffix(ex) : '') + (s0.weight && s0.actual_reps ? ' × ' : '') + (s0.actual_reps ? s0.actual_reps : '');
     if (txt) h += '<div class="ex-last">Last time (Wk ' + (last.wi + 1) + '): <b>' + esc(txt) + '</b></div>';
   }
-  // Set rows
+  // Set rows — drills with nothing to enter (no load, no reps box, not timed) get one check for all sets
   h += '<div class="sets">';
-  for (var s = 0; s < nSets; s++) {
+  var oneCheck = nSets > 1 && !showLoad && !timed && Array.apply(null, Array(nSets)).every(function (_, s) { return !(targetReps(ex, s) !== null && !TC.isRunEx(block, ex)); });
+  if (oneCheck) {
+    var allDone = true; for (var s1 = 0; s1 < nSets; s1++) if (!(LOG[lk(wi, di, bi, ei, s1)] || {}).done) allDone = false;
+    h += '<div class="set simple' + (allDone ? ' done' : '') + '" id="setall' + id + '"><div class="set-n">' + nSets + '×</div>'
+      + '<div class="set-rx">' + esc(nSets + ' sets · ' + ([ex.reps, ex.distance].filter(Boolean).join(' · ') || 'as written')) + '</div>'
+      + '<button class="chk' + (allDone ? ' done' : '') + '" onclick="toggleExAll(' + wi + ',' + di + ',' + bi + ',' + ei + ')" aria-label="All ' + nSets + ' sets done">✓</button></div>';
+  }
+  for (var s = 0; s < (oneCheck ? 0 : nSets); s++) {
     var k = lk(wi, di, bi, ei, s), e = LOG[k] || {};
     var tr = targetReps(ex, s);
     var repsField = tr !== null && !TC.isRunEx(block, ex);
@@ -1105,12 +1119,13 @@ function renderSessionCore(){
   h += dayMessagesHTML(wi, di);
   h += readinessHTML(wi, di);
   var dd = LOG['day:' + wi + '-' + di];
+  if (!PREVIEW && !(dd && dd.done)) h += '<button class="quick-all" onclick="quickAll()"><span class="qa-i">✓</span><span><b>Did it all as written</b><span>Logs every set at the prescribed numbers — then rate the session. Change any set first if it was different.</span></span></button>';
   if (dd && dd.done) h += '<div class="done-banner">✓ Session finished' + (dd.date ? ' · ' + esc(parseISO(dd.date) ? parseISO(dd.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : dd.date) : '') + (dd.pain ? ' · pain reported' : '') + '</div>';
   (day.blocks || []).forEach(function(block, bi){
     if (block.blockType === 'session-header') { h += '<div class="divider">' + esc(block.label || 'Session') + '</div>'; return; }
     var exs = namedExs(block);
     if (!exs.length) return;
-    h += '<div class="block"><div class="block-head"><span class="bi">' + blockIcon(block.blockType) + '</span><span class="bn">' + esc(block.label || (block.blockType === 'speed' ? 'Speed' : 'Lift')) + '</span><span class="bc">' + exs.length + ' EXERCISES</span></div>';
+    h += '<div class="block"><div class="block-head"><span class="bi">' + blockIcon(block.blockType) + '</span><span class="bn">' + esc(block.label || (block.blockType === 'speed' ? 'Speed' : 'Lift')) + '</span><span class="bc">' + exs.length + ' EXERCISES</span>' + (PREVIEW ? '' : blockDoneBtn(wi, di, bi, block)) + '</div>';
     // Group consecutive exercises that share a pair letter
     counts = {};   // A1/A2 numbering restarts in every block (speed block A–E, then lift block A–E)
     var groups = [];
@@ -1194,6 +1209,51 @@ function toggleSet(wi, di, bi, ei, s){
     var secs = restSeconds(ex.rest);
     if (secs > 0) timerStart(secs, 'Rest · next: ' + nextUp(exs, ei, s));
   }
+}
+// Mark sets done at the prescribed numbers (what Finish → "mark the rest" does), without touching ones already logged
+function markSetDone(wi, di, bi, ei, s){
+  var b = PROG.weekData[wi].days[di].blocks[bi], ex = namedExs(b)[ei];
+  var k = lk(wi, di, bi, ei, s), e = LOG[k] || (LOG[k] = {});
+  if (e.done) return;
+  e.done = true; e.t = Date.now();
+  var tl = targetLoadAt(wi, di, ex), tr = TC.isRunEx(b, ex) ? null : targetReps(ex, s);
+  var tw = tl || lastWeight(ex, wi, di, s);
+  if (!e.weight && tw && hasLoadField(b, ex, wi, di)) e.weight = String(tw);
+  if (!e.actual_reps && tr !== null) e.actual_reps = String(tr);
+}
+function blockSets(wi, di, bi){
+  var b = PROG.weekData[wi].days[di].blocks[bi], out = [];
+  namedExs(b).forEach(function (ex, ei) { if (ex.rtpSkip) return; for (var s = 0; s < effSets(wi, di, b, ex); s++) out.push([ei, s]); });
+  return out;
+}
+function blockDoneBtn(wi, di, bi, block){
+  var sets = blockSets(wi, di, bi); if (!sets.length) return '';
+  var all = sets.every(function (x) { return (LOG[lk(wi, di, bi, x[0], x[1])] || {}).done; });
+  return '<button class="blk-done' + (all ? ' all' : '') + '" onclick="toggleBlockDone(' + wi + ',' + di + ',' + bi + ')">' + (all ? '✓ Block done' : '✓ Block as written') + '</button>';
+}
+function toggleBlockDone(wi, di, bi){
+  var sets = blockSets(wi, di, bi);
+  var all = sets.every(function (x) { return (LOG[lk(wi, di, bi, x[0], x[1])] || {}).done; });
+  if (all) { if (!confirm('Uncheck every set in this block?')) return; sets.forEach(function (x) { var e = LOG[lk(wi, di, bi, x[0], x[1])]; if (e) { e.done = false; e.t = Date.now(); } }); }
+  else sets.forEach(function (x) { markSetDone(wi, di, bi, x[0], x[1]); });
+  SESS = null; saveLog();
+  if (navigator.vibrate) navigator.vibrate(12);
+  var y = window.scrollY; renderSession(); window.scrollTo(0, y);
+}
+function toggleExAll(wi, di, bi, ei){
+  var b = PROG.weekData[wi].days[di].blocks[bi], ex = namedExs(b)[ei], n = effSets(wi, di, b, ex), all = true;
+  for (var s = 0; s < n; s++) if (!(LOG[lk(wi, di, bi, ei, s)] || {}).done) all = false;
+  for (var s2 = 0; s2 < n; s2++) { if (all) { var e = LOG[lk(wi, di, bi, ei, s2)]; if (e) { e.done = false; e.t = Date.now(); } } else markSetDone(wi, di, bi, ei, s2); }
+  SESS = null; saveLog();
+  if (!all && navigator.vibrate) navigator.vibrate(12);
+  var y = window.scrollY; renderSession(); window.scrollTo(0, y);
+  if (!all) { var secs = restSeconds(ex.rest); if (secs > 0) timerStart(secs, 'Rest · next: ' + nextUp(namedExs(b), ei, n - 1)); }
+}
+// "Did it all as written" — opens Finish with the rest of the sets ticked
+function quickAll(){
+  openFinish();
+  var r = countDone(S.week, S.day);
+  if (r.tot - r.done > 0) { F.markRest = true; renderFinish(); }
 }
 function nextUp(exs, ei, s){
   var ex = exs[ei];

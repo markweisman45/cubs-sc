@@ -69,7 +69,7 @@ function llLoadQR(cb) {
   var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js';
   s.onload = cb; s.onerror = function () {}; document.head.appendChild(s);
 }
-function llShare(id) {
+function llShare(id, opt) {   // opt: { msg, title } — e.g. the Team view's logging nudge
   var row = (LL_ROWS || []).find(function (r) { return r.id === String(id); }) || {};
   var p = (typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : []).find(function (x) { return String(x.id) === String(id); }) || {};
   var athlete = row.athlete || p.athlete || '', name = row.name || p.name || 'program';
@@ -78,12 +78,13 @@ function llShare(id) {
   var url = perm ? ofAthleteURL(athlete) : llLinkOf(id);
   var start = p.assignedDate || (p.pbState && p.pbState.startDate) || '';
   var msg = 'Hey ' + first + ' — your new program is ready' + (start ? ' (Week 1 starts ' + (typeof fmtDate === 'function' ? fmtDate(start) : start) + ')' : '') + '. ' + (perm ? 'This is your training link for the whole off-season — every new block shows up here. ' : '') + 'Tap to open, then "Add to Home Screen" so it\'s one tap next time:\n' + url;
+  if (opt && opt.msg) msg = opt.msg;
   document.querySelectorAll('.ll-share').forEach(function (m) { m.remove(); });
   var m = document.createElement('div'); m.className = 'll-share';
   m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
   var b = 'display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;';
   m.innerHTML = '<div style="background:var(--bg2);border:1px solid var(--border2);border-radius:12px;padding:18px;width:460px;max-width:100%;max-height:90vh;overflow:auto;">'
-    + '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;"><div><div style="font-size:15px;font-weight:700;color:#fff;">📲 Send to ' + llEsc(athlete) + '</div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;"><div><div style="font-size:15px;font-weight:700;color:#fff;">' + llEsc(opt && opt.title ? opt.title : '📲 Send to ' + athlete) + '</div>'
     + '<div style="font-size:11px;color:var(--text3);">' + llEsc(name) + '</div></div><button data-x style="background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer;">✕</button></div>'
     + '<textarea id="ll-msg" rows="4" style="width:100%;box-sizing:border-box;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:12px;padding:8px;resize:vertical;">' + llEsc(msg) + '</textarea>'
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">'
