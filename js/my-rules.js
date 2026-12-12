@@ -40,8 +40,8 @@ var MR_RULES = {
   a: { sets: [3, 4, 2, 4, 4] },     // A1 jump / med ball + A2 core — plyo sets stay in the 3–6 range
   // Speed theme for each lift of the week (always before the lift)
   speed4: ['accel', 'maxv', 'agility', 'accelcurve'],
-  speed3: ['accel', 'agility', 'maxvcurve'],
-  themeLabel: { accel: 'Acceleration', maxv: 'Max velocity', agility: 'Agility / Deceleration', accelcurve: 'Acceleration / Curvilinear', maxvcurve: 'Max velocity / Curvilinear' },
+  speed3: ['accel', 'maxv', 'agilitycurve'],   // same order as his 3-day templates
+  themeLabel: { accel: 'Acceleration', maxv: 'Max velocity', agility: 'Agility / Deceleration', accelcurve: 'Acceleration / Curvilinear', maxvcurve: 'Max velocity / Curvilinear', agilitycurve: 'Agility / Decel + Curvilinear' },
   speedHsdCap: 0.10,          // session to session
   speedWeekBuild: [0.10, 0.20],
   prPct: 95, eventMax: 90
@@ -240,7 +240,9 @@ function mrSpd(x, pair, sets, reps, dist, pct, rest, notes) {
 // ── Speed: volumes that never jump more than 10% session to session ──────────
 // One "main sprint" per theme carries the high-speed distance (HSD). Its volume chains through
 // the phases in order (accumulation → intensification → realization → French contrast).
-var MR_SPEED_BASE = { accel: [10, 10, 20], maxv: [4, 20, 30], agility: [6, 15, 20], curve: [3, 30, 40] };   // reps, yd, yd cap
+// Sized so the French contrast peak ends where the 🌵 Spring Training Ramp starts (6 × 15 starts,
+// 4 × 30 max-V, 2 × 40 curves) — the ramp then holds volume, PRs in week 2 and tapers into camp.
+var MR_SPEED_BASE = { accel: [6, 10, 15], maxv: [4, 20, 30], agility: [6, 15, 20], curve: [2, 30, 40] };   // reps, yd, yd cap
 function mrStepUp(v, cap) {
   var r = v[0], d = v[1];
   if (r >= 10 && (r + 1) / r <= 1.10 + 1e-9) return [r + 1, d];
@@ -304,9 +306,10 @@ function mrSpeedBlock(theme, phase, wi, nWeeks, pool, ctx) {
     if (early) { var tp = mrPick(pool, 'tempo', used); if (tp) rows.push(mrSpd(tp, 'B', 1, dl ? 4 : 6, 50, '65%', ':45', 'Tempo — not high speed')); }
     main('maxv', 'maxv', early ? ['Build-Fly-Float-Fly', 'Wickets'] : ['Build-Fly-Float-Fly', 'Fly (variation)'], '3:00', 'Distance = the fly zone; full build-up before it · rest 30–60 s per second of sprinting');
     if (theme === 'maxvcurve') main('curve', 'curve', ['Curve Sprint', 'Curved Sprint (1st to 3rd)'], '2:30', 'Lean in from the ankles, outside arm drives across');
-  } else if (theme === 'agility') {
+  } else if (theme === 'agility' || theme === 'agilitycurve') {
     var names = early ? ['Sprint (__yd) Decel (__yd)', 'Sprint-Cut-Decel'] : mid ? ['Sprint-Cut-Decel'] : phase === 'realization' ? ['Pro Agility Test', 'Pro Agility (5-10-5)'] : ['8 Vector Cuts', 'Shuffle To Sprint'];
     main('agility', 'agility', names, '1:30', 'Decelerations matched 1:1 with accelerations');
+    if (theme === 'agilitycurve') main('curve', 'curve', ['Curve Sprint', 'Curved Sprint (1st to 3rd)'], '2:30', 'Lean in from the ankles, outside arm drives across');
   }
   return { blockType: 'speed', label: '⚡ ' + MR_RULES.themeLabel[theme], exercises: rows.filter(Boolean) };
 }
@@ -475,7 +478,7 @@ function mrWeekSpeed(w) {
     (d.blocks || []).forEach(function (b) { (b.exercises || []).forEach(function (e) {
       if (!e || e.type !== 'speed') return;
       var k = mrSpeedKind(e), yd = mrRowYd(e);
-      if (k !== 'drill') o.total += yd;
+      if (k !== 'drill' && k !== 'tempo' && k !== 'resisted') o.total += yd;   // sprint yards: free sprints + agility
       if (k === 'accel' || k === 'maxv' || k === 'curve') o.hsd[d.day] = (o.hsd[d.day] || 0) + yd;
       // a speed PR = a max-velocity (top-speed) exposure at ≥ 95%; short accels are always max intent
       if (k === 'maxv') { var p = mrRowPct(e); if (p != null && p > o.maxPct) o.maxPct = p; }
@@ -553,7 +556,7 @@ function mrRenderBuilder() {
     + '<span>' + (mss ? 'Best ' + (mss.v * 2.237).toFixed(1) + ' mph (' + mrEsc(mss.src) + ')' : 'No top speed on file yet') + '</span>'
     + '<label>Goal <input id="mr-goal" type="number" step="0.1" min="10" max="30" value="' + mrEsc(String(f.goal || '')) + '" placeholder="mph" style="width:64px;' + sel + 'padding:4px 6px;"> mph</label>'
     + '<label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" id="mr-event"' + (f.eventAfter ? ' checked' : '') + '> Event right after this phase (spring report / competition)</label></div>'
-    + '<div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-bottom:12px;">' + (f.days === 4 ? 'Lift 1 acceleration · Lift 2 max-V (lower) · Lift 3 agility/decel · Lift 4 acceleration/curvilinear.' : 'Lift 1 acceleration · Lift 2 agility/decel · Lift 3 max-V/curvilinear.')
+    + '<div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-bottom:12px;">' + (f.days === 4 ? 'Lift 1 acceleration · Lift 2 max-V (lower) · Lift 3 agility/decel · Lift 4 acceleration/curvilinear.' : 'Lift 1 acceleration · Lift 2 max-V · Lift 3 agility/decel + curvilinear.')
     + ' High-speed distance never rises more than 10% session to session; speed PRs every other week; deloads never flag. Exercises come from your pool — <a href="#" onclick="mrOpenRules(\'pool\');return false;" style="color:#a5b4fc;">edit your pool</a>.</div>'
     + '<div style="display:flex;gap:8px;justify-content:flex-end;"><button onclick="mrOpenRules(\'rules\')" style="padding:8px 14px;background:none;border:1px solid rgba(255,255,255,0.14);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">📏 My rules</button>'
     + '<button id="mr-go" style="padding:8px 18px;background:#6366f1;border:none;border-radius:7px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Build it → Program Builder</button></div>';
@@ -613,7 +616,8 @@ function mrRulesTab() {
     + mrH('French contrast peak')
     + mrRuleList(['Lower 1 squat variation · Upper 1 horizontal push · Lower 2 deadlift from the floor · Upper 2 horizontal pull', 'Classic: 1 heavy compound · 2 bodyweight plyo · 3 loaded jump · 4 overspeed jump', 'Overcoming option: 1 overcoming mimic isometric · 2 heavy compound · 3 loaded jump · 4 overspeed jump', '3 → 5 rounds through the phase; the deload week is 2 rounds'])
     + mrH('Speed')
-    + mrRuleList(['4-day: Lift 1 acceleration · Lift 2 max velocity (lower) · Lift 3 agility / deceleration · Lift 4 acceleration / curvilinear', 'Resisted sprints early → free sprints → flys / max speed; accels + tempo → flys → max velocity → game speed / curves', 'Intensity by ALTIS zones (% of max speed) and total yards a week, building 10–20%',
+    + mrRuleList(['4-day: Lift 1 acceleration · Lift 2 max velocity (lower) · Lift 3 agility / deceleration · Lift 4 acceleration / curvilinear', '3-day: Lift 1 acceleration · Lift 2 max velocity · Lift 3 agility / deceleration + curvilinear',
+      'Continuity: the French contrast peak ends where the Spring Training Ramp starts; the ramp holds that volume, PRs in week 2 and tapers into camp (≤ 90%)', 'Resisted sprints early → free sprints → flys / max speed; accels + tempo → flys → max velocity → game speed / curves', 'Intensity by ALTIS zones (% of max speed) and total yards a week, building 10–20%',
       '<b>High-speed distance never goes up more than 10% from session to session</b> (deload weeks ignored)', '<b>Never PR back-to-back weeks</b> — every other week (Les Spellman)', '<b>The week before an event: no PRs and nothing at 95% of max</b>', 'A deload never causes a flag', 'Decelerations matched 1:1 with accelerations'])
     + mrH('Methods')
     + mrRuleList(['Your rules come first; a method changes how the reps are done, not your sets × reps × %', 'Your exercise selection with the method — not the course\'s exercises', 'Hypertrophy clusters: accumulation, advanced athletes · 1¼ reps: intensification · everything else in the library: advanced athletes'])

@@ -31,7 +31,7 @@ function mtEnsure(cb) {
     var q = MT.loading; MT.loading = null; q.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
   };
   if (typeof METHOD_TEMPLATES === 'undefined') mtLoadScript('data/method-templates.js?v=c272120a', done);
-  if (typeof MW_TEMPLATES === 'undefined') mtLoadScript('data/mw-templates.js?v=453b9cd9', done);
+  if (typeof MW_TEMPLATES === 'undefined') mtLoadScript('data/mw-templates.js?v=52c62a60', done);
   done();
 }
 function mtGet(key) {
