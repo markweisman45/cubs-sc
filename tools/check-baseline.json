@@ -1,0 +1,38 @@
+{
+  "index.html": {
+    "undefined": [
+      "ANNUAL_TEMPLATES",
+      "KILO_METHODS",
+      "METHOD_TEMPLATES",
+      "METHOD_TEMPLATES_VERSION",
+      "MW_TEMPLATES",
+      "QRious",
+      "angular",
+      "define",
+      "kiloApplyTemplates",
+      "kiloCompactTempo",
+      "kiloTut",
+      "module"
+    ],
+    "handlers": [
+      "esc",
+      "f",
+      "pbViewAsAthlete",
+      "q",
+      "rgba"
+    ],
+    "missingIds": [
+      "rtp-log-lift",
+      "rtp-log-run",
+      "rtp-log-swing",
+      "rtp-log-throw"
+    ],
+    "definedTwice": []
+  },
+  "program.html": {
+    "undefined": [],
+    "handlers": [],
+    "missingIds": [],
+    "definedTwice": []
+  }
+}
