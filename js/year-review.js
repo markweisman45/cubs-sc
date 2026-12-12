@@ -124,7 +124,10 @@ function yrBuild(name) {
       if (teamRank) { var r = yrTeamRank(f, name, y); cells[y] = { v: v, tag: r ? 'Team #' + r.rank + '/' + r.of : '', col: 'var(--text2)' }; }
       else { var p = mlbPct(k, v, grp); cells[y] = { v: v, tag: p ? 'MLB ' + p.txt : '', col: p ? yrPctCol(p.p) : 'var(--text3)' }; }
     });
-    return { label: jm.label + ' (season avg)', unit: jm.unit, dec: jm.dec, lower: jm.dir === -1, src: teamRank ? 'VALD · team' : 'VALD · MLB norm', cells: cells };
+    // Same wording as the Team page: "Season avg" here, "Latest best · date" for his most recent test
+    var all = ((typeof JP !== 'undefined' && JP.data && JP.data.players && JP.data.players[name]) || []).filter(function (t) { return t.t === 'CMJ' && t.v && t.v[k] != null; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    var lt = all[all.length - 1], ltTxt = lt ? ' · latest best ' + (+lt.v[k]).toFixed(jm.dec) + ' (' + yrD(lt.d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ')' : '';
+    return { label: jm.label + ' · season avg', unit: jm.unit, dec: jm.dec, lower: jm.dir === -1, src: (teamRank ? 'VALD · team' : 'VALD · MLB norm') + ltTxt, cells: cells };
   };
   var exposure = { label: 'Max-velocity exposures / week', unit: 'runs', dec: 1, src: 'HE Runs', cells: {} };
   ys.forEach(function (y) {
