@@ -1,7 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // Jump Profile — ForceDecks CMJ and ABCMJ from VALD Hub, one view per athlete.
-// Each test session uses VALD's "Max" logic: every metric is its best value across
-// all trials that day (lowest for contraction time / braking duration). CMJ and ABCMJ are kept separate.
+// One value per session: the mean of his 2 best jumps (VALD syncs since Dec 2026 — agg 'best2');
+// older syncs used each metric's best across trials. CMJ and ABCMJ are kept separate.
+// Seasons are compared on season MEANS, and changes are judged against his own noise band
+// (typical error / smallest worthwhile change, js/sci.js).
 // Data: cloud key "cache:vald-jumps" in cubs_sc_data (written by the VALD sync,
 // never pulled into localStorage).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -95,7 +97,7 @@ function jpBuild(D) {
         var season = {}, stats = {}; ys.forEach(function (y) {
           var vs = pts.filter(function (p) { return p.d.slice(0, 4) === y; }).map(function (p) { return p.v; });
           if (vs.length) {
-            season[y] = m.dir === -1 ? Math.min.apply(null, vs) : m.dir === 1 ? Math.max.apply(null, vs) : jpMed(vs);
+            season[y] = m.dir ? jpMean(vs) : jpMed(vs);   // season mean (not the season best — one jump is the noisiest number there is)
             // 90th percentile of HIS performance: the 10th percentile value when lower is better
             stats[y] = { best: season[y], avg: jpMean(vs), p90: vs.length >= JP_P90_MIN && m.dir ? jpPctl(vs, m.dir === -1 ? 0.1 : 0.9) : null, n: vs.length };
           }
@@ -132,12 +134,14 @@ function jpBuild(D) {
   });
   return rows;
 }
-function jpTone(m, v, pct) { if (v == null) return 'na'; var st = pct ? 3 : m.step; return v >= st ? 'up' : v <= -st ? 'down' : 'flat'; }
+// band = his noise band (% when pct) from js/sci.js; inside it the change is noise
+function jpTone(m, v, pct, band) { if (v == null) return 'na'; var st = band != null ? band : pct ? 3 : m.step; return v > st ? 'up' : v < -st ? 'down' : 'flat'; }
 var JP_COL = { up: '#22c55e', down: '#f87171', flat: 'var(--text2)', na: 'var(--text3)' };
-function jpPill(m, v, label, pct) {
+function jpPill(m, v, label, pct, band) {
   if (v == null || !m.dir) return '';
-  var t = jpTone(m, v, pct), bg = t === 'up' ? 'rgba(34,197,94,.12)' : t === 'down' ? 'rgba(248,113,113,.12)' : 'rgba(255,255,255,.05)';
-  return '<span style="display:inline-block;padding:2px 7px;border-radius:10px;background:' + bg + ';color:' + JP_COL[t] + ';font-size:10px;font-weight:700;white-space:nowrap;">' + (t === 'up' ? '▲ ' : t === 'down' ? '▼ ' : '') + jpSigned(m, v, pct) + ' <span style="font-weight:500;opacity:.75;">' + label + '</span></span>';
+  var t = jpTone(m, v, pct, band), bg = t === 'up' ? 'rgba(34,197,94,.12)' : t === 'down' ? 'rgba(248,113,113,.12)' : 'rgba(255,255,255,.05)';
+  var tip = band != null ? (t === 'flat' ? 'Within his noise band (±' + band.toFixed(pct ? 1 : m.dec) + (pct ? '%' : ' ' + m.unit) + ') — not a real change' : 'Bigger than his noise band (±' + band.toFixed(pct ? 1 : m.dec) + (pct ? '%' : ' ' + m.unit) + ') — a real change') : '';
+  return '<span' + (tip ? ' title="' + tip + '"' : '') + ' style="display:inline-block;padding:2px 7px;border-radius:10px;background:' + bg + ';color:' + JP_COL[t] + ';font-size:10px;font-weight:700;white-space:nowrap;' + (tip ? 'cursor:help;' : '') + '">' + (t === 'up' ? '▲ ' : t === 'down' ? '▼ ' : '') + jpSigned(m, v, pct) + ' <span style="font-weight:500;opacity:.75;">' + label + '</span></span>';
 }
 function jpBar(p) {
   if (p == null) return '<div style="height:8px;border-radius:4px;background:rgba(255,255,255,.06);"></div>';
@@ -148,8 +152,9 @@ function jpBar(p) {
 }
 function jpSpark(pts, m, w, h) {
   w = w || 90; h = h || 24;
-  // Monthly best so the line reads clearly
-  var mon = {}; pts.forEach(function (p) { var k = p.d.slice(0, 7); if (mon[k] == null || (m.dir === -1 ? p.v < mon[k] : p.v > mon[k])) mon[k] = p.v; });
+  // Monthly mean so the line reads clearly without chasing single best jumps
+  var acc = {}; pts.forEach(function (p) { var k = p.d.slice(0, 7); (acc[k] = acc[k] || []).push(p.v); });
+  var mon = {}; Object.keys(acc).forEach(function (k) { mon[k] = jpMean(acc[k]); });
   var ks = Object.keys(mon).sort().slice(-24); if (ks.length < 2) return '';
   var vs = ks.map(function (k) { return mon[k]; }), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs); if (hi === lo) { hi += 1; lo -= 1; }
   var X = function (i) { return 3 + (w - 6) * i / (ks.length - 1); }, Y = function (v) { var t = (v - lo) / (hi - lo); if (m.dir === -1) t = 1 - t; return 3 + (h - 6) * (1 - t); };
@@ -164,15 +169,15 @@ function jpRow(r, k) {
     + '<div><div style="font-size:12px;color:#e2e8f0;font-weight:600;line-height:1.2;">' + jpEsc(m.label) + '</div><div style="font-size:10px;color:var(--text3);">' + (m.unit || '&nbsp;') + (m.dir === -1 ? ' · lower is better' : '') + '</div></div>'
     + '<div style="padding:0 6px;">' + (m.dir ? jpBar(x.teamPct) : '<div style="font-size:10px;color:var(--text3);">context</div>') + (r.type === 'CMJ' && typeof mlbPill === 'function' && MLB_NORMS[k] ? '<div style="margin-top:7px;">' + mlbPill(k, x.latest.v, mlbGroup(r.name), 1) + '</div>' : '') + '</div>'
     + '<div style="text-align:right;"><div style="font-size:15px;font-weight:800;color:#fff;font-family:\'DM Mono\',monospace;line-height:1;">' + jpFmt(m, x.latest.v) + '</div><div style="font-size:9.5px;color:var(--text3);margin-top:2px;">' + x.latest.d.slice(5).replace('-', '/') + '</div></div>'
-    + '<div title="Monthly best · best ever ' + jpFmt(m, x.best.v) + ' on ' + jpFd(x.best.d) + '">' + (jpSpark(x.pts, m) || '<div style="font-size:10px;color:var(--text3);">1 month</div>') + '<div style="font-size:9.5px;color:var(--text3);margin-top:2px;">best ' + jpFmt(m, x.best.v) + '</div></div>'
-    + '<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">' + jpPill(m, x.vsNorm, 'vs his norm', true) + (x.yoyPct != null ? jpPill(m, x.yoyPct, x.y1 + ' vs ' + x.y0, true) : '') + '</div></div>';
+    + '<div title="Monthly mean · best ever ' + jpFmt(m, x.best.v) + ' on ' + jpFd(x.best.d) + '">' + (jpSpark(x.pts, m) || '<div style="font-size:10px;color:var(--text3);">1 month</div>') + '<div style="font-size:9.5px;color:var(--text3);margin-top:2px;">best ' + jpFmt(m, x.best.v) + '</div></div>'
+    + '<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">' + jpPill(m, x.vsNorm, 'vs his norm', true, typeof sciBandPct === 'function' ? sciBandPct(r.name, k, r.type) : null) + (x.yoyPct != null ? jpPill(m, x.yoyPct, x.y1 + ' vs ' + x.y0 + ' avg', true, typeof sciBandPct === 'function' ? sciBandPct(r.name, k, r.type) : null) : '') + '</div></div>';
 }
 function jpSection(r, sec, keys) {
   var rows = keys.filter(function (k) { return jpM(k).sec === sec.s; }).map(function (k) { return jpRow(r, k); }).filter(Boolean);
   if (!rows.length) return '';
   return '<div class="card" style="padding:14px 16px;border-radius:12px;">'
     + '<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:4px;"><span style="font-size:15px;">' + sec.icon + '</span><span style="font-size:13px;font-weight:800;color:#fff;">' + sec.title + '</span><span style="font-size:10.5px;color:var(--text3);">' + sec.sub + '</span></div>'
-    + '<div style="display:grid;grid-template-columns:' + JP_GRID + ';gap:12px;padding:2px 0 4px;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;"><div></div><div style="padding:0 6px;">Team rank this season' + (r.type === 'CMJ' ? ' · MLB %ile (latest)' : '') + '</div><div style="text-align:right;">Latest</div><div>Monthly best</div><div></div></div>'
+    + '<div style="display:grid;grid-template-columns:' + JP_GRID + ';gap:12px;padding:2px 0 4px;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;"><div></div><div style="padding:0 6px;">Team rank this season' + (r.type === 'CMJ' ? ' · MLB %ile (latest)' : '') + '</div><div style="text-align:right;">Latest</div><div>Monthly avg</div><div></div></div>'
     + rows.join('') + '</div>';
 }
 function jpAsymCard(r) {
@@ -188,11 +193,11 @@ function jpAsymCard(r) {
 }
 function jpHero(r, k, label) {
   var m = jpM(k), x = r.metrics[k]; if (!x) return '';
-  var t = jpTone(m, x.yoyPct, true);
+  var t = jpTone(m, x.yoyPct, true, typeof sciBandPct === 'function' ? sciBandPct(r.name, k, r.type) : null);
   return '<div style="padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);min-width:132px;">'
-    + '<div style="font-size:9.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;">' + label + ' · ' + (x.y1 || '') + ' best</div>'
+    + '<div style="font-size:9.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;">' + label + ' · ' + (x.y1 || '') + ' avg</div>'
     + '<div style="display:flex;align-items:center;gap:10px;margin-top:3px;"><div style="font-size:24px;font-weight:800;color:#fff;font-family:\'DM Mono\',monospace;">' + jpFmt(m, x.season[x.y1]) + '</div>' + jpSpark(x.pts, m, 56, 24) + '</div>'
-    + '<div style="font-size:10.5px;margin-top:2px;color:' + JP_COL[t] + ';">' + (x.yoyPct != null ? (t === 'up' ? '▲ ' : t === 'down' ? '▼ ' : '') + jpSigned(m, x.yoyPct, true) + ' vs ' + x.y0 : m.unit) + '</div>'
+    + '<div style="font-size:10.5px;margin-top:2px;color:' + JP_COL[t] + ';">' + (x.yoyPct != null ? (t === 'up' ? '▲ ' : t === 'down' ? '▼ ' : '') + jpSigned(m, x.yoyPct, true) + ' vs ' + x.y0 + (t === 'flat' ? ' · within noise' : '') : m.unit) + '</div>'
     + (r.type === 'CMJ' && typeof mlbPill === 'function' && MLB_NORMS[k] ? '<div style="margin-top:5px;">' + mlbPill(k, x.season[x.y1], mlbGroup(r.name), 1) + '</div>' : '') + '</div>';
 }
 // Year over year: Best, Average and 90th percentile for each season, side by side
@@ -246,7 +251,7 @@ function jpAthleteHTMLCore(name) {
     + '<div style="width:58px;height:58px;border-radius:50%;background:#0E3386;border:2px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff;">' + jpEsc(initials) + '</div>'
     + '<div style="flex:1;min-width:180px;"><div style="font-family:\'Bebas Neue\',sans-serif;font-size:32px;letter-spacing:.03em;color:#fff;line-height:1;">' + jpEsc(name) + '</div>'
     + '<div style="font-size:12px;color:#bfdbfe;margin-top:4px;">' + r.type + ' · ' + r.n + ' sessions · ' + jpFd(r.first) + ' – ' + jpFd(r.last) + (bw ? ' · ' + jpFmt(jpM('bw'), bw.latest.v) + ' lb' : '') + '</div>'
-    + '<div style="font-size:11px;color:#93c5fd;margin-top:6px;">Best of all trials per session · latest test ' + jpFd(r.last) + '</div></div>'
+    + '<div style="font-size:11px;color:#93c5fd;margin-top:6px;">' + (typeof sciAggText === 'function' ? sciAggText() : 'Best of all trials per session') + ' · season cards = season averages · latest test ' + jpFd(r.last) + '</div></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + jpHero(r, 'jh', 'Jump height') + jpHero(r, 'rsi', 'RSI-mod') + jpHero(r, 'ppbm', 'Peak power/BM') + (r.type === 'CMJ' ? jpHero(r, 'edrfd', 'Ecc decel RFD/BM') : '') + '</div>'
     + '</div></div>';
   var keys = (r.type === 'ABCMJ' ? JP_AB : JP_M.map(function (m) { return m.k; })).filter(function (k) { return k !== 'bw'; });
@@ -272,11 +277,13 @@ function jpCardHTML(name) {
   var ab = JP.rows.find(function (x) { return x.name === name && x.type === 'ABCMJ'; });
   var q = name.replace(/'/g, "\\'"), jh = r.metrics.jh, m = jpM('jh');
   var tags = [];
-  if (jh && jh.vsNorm != null && jh.vsNorm <= -5) tags.push(['down', 'Latest jump ' + jpSigned(m, jh.vsNorm, true) + ' vs his norm']);
+  var bp = function (k) { var b = typeof sciBandPct === 'function' ? sciBandPct(name, k, 'CMJ') : null; return b != null ? b : (k === 'jh' ? 5 : 3); };
+  if (jh && jh.vsNorm != null && jh.vsNorm < -bp('jh')) tags.push(['down', 'Latest jump ' + jpSigned(m, jh.vsNorm, true) + ' vs his norm (beyond noise)']);
   var asy = JP_ASYM.filter(function (a) { return r.asym[a.k] && r.asym[a.k].med >= a.watch; }).sort(function (a, b) { return r.asym[b.k].med / b.flag - r.asym[a.k].med / a.flag; })[0];
   if (asy) tags.push([r.asym[asy.k].med >= asy.flag ? 'down' : 'warn', asy.label + ' asym ' + r.asym[asy.k].med.toFixed(0) + '%']);
   var bestYoy = ['jh', 'rsi', 'ppbm', 'edrfd'].map(function (k) { var x = r.metrics[k]; return x && x.yoyPct != null ? [k, x.yoyPct] : null; }).filter(Boolean).sort(function (a, b) { return b[1] - a[1]; });
-  if (bestYoy.length && bestYoy[0][1] >= 3) tags.push(['up', jpM(bestYoy[0][0]).label + ' ' + jpSigned(jpM(bestYoy[0][0]), bestYoy[0][1], true) + ' vs ' + r.metrics[bestYoy[0][0]].y0]);
+  bestYoy = bestYoy.filter(function (b) { return b[1] > bp(b[0]); });
+  if (bestYoy.length) tags.push(['up', jpM(bestYoy[0][0]).label + ' ' + jpSigned(jpM(bestYoy[0][0]), bestYoy[0][1], true) + ' vs ' + r.metrics[bestYoy[0][0]].y0]);
   var mini = ['rsi', 'ppbm', 'edrfd', 'cimp'].map(function (k) {
     var x = r.metrics[k], p = x ? x.teamPct : null;
     return '<div style="display:grid;grid-template-columns:78px 1fr 26px;gap:8px;align-items:center;margin-top:6px;"><div style="font-size:10px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + ({ rsi: 'RSI-mod', ppbm: 'Power/BM', edrfd: 'Ecc decel RFD', cimp: 'Conc impulse' })[k] + '</div>'
@@ -285,7 +292,7 @@ function jpCardHTML(name) {
   }).join('');
   return '<div onclick="JP.sel=\'' + q + '\';JP.type=\'CMJ\';renderJumpProfile();window.scrollTo({top:0})" class="card va-card" style="cursor:pointer;padding:14px 16px;border-radius:12px;">'
     + '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;"><div><div style="font-size:14px;font-weight:800;color:#fff;">' + jpEsc(name) + '</div><div style="font-size:10.5px;color:var(--text3);margin-top:1px;">' + r.n + ' CMJ' + (ab ? ' · ' + ab.n + ' ABCMJ' : '') + ' · last ' + jpFd(r.last) + '</div></div>'
-    + '<div style="text-align:right;"><div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;">CMJ height ' + (jh ? jh.y1 : '') + '</div><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">' + (jh ? jpSpark(jh.pts, m, 44, 18) : '') + '<span style="font-size:20px;font-weight:800;color:#fff;font-family:\'DM Mono\',monospace;">' + (jh ? jpFmt(m, jh.season[jh.y1]) : '—') + '</span><span style="font-size:10px;color:var(--text3);">cm</span></div>'
+    + '<div style="text-align:right;"><div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;">CMJ height ' + (jh ? jh.y1 + ' avg' : '') + '</div><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">' + (jh ? jpSpark(jh.pts, m, 44, 18) : '') + '<span style="font-size:20px;font-weight:800;color:#fff;font-family:\'DM Mono\',monospace;">' + (jh ? jpFmt(m, jh.season[jh.y1]) : '—') + '</span><span style="font-size:10px;color:var(--text3);">cm</span></div>'
     + (ab && ab.metrics.jh ? '<div style="font-size:10px;color:var(--text3);">ABCMJ ' + jpFmt(m, ab.metrics.jh.season[ab.metrics.jh.y1]) + ' cm</div>' : '') + '</div></div>'
     + '<div style="margin-top:6px;">' + mini + '</div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;min-height:20px;">' + (tags.length ? tags.map(function (t) { var c = t[0] === 'up' ? ['rgba(34,197,94,.12)', '#4ade80', '▲ '] : t[0] === 'warn' ? ['rgba(251,191,36,.12)', '#fbbf24', '⚠ '] : ['rgba(248,113,113,.12)', '#fca5a5', '▼ ']; return '<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:' + c[0] + ';color:' + c[1] + ';font-weight:700;">' + c[2] + jpEsc(t[1]) + '</span>'; }).join('') : '<span style="font-size:10px;color:var(--text3);">Tracking his norm</span>') + '</div></div>';
@@ -295,16 +302,16 @@ function jpTeamHTML() {
   names.sort(function (a, b) { var A = JP.rows.find(function (r) { return r.name === a && r.type === 'CMJ'; }).metrics.jh, B = JP.rows.find(function (r) { return r.name === b && r.type === 'CMJ'; }).metrics.jh; return (B ? B.season[B.y1] : 0) - (A ? A.season[A.y1] : 0); });
   var R = names.map(function (n) { return JP.rows.find(function (r) { return r.name === n && r.type === 'CMJ'; }); });
   var recent = R.filter(function (r) { return r.last >= jpAddDays(new Date().toISOString().slice(0, 10), -14); }).length;
-  var down = R.filter(function (r) { return r.metrics.jh && r.metrics.jh.vsNorm != null && r.metrics.jh.vsNorm <= -5; });
+  var down = R.filter(function (r) { var b = typeof sciBandPct === 'function' ? sciBandPct(r.name, 'jh', 'CMJ') : 5; return r.metrics.jh && r.metrics.jh.vsNorm != null && r.metrics.jh.vsNorm < -(b != null ? b : 5); });
   var asym = R.filter(function (r) { return JP_ASYM.some(function (a) { return r.asym[a.k] && r.asym[a.k].med >= a.flag; }); });
   var tile = function (label, big, sub) { return '<div class="card" style="padding:14px 16px;border-radius:12px;"><div style="font-size:9.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;">' + label + '</div><div style="font-size:26px;font-weight:800;color:#fff;font-family:\'DM Mono\',monospace;margin-top:4px;">' + big + '</div><div style="font-size:10.5px;color:var(--text2);margin-top:2px;line-height:1.4;">' + sub + '</div></div>'; };
   var tiles = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">'
     + tile('Athletes with CMJ data', names.length, recent + ' tested in the last 14 days')
-    + tile('Below their jump norm', down.length, down.length ? down.map(function (r) { return r.name.split(' ').slice(-1)[0]; }).join(', ') : 'latest CMJ within 5% of norm for everyone')
+    + tile('Below their jump norm', down.length, down.length ? down.map(function (r) { return r.name.split(' ').slice(-1)[0]; }).join(', ') + ' · beyond each one\'s noise band' : 'latest CMJ within each athlete\'s noise band')
     + tile('Asymmetry flags', asym.length, asym.length ? asym.map(function (r) { return r.name.split(' ').slice(-1)[0]; }).join(', ') : 'none flagged')
-    + tile('Last VALD sync', JP.data && JP.data.at ? new Date(JP.data.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—', 'best of all trials per session · since 2023')
+    + tile('Last VALD sync', JP.data && JP.data.at ? new Date(JP.data.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—', (typeof sciAggText === 'function' ? sciAggText(true) : 'best of all trials per session') + ' · since 2023')
     + '</div>';
-  return tiles + '<div style="font-size:11px;color:var(--text3);margin:0 2px 8px;">Sorted by this season\'s best CMJ height · bars = rank among athletes on the roster tested this season (100 = best) · click an athlete</div>'
+  return tiles + '<div style="font-size:11px;color:var(--text3);margin:0 2px 8px;">Sorted by this season\'s average CMJ height · bars = rank among athletes on the roster tested this season (100 = best) · click an athlete</div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;">' + names.map(jpCardHTML).join('') + '</div>';
 }
 // jumps:render gates can draw another view instead (js/jump-kpi.js: KPI links, Latest · Max · Avg)
@@ -345,9 +352,10 @@ function jpShowTrends(on) {
 }
 function jpHowTo() {
   return '<details style="margin-top:14px;font-size:11px;color:var(--text3);line-height:1.6;"><summary style="cursor:pointer;">How to read this · how to update</summary><div style="padding:6px 2px;">'
-    + '<b>One number per session (Max):</b> each metric is his best value across all jumps that day, so jump height, RSI-mod, power, etc. can come from different jumps (lowest for contraction time and braking duration; smallest imbalance for asymmetry; depth and body weight from his highest jump). CMJ and ABCMJ (arm swing) are never mixed. '
-    + '<b>vs his 90-day norm</b> = latest test vs the average of his tests in the 90 days before it. <b>Season vs season</b> on each metric row compares season bests (season lows for contraction time and braking duration, where lower is better). <b>Year over year</b> compares three things per season: <b>Best</b> (top session), <b>Average</b> (all sessions) and <b>90th percentile</b> (better than 90% of his sessions that year; needs ' + JP_P90_MIN + '+ tests). Seasons are calendar years. <b>Team rank</b> = where his season best sits among athletes on the roster tested this season. Asymmetry is the median of his last 5 tests (concentric and eccentric-decel impulse: 10% watch, 15% flag; landing force is noisier: 25% / 35%).<br>'
-    + '<b>To update:</b> drag this button to your bookmarks bar once: ' + jpBookmarkHTML() + ' Then, whenever you want fresh data, open VALD Hub (logged in), go to VALD Systems → ForceDecks, and click the bookmark. It pulls every CMJ/ABCMJ since 2023 for the roster using your VALD session and saves it here — reload this page afterwards.</div></details>';
+    + '<b>One number per session:</b> ' + (typeof sciAggText === 'function' ? jpEsc(sciAggText()) : '') + '. Protocol: 3 trials, report the mean of the 2 best. CMJ and ABCMJ (arm swing) are never mixed. '
+    + '<b>Real change vs noise:</b> every ▲▼ is judged against his own noise band — the larger of his typical error (test-to-test variation from his own repeat tests) and the smallest worthwhile change. Inside the band = grey, not a change. Full definitions: Data → Methods. '
+    + '<b>vs his 90-day norm</b> = latest test vs the average of his tests in the 90 days before it. <b>Season vs season</b> compares season <b>averages</b>. <b>Year over year</b> shows Best, Average and 90th percentile per season (90th needs ' + JP_P90_MIN + '+ tests). Seasons are calendar years. <b>Team rank</b> = where his season average sits among athletes on the roster tested this season. Asymmetry is the median of his last 5 tests (concentric and eccentric-decel impulse: 10% watch, 15% flag; landing force is noisier: 25% / 35%). Tests can be excluded in the Sessions list — they then drop out everywhere.<br>'
+    + '<b>To update:</b> drag this button to your bookmarks bar once: ' + jpBookmarkHTML() + ' If you made the bookmark before Dec 12, 2026, drag this one again to replace it (the new one stores the mean of the 2 best jumps). Then, whenever you want fresh data, open VALD Hub (logged in), go to VALD Systems → ForceDecks, and click the bookmark. It pulls every CMJ/ABCMJ since 2023 for the roster using your VALD session and saves it here — reload this page afterwards.</div></details>';
 }
 function jpBookmarkHTML() {
   if (typeof cubsValdSync !== 'function' || typeof SUPA_URL === 'undefined') return '';

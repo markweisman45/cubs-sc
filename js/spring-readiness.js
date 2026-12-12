@@ -60,11 +60,13 @@ function srNow(name, k) {
   var last = pts[pts.length - 1];
   return { avg: pts.reduce(function (s, p) { return s + p.v; }, 0) / pts.length, n: pts.length, latest: last };
 }
-function srScore(t, m, v) {
+// band = his noise band for this metric (js/sci.js); falls back to the metric's usual test-to-test change
+function srScore(t, m, v, band) {
   if (v == null) return 'test';
-  if (t.op === 'eq') { var tol = t.tol != null ? t.tol : m.step, off = Math.abs(v - t.v); return off <= tol ? 'met' : off <= tol + m.step ? 'close' : 'behind'; }
+  var b = band != null ? band : m.step;
+  if (t.op === 'eq') { var tol = t.tol != null ? t.tol : b, off = Math.abs(v - t.v); return off <= tol ? 'met' : off <= tol + m.step ? 'close' : 'behind'; }
   var gap = t.op === 'ge' ? t.v - v : v - t.v;
-  return gap <= 0 ? 'met' : gap <= m.step ? 'close' : 'behind';
+  return gap <= 0 ? 'met' : gap <= b ? 'close' : 'behind';
 }
 
 // One player's targets, scored
@@ -79,7 +81,8 @@ function srTargets(name) {
     var m = srMetricFor(g.goal), t = srParseTarget(g.target), season = srInSeason(g.by, g.goal);
     if (season || !m || !t) return { goal: g.goal, target: g.target, by: g.by, status: 'season', m: m };
     var now = srNow(name, m.k), v = now ? (m.k === 'bw' ? now.latest.v : now.avg) : null;
-    return { goal: g.goal, target: g.target, by: g.by, m: m, t: t, now: now, v: v, status: srScore(t, m, v),
+    var band = m.k !== 'bw' && typeof sciNoise === 'function' ? (sciNoise(name, m.k, 'CMJ') || {}).band : null;
+    return { goal: g.goal, target: g.target, by: g.by, m: m, t: t, now: now, v: v, band: band, status: srScore(t, m, v, band),
       gap: v == null ? null : t.op === 'eq' ? v - t.v : t.op === 'ge' ? t.v - v : v - t.v };
   });
   return { src: src, list: out, pubAt: rec.pub && rec.pub.at };
@@ -149,7 +152,7 @@ function renderSpringReadiness() {
         + srEsc(x.goal.replace(/^CMJ /, '')) + '</span>';
     }).join('') + (seasonN ? '<span style="font-size:10px;color:var(--text3);">+' + seasonN + ' in-season</span>' : '');
     var detail = SR.open[r.name] ? '<tr><td colspan="6" style="padding:0 10px 12px 36px;border-bottom:1px solid rgba(255,255,255,.05);">'
-      + '<table style="width:100%;border-collapse:collapse;margin-top:2px;"><tr>' + ['Goal', 'Target', 'Off-season avg', 'Latest best', 'Gap', 'Status'].map(function (h) { return '<th style="' + th + 'font-size:9.5px;padding:5px 8px;">' + h + '</th>'; }).join('') + '</tr>'
+      + '<table style="width:100%;border-collapse:collapse;margin-top:2px;"><tr>' + ['Goal', 'Target', 'Off-season avg', 'Latest test', 'Gap', 'Status'].map(function (h) { return '<th style="' + th + 'font-size:9.5px;padding:5px 8px;">' + h + '</th>'; }).join('') + '</tr>'
       + r.T.list.map(function (x) {
         var c = SR_COL[x.status], m = x.m;
         var avg = x.now && m.k !== 'bw' ? fmtV(m, x.now.avg) + ' <span style="color:var(--text3);font-size:10px;">' + x.now.n + ' test' + (x.now.n === 1 ? '' : 's') + '</span>' : '—';
@@ -182,7 +185,7 @@ function renderSpringReadiness() {
     + '<div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;">' + dateIn('pc', 'Pitchers & catchers report', dPC) + dateIn('pp', 'Position players report', dPP)
     + (D.est ? '<span style="font-size:10px;color:#fbbf24;max-width:170px;">Estimated from 2026 — 2027 dates aren\'t announced yet. Set them when they are.</span>' : '') + '</div></div>'
     + '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">'
-    + tile(cnt('met'), 'Ready', SR_COL.met, 'every spring target met') + tile(cnt('close'), 'On track', SR_COL.close, 'within normal test change')
+    + tile(cnt('met'), 'Ready', SR_COL.met, 'every spring target met') + tile(cnt('close'), 'On track', SR_COL.close, 'gap within his noise band')
     + tile(cnt('behind'), 'Behind', SR_COL.behind, 'a target still out of reach') + tile(cnt('test'), 'Needs test', SR_COL.test, 'no test since the season')
     + tile(cnt('none'), 'No spring targets', SR_COL.none, 'set them in Year in Review') + '</div>'
     + '<div style="display:flex;gap:6px;margin-bottom:10px;">' + chip('all', 'All') + chip('position', 'Position players') + chip('pitcher', 'Pitchers') + '</div>'
@@ -190,7 +193,7 @@ function renderSpringReadiness() {
     + ['Player', 'Status', 'Spring targets', 'Last CMJ', 'Program', 'Pain 14d'].map(function (h) { return '<th style="' + th + '">' + h + '</th>'; }).join('') + '</tr>'
     + (body || '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--text3);">No roster players.</td></tr>') + '</table></div>'
     + '<div style="font-size:11px;color:var(--text3);margin-top:10px;line-height:1.6;">Click a player for each target. Targets come from his published Year in Review note; players without one show the page\'s suggested goals. '
-    + 'Close = within normal test-to-test change (1.5 cm jump height, 2 W/kg power, 0.04 RSI, 3 lb). Sprint and HE-run goals are checked in season and aren\'t scored here.</div>';
+    + 'Close = short of the target by less than his own noise band (typical error / smallest worthwhile change — Data → Methods); body weight uses ±3 lb. Sprint and HE-run goals are checked in season and aren\'t scored here.</div>';
 }
 
 Hooks.on('nav:tab', function (page) { if (page === 'spring') renderSpringReadiness(); }, 'spring readiness · draw');

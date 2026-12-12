@@ -158,3 +158,25 @@ test('Spring targets score Met / Close / Behind / Needs test', () => {
   assert.ok(sr.srInSeason('next season (in-season check)', 'Sprint speed'));
   assert.ok(!sr.srInSeason('Spring Training testing', 'CMJ jump height'));
 });
+
+// ── Sports science: typical error from repeat tests ──────────────────────────
+const sci = loadNames(context(), ['js/sci.js'], ['sciMean', 'sciSd', 'sciMed', 'sciDays', 'sciPairs', 'SCI_PAIR_DAYS', 'sciComparableRun', 'SCI_SPEED_TYPES']);
+test('Typical error uses repeat tests ≤ 10 days apart with 2+ trials', () => {
+  const T = [
+    { d: '2026-01-01', n: 3, v: { jh: 50 } }, { d: '2026-01-05', n: 3, v: { jh: 52 } },   // pair: +2
+    { d: '2026-01-09', n: 1, v: { jh: 40 } },                                              // one trial → skipped both ways
+    { d: '2026-01-12', n: 2, v: { jh: 51 } }, { d: '2026-01-15', n: 3, v: { jh: 50 } },    // pair: −1
+    { d: '2026-03-01', n: 3, v: { jh: 60 } }                                               // 45 days later → no pair
+  ];
+  assert.deepStrictEqual([...sci.sciPairs(T, 'jh')], [2, -1]);
+  const te = sci.sciSd([2, -1]) / Math.SQRT2;
+  assert.ok(Math.abs(te - 1.5) < 1e-9, 'SD(2,−1)=2.12 → TE 1.5');
+});
+test('Comparable speed runs: GB to 1st, XBH, steals, 1st→3rd only', () => {
+  assert.ok(sci.sciComparableRun({ pos: 'Batter', context: 'GB OUT' }));
+  assert.ok(sci.sciComparableRun({ pos: 'Runner 1B', context: 'SB' }));
+  assert.ok(sci.sciComparableRun({ pos: 'Runner 1B', context: 'First to Third' }));
+  assert.ok(sci.sciComparableRun({ pos: 'Batter', context: 'LD 2B' }));
+  assert.ok(!sci.sciComparableRun({ pos: 'Batter', context: 'LD 1B' }));
+  assert.ok(!sci.sciComparableRun({ pos: 'Runner 2B', context: 'Did not advance' }));
+});
