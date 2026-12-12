@@ -69,6 +69,11 @@ ship them, and tell him in plain language what changed.
   ★/✕ in `cubs_sc_ex_pool_v1`). Method Library templates load through `Hooks.run('mt:template')`,
   which swaps lifts for his pool by movement and keeps the template's scheme.
 - 🧩 Build from my rules → `mrBuild(opt)` → Program Builder. Tests: `tests/e2e/rules-test.js`.
+- **Speed starts from the athlete** (`mrSpeedStart`): on Mark's program → the last full week of his most
+  recent sent program as of today (Mark: assume they follow it); not on it → a level Mark picks
+  (`cubs_sc_speed_start_v1`). The generator and the 🌵 Spring Ramp (`mrRampFit`, a `mt:template`
+  transform) build from there at ≤ +10% a session; the ramp reports how many weeks short of full volume.
+- 📚 References (`js/references.js`, sidebar): links to Mark's docs + dashboard pages; adds/hides in `cubs_sc_docs_v1`.
 
 ## Data and safety
 
