@@ -1,0 +1,135 @@
+// Team view home, Daily Brief off-season, one-tap logging, block review.
+// node tests/e2e/team-test.js [root] [port]
+const L = require('./lib');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8893);
+const NOW = '2026-12-16T15:00:00';   // Wednesday
+(async () => {
+  const srv = await L.serve(root, port); const base = 'http://localhost:' + port;
+  const db = L.makeDB({});
+  const b = await L.launch();
+  const clock = t => { const T = new Date(t).getTime(), _D = Date; let off = 0; class FD extends _D { constructor(...a) { if (!a.length) super(T + off); else super(...a); } static now() { return T + off; } } window.Date = FD; setInterval(() => { off += 50; }, 50); };
+  const R = {}, ok = (k, cond, info) => { R[k] = cond ? 'PASS' : 'FAIL ' + JSON.stringify(info === undefined ? '' : info).slice(0, 400); };
+  const c = await L.device(b, db, base); await c.ctx.addInitScript(clock, NOW); const p = c.page;
+  p.on('dialog', d => d.accept());
+  await L.boot(p, base, 3500);
+
+  // A. Home is the Team view; Daily Brief hidden off-season
+  const home = await p.evaluate(() => ({
+    page: currentPage, teamShown: document.getElementById('page-team').classList.contains('active'),
+    dashHidden: !document.getElementById('page-dashboard').classList.contains('active'),
+    activeNav: (document.querySelector('.nav-btn.active') || {}).textContent, briefVisible: (() => { const b = document.querySelector('.nav-btn[onclick*="\'brief\'"]'); return b && getComputedStyle(b).display !== 'none'; })(),
+    landing: !!document.getElementById('landing-screen'), rows: document.querySelectorAll('#page-team tbody tr').length
+  }));
+  ok('home = Team view', home.page === 'team' && home.teamShown && home.dashHidden && /Team/.test(home.activeNav) && !home.landing && home.rows > 3, home);
+  ok('Daily Brief hidden off-season', home.briefVisible === false, home);
+  const redirect = await p.evaluate(() => { switchTab('brief', document.querySelector('.nav-btn[onclick*="\'brief\'"]')); return currentPage; });
+  ok('Daily Brief link goes to Team off-season', redirect === 'team', redirect);
+
+  // Push two programs: Nico (started Dec 14, 2 wk) with a speed drill + a main lift; Busch (Nov 30, 3 wk → ends Dec 20, no logs)
+  const push = async (athlete, start, weeks, name) => p.evaluate(async ({ athlete, start, weeks, name }) => {
+    enterApp('dashboard');
+    const day = dn => ({ day: dn, type: dn[0] === 'S' ? 'off' : 'lift', label: dn, blocks: dn[0] === 'S' ? [] : [
+      { blockType: 'speed', label: 'Speed', exercises: [{ type: 'speed', name: 'Dribbles (Ankle)', pair: 'A', sets: '2', reps: '1', distance: '10yd', pct: '70', rest: ':30' }] },
+      { blockType: 'lift', label: 'Lift', exercises: [{ type: 'lift', name: 'Trap Bar Deadlift', pair: 'B', sets: '3', reps: '5', load: '75%' }, { type: 'lift', name: 'DB Bench Press', pair: 'B', sets: '3', reps: '8', load: '60 lbs' }] }] });
+    PB_STATE = { athlete, phase: 'accumulation', weeks, progression: 'linear', activeWeek: 0, weekData: Array.from({ length: weeks }, (_, w) => ({ week: w + 1, label: 'W' + (w + 1), progMod: { sets: 1, reps: 1, load: 1 }, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day) })) };
+    document.getElementById('pb-program-name').value = name;
+    pbAssignAndPush(); await new Promise(r => setTimeout(r, 400));
+    if (document.querySelector('[onclick="pcSendAnyway()"]')) pcSendAnyway(); await new Promise(r => setTimeout(r, 300)); if (document.getElementById('pbu-loads')) pbuLoadsSend(); await new Promise(r => setTimeout(r, 200));
+    const inp = document.getElementById('push-start-date'); inp.value = start; inp.dispatchEvent(new Event('change'));
+    document.querySelectorAll('.push-ath').forEach(x => { if (x.checked !== (x.value === athlete)) x.click(); });
+    document.getElementById('push-confirm').click(); await new Promise(r => setTimeout(r, 2000));
+    const dn = document.getElementById('push-done-btn'); if (dn) dn.click();
+  }, { athlete, start, weeks, name });
+  await push('Nico Hoerner', '2026-12-14', 2, 'Team Test Nico');
+  await push('Michael Busch', '2026-11-30', 3, 'Team Test Busch');
+  const nicoRow = db.T.athlete_programs.find(r => r.athlete === 'Nico Hoerner'), buschRow = db.T.athlete_programs.find(r => r.athlete === 'Michael Busch');
+  ok('programs pushed', !!nicoRow && !!buschRow, (db.T.athlete_programs || []).map(r => r.athlete));
+
+  // C. Athlete page (Nico): one-tap logging
+  const ath = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+  await ath.exposeFunction('__mockdb', s => db.run(s)); await ath.addInitScript(clock, NOW);
+  await ath.route('**/*', r => { const u = r.request().url(); if (/supabase-js|@supabase/.test(u)) return r.fulfill({ path: __dirname + '/mock-supabase.js', contentType: 'application/javascript' }); if (/^https?:\/\/localhost/.test(u)) return r.continue(); return r.fulfill({ status: 204, body: '' }); });
+  const errs = []; const ap = await ath.newPage(); ap.on('pageerror', e => errs.push(e.message)); ap.on('dialog', d => d.accept());
+  await ap.goto(base + '/cubs-sc/program.html?id=' + encodeURIComponent(nicoRow.id)); await ap.waitForTimeout(3500);
+  // Mon Dec 14: "Did it all as written"
+  await ap.evaluate(() => { selWeek(0); selDay(0); });
+  const ui = await ap.evaluate(() => ({ quick: !!document.querySelector('.quick-all'), blk: document.querySelectorAll('.blk-done').length, oneCheck: document.querySelectorAll('[id^="setall"]').length, setRows: document.querySelectorAll('.set').length }));
+  ok('session shows quick + block buttons + one check for the drill', ui.quick && ui.blk === 2 && ui.oneCheck === 1, ui);
+  await ap.evaluate(() => quickAll()); await wait(200);
+  const sheet = await ap.evaluate(() => ({ open: document.getElementById('sheet').classList.contains('open'), rest: (document.getElementById('f-rest') || {}).checked }));
+  ok('quick opens Finish with "mark the rest" ticked', sheet.open && sheet.rest === true, sheet);
+  await ap.evaluate(() => { setRPE(6); document.getElementById('f-min').value = '50'; F.pain = false; saveFinish(); }); await wait(1200);
+  let log = (db.T.athlete_programs.find(r => r.id === nicoRow.id) || {}).completion_log || {};
+  if (typeof log === 'string') log = JSON.parse(log);
+  const monSets = Object.keys(log).filter(k => /^0-0-\d+-\d+-\d+$/.test(k) && log[k].done);
+  const tb = log['0-0-1-0-0'] || {};
+  ok('all Mon sets logged at prescribed numbers', monSets.length === 2 + 3 + 3 && tb.actual_reps === '5' && log['day:0-0'] && log['day:0-0'].rpe === 6 && log['day:0-0'].min === 50, { n: monSets.length, tb, day: log['day:0-0'] });
+  // Tue Dec 15: Block as written on the lift block, drill via one check
+  await ap.evaluate(() => selDay(1));
+  await ap.evaluate(() => { const b = document.querySelectorAll('.blk-done')[1]; b.click(); }); await wait(200);
+  await ap.evaluate(() => { const c = document.querySelector('[id^="setall"] .chk'); c.click(); }); await wait(200);
+  const tue = await ap.evaluate(() => ({ cnt: document.getElementById('count').textContent, blkAll: document.querySelectorAll('.blk-done.all').length, dr: !!document.querySelector('[id^="setall"].done') }));
+  ok('block button + drill check log Tue', tue.cnt === '8/8 sets' && tue.blkAll === 2 && tue.dr, tue);
+  await ap.evaluate(() => { openFinish(); setRPE(8); document.getElementById('f-min').value = '60'; F.pain = true; F.areas = ['Hamstring']; F.level = 3; saveFinish(); }); await wait(1500);
+  ok('athlete page no errors', errs.length === 0, errs);
+  // Preview (coach "Preview as athlete" / next-block peek): buttons show, taps never save
+  const before = JSON.stringify((db.T.athlete_programs.find(r => r.id === nicoRow.id) || {}).completion_log || {});
+  await ap.goto(base + '/cubs-sc/program.html?id=' + encodeURIComponent(nicoRow.id) + '&preview=1'); await ap.waitForTimeout(3000);
+  await ap.evaluate(() => { selWeek(0); selDay(2); });
+  const pv = await ap.evaluate(() => ({ preview: PREVIEW, quick: !!document.querySelector('.quick-all'), blk: document.querySelectorAll('.blk-done').length }));
+  ok('preview shows Did it all + Block as written', pv.preview && pv.quick && pv.blk >= 1, pv);
+  await ap.evaluate(() => { document.querySelector('.blk-done').click(); quickAll(); setRPE(7); document.getElementById('f-min').value = '40'; F.pain = false; saveFinish(); }); await wait(2000);
+  const after = JSON.stringify((db.T.athlete_programs.find(r => r.id === nicoRow.id) || {}).completion_log || {});
+  ok('preview taps never save', before === after);
+
+  // D. Team view picks it up; block review
+  const e0 = c.errors.length;
+  const tv = await p.evaluate(async () => {
+    await loadProgramRows(); enterApp('team'); await new Promise(r => setTimeout(r, 300));
+    const row = n => { const tr = [...document.querySelectorAll('#page-team tbody tr')].find(t => t.textContent.indexOf(n) >= 0); return tr ? tr.innerText.replace(/\s+/g, ' ') : null; };
+    const chips = [...document.querySelectorAll('#page-team button[onclick^="tvSetFilter"]')].map(b => b.innerText.replace(/\s+/g, ' '));
+    return { nico: row('Nico Hoerner'), busch: row('Michael Busch'), chips, nudge: !!document.querySelector('#page-team button[onclick*="tvNudge(\'Michael Busch\')"]') };
+  });
+  ok('Team row: Nico 2/5 this week, pain shown, load', /2\/5/.test(tv.nico || '') && /🚩 Hamstring/.test(tv.nico || '') && /780/.test(tv.nico || ''), tv.nico);
+  ok('Team row: Busch not logging + block ending + Nudge', /never/.test(tv.busch || '') && /Ends Dec 18/.test(tv.busch || '') && tv.nudge, tv.busch);
+  ok('summary chips count', tv.chips.some(x => /^1 Pain/.test(x)) && tv.chips.some(x => /^1 Block ending/.test(x)) && tv.chips.some(x => /^[1-9]\d* Not logging/.test(x)), tv.chips);
+  const filt = await p.evaluate(() => { tvSetFilter('pain'); const n = document.querySelectorAll('#page-team tbody tr').length; tvSetFilter('pain'); return n; });
+  ok('filter chip narrows the table', filt === 1, filt);
+  const nudge = await p.evaluate(async () => { tvNudge('Michael Busch'); await new Promise(r => setTimeout(r, 200)); const m = document.querySelector('.ll-share'); const t = m ? m.innerText : ''; const msg = (document.getElementById('ll-msg') || {}).value || ''; if (m) m.remove(); return { t: t.slice(0, 60), msg }; });
+  ok('Nudge opens a text with his link', /Nudge Michael/.test(nudge.t) && /reminder to log/.test(nudge.msg) && /program\.html\?a=/.test(nudge.msg), nudge);
+  const br = await p.evaluate(async rid => {
+    brOpen(rid); await new Promise(r => setTimeout(r, 600));
+    const m = document.getElementById('blockReviewModal'); const t1 = m.innerText.replace(/\s+/g, ' ');
+    const chipsOn = [...m.querySelectorAll('button[onclick^="brToggle"]')].map(b => b.textContent);
+    brToggle(rid, 'jump'); await new Promise(r => setTimeout(r, 100));
+    const saved = JSON.parse(localStorage.getItem('cubs_sc_block_review_v1') || '{}')[rid];
+    const txt = brSummaryText(brData(PROGRAM_ROWS.find(r => String(r.id) === String(rid))), saved);
+    closeModal('blockReviewModal');
+    return { t1: t1.slice(0, 3000), chipsOn, saved, txt };
+  }, String(nicoRow.id));
+  ok('block review: completion', /100%/.test(br.t1) && /2\/2/.test(br.t1) && /1 pain reports|pain reports/.test(br.t1) && /avg RPE 7\.0/.test(br.t1), br.t1);
+  ok('block review: strength from logged sets', /DB Bench Press 2 76 Wk 1 Mon 76 Wk 1 Tue 0\.0%/.test(br.t1), br.t1);
+  ok('block review: metric choice saved per block', br.saved && br.saved.metrics && br.saved.metrics.jump === 1 && br.chipsOn.some(x => /Completion/.test(x)), br);
+  ok('block review: copy summary text', /Nico Hoerner — Team Test Nico/.test(br.txt) && /Completion: 2\/2/.test(br.txt) && /Jump \(CMJ\): no start\/end tests/.test(br.txt), br.txt);
+  const inbox = await p.evaluate(async () => { enterApp('inbox'); switchTab('inbox', document.querySelector('.nav-btn[onclick*="\'inbox\'"]')); await new Promise(r => setTimeout(r, 600)); return document.querySelectorAll('#inbox-body button[onclick^="brOpen"]').length; });
+  ok('Inbox block-ending item has Review', inbox >= 1, inbox);
+
+  // G. In-season: Daily Brief back, ACWR column
+  const ins = await p.evaluate(async () => {
+    toggleSeasonMode(); enterApp('team'); await new Promise(r => setTimeout(r, 300));
+    const b = document.querySelector('.nav-btn[onclick*="\'brief\'"]'); const vis = b && getComputedStyle(b).display !== 'none';
+    const hasAcwr = [...document.querySelectorAll('#page-team th')].some(t => /ACWR/.test(t.textContent));
+    switchTab('brief', b); const pg = currentPage;
+    toggleSeasonMode(); const back = currentPage;
+    return { vis, hasAcwr, pg, back };
+  });
+  ok('in-season: Daily Brief + ACWR column; back off-season leaves Brief', ins.vis && ins.hasAcwr && ins.pg === 'brief' && ins.back === 'team', ins);
+  // Old landing callers still work
+  const logo = await p.evaluate(() => { showLandingScreen(); return currentPage; });
+  ok('logo / showLandingScreen → Team', logo === 'team', logo);
+  ok('coach no errors', c.errors.length === e0, c.errors.slice(e0));
+  console.log(JSON.stringify(R, null, 1));
+  console.log(Object.values(R).every(v => v === 'PASS') ? 'ALL PASSED' : 'SOME FAILED');
+  await b.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(1); });
