@@ -1119,13 +1119,13 @@ function renderSessionCore(){
   h += dayMessagesHTML(wi, di);
   h += readinessHTML(wi, di);
   var dd = LOG['day:' + wi + '-' + di];
-  if (!PREVIEW && !(dd && dd.done)) h += '<button class="quick-all" onclick="quickAll()"><span class="qa-i">✓</span><span><b>Did it all as written</b><span>Logs every set at the prescribed numbers — then rate the session. Change any set first if it was different.</span></span></button>';
+  if (!(dd && dd.done)) h += '<button class="quick-all" onclick="quickAll()"><span class="qa-i">✓</span><span><b>Did it all as written</b><span>Logs every set at the prescribed numbers — then rate the session. Change any set first if it was different.</span></span></button>';
   if (dd && dd.done) h += '<div class="done-banner">✓ Session finished' + (dd.date ? ' · ' + esc(parseISO(dd.date) ? parseISO(dd.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : dd.date) : '') + (dd.pain ? ' · pain reported' : '') + '</div>';
   (day.blocks || []).forEach(function(block, bi){
     if (block.blockType === 'session-header') { h += '<div class="divider">' + esc(block.label || 'Session') + '</div>'; return; }
     var exs = namedExs(block);
     if (!exs.length) return;
-    h += '<div class="block"><div class="block-head"><span class="bi">' + blockIcon(block.blockType) + '</span><span class="bn">' + esc(block.label || (block.blockType === 'speed' ? 'Speed' : 'Lift')) + '</span><span class="bc">' + exs.length + ' EXERCISES</span>' + (PREVIEW ? '' : blockDoneBtn(wi, di, bi, block)) + '</div>';
+    h += '<div class="block"><div class="block-head"><span class="bi">' + blockIcon(block.blockType) + '</span><span class="bn">' + esc(block.label || (block.blockType === 'speed' ? 'Speed' : 'Lift')) + '</span><span class="bc">' + exs.length + ' EXERCISES</span>' + blockDoneBtn(wi, di, bi, block) + '</div>';
     // Group consecutive exercises that share a pair letter
     counts = {};   // A1/A2 numbering restarts in every block (speed block A–E, then lift block A–E)
     var groups = [];
