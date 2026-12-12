@@ -917,7 +917,11 @@ function pbCollapseSetup() {
   var summaryText = document.getElementById('pb-setup-summary-text');
   if (!full || !summary || !PB_STATE.weekData.length) return;
   var athleteLabel = PB_STATE.athlete === '(Sandbox)' ? '🧪 Sandbox' : '👤 ' + PB_STATE.athlete;
-  if (summaryText) summaryText.innerHTML = '<b>' + athleteLabel + '</b> · ' + PB_STATE.phase + ' · ' + PB_STATE.weeks + ' weeks · ' + PB_STATE.progression;
+  var nDays = pbuTrainDays(PB_STATE);
+  if (summaryText) {
+    summaryText.innerHTML = '<b>' + athleteLabel + '</b> · ' + escHtml(pbuPhaseText(PB_STATE)) + ' · ' + PB_STATE.weekData.length + ' weeks' + (nDays ? ' · ' + nDays + ' days/wk' : '');
+    summaryText.title = 'Phase settings: ' + PB_STATE.phase + ' · ' + PB_STATE.progression + ' progression';
+  }
   full.style.display = 'none';
   summary.style.display = 'block';
 }
@@ -1061,7 +1065,7 @@ function pbRenderDayGridCore(skipSave) {
       +'cursor:pointer;background:'+col+(isOpen?'2a':isOff?'08':'12')+';'+(isOff?'opacity:.6;':'')+'">'
       +'<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:'+col+';margin-bottom:3px;">'+d.day+'</div>'
       +'<div style="font-size:11px;color:var(--text);font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">'+escHtml(d.label)+'</div>'
-      +(exCount ? '<div style="font-size:9px;color:'+col+';margin-top:4px;">'+exCount+' ex</div>' : (!isOff ? '<div style="font-size:9px;color:var(--text3);margin-top:4px;">+ add</div>' : ''))
+      +(exCount ? pbuGridNames(PB_STATE.activeWeek, di, d, col) : (!isOff ? '<div style="font-size:9px;color:var(--text3);margin-top:4px;">+ add</div>' : ''))
       +'</div>';
   }).join('');
 }

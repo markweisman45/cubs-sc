@@ -47,37 +47,8 @@ function pbAddCustomPreset(field, value) {
 }
 
 // Build a smart dropdown for a field
-// Live "= 85 lbs/DB" line under a % load, for the athlete being programmed
-// Under each lift row: the 🧪 method strip (js/program-check.js), then the lbs / 1RM hint
-function pbLoadHint(ex) {
-  var strip = '';
-  if (typeof pcMethodStrip === 'function') { try { strip = pcMethodStrip(ex); } catch (e) { console.error('[method strip]', e); } }
-  return strip + (pbLoadHintCore(ex) || '');
-}
-function pbLoadHintCore(ex) {
-  if (!ex || !ex.name || typeof resolve1RM !== 'function') return '';
-  var m = String(ex.load || '').match(/(\d+(?:\.\d+)?)\s*%/);
-  if (!m) return '';
-  var pct = parseFloat(m[1]);
-  var ath = PB_STATE && PB_STATE.athlete;
-  var sty = 'font-size:9px;margin:-3px 0 7px 44px;font-family:\'DM Mono\',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-  var rule = loadRatioFor(ex.name);
-  var suf = (typeof TC !== 'undefined' && TC.loadSuffix) ? TC.loadSuffix(ex) : '';
-  var _dbx = typeof _lrDbEx === 'function' ? _lrDbEx(ex.name) : null;
-  var bwKey = !!(_dbx && isBWLift(_dbx.liftKey));
-  if (!ath || ath === '(Sandbox)') {
-    if (bwKey) return '<div style="'+sty+'color:var(--text3);">⚖️ '+pct+'% of body weight — pick an athlete to see lbs</div>';
-    return rule ? '<div style="'+sty+'color:var(--text3);">📐 '+pct+'% × '+Math.round(rule[1]*100)+'% of '+escHtml(rule[0])+(isBWLift(rule[0]) ? '' : ' 1RM')+' — pick an athlete to see lbs</div>' : '';
-  }
-  var r = resolve1RM(ath, ex.name);
-  if (r) {
-    var lbs = calcMROUND(pct, r.oneRM);
-    return '<div style="'+sty+'color:#5DCAA5;">= '+lbs+' lbs'+suf+' · '+escHtml(r.source === 'tested' ? r.label : pct+'% × '+r.label)+'</div>';
-  }
-  var why = (bwKey || (rule && isBWLift(rule[0]))) ? 'no body weight on file for '+ath+' (VALD, home test, or manual entry)'
-    : rule ? 'no '+rule[0]+' 1RM for '+ath : 'no parent lift set — add one in Exercise Library';
-  return '<div style="'+sty+'color:var(--yellow);">⚠ '+escHtml(why)+'</div>';
-}
+// Lift rows: the "= 85 lbs/DB" hint (pbLoadHint) sits in the LOAD cell; the 🧪 method strip is in
+// the row's ⋯ panel — both in js/pb-ux.js
 
 function pbLoadTypeSelect(bi, ei, ex) {
   if (typeof TC === 'undefined' || !TC.LOAD_TYPES) return '';
@@ -137,6 +108,8 @@ function pbOpenDay(weekIdx, dayIdx) {
   return r;
 }
 function pbOpenDayCore(weekIdx, dayIdx) {
+  pbuPickClose();
+  pbuNoteDay(weekIdx, dayIdx);
   PB_ACTIVE_DAY = {weekIdx: weekIdx, dayIdx: dayIdx};
   var wk  = PB_STATE.weekData[weekIdx];
   var day = wk.days[dayIdx];
@@ -220,7 +193,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
         var sPairColors = {A:'#AFA9EC',B:'#5DCAA5',C:'#EF9F27',D:'#ED93B1',E:'#85B7EB',F:'#F0997B',G:'#f59e0b',H:'#a78bfa'};
         var sPairColor = ex.pair ? (sPairColors[ex.pair]||'#6BA3F8') : 'var(--text3)';
         var sPairBg    = ex.pair ? 'rgba(79,142,247,0.12)' : 'transparent';
-        return '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 45px 45px 65px 50px 50px 1fr auto;gap:4px;align-items:center;margin-bottom:5px;">'
+        return '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 45px 45px 65px 50px 50px 1fr 64px;gap:4px;align-items:center;margin-bottom:5px;">'
           +'<select onchange="pbSetExField('+bi+','+ei+',\'pair\',this.value)" title="Pairing" style="background:'+sPairBg+';border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:2px 2px;color:'+sPairColor+';font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;text-align:center;">'+sPairOpts+'</select>'
           + pbExSearch(bi, ei, ex)
           + pbFieldSelect(bi,ei,'sets',ex.sets||'','Sets')
@@ -229,16 +202,9 @@ function pbOpenDayCore(weekIdx, dayIdx) {
           + pbFieldSelect(bi,ei,'pct',ex.pct||'','%')
           + pbFieldSelect(bi,ei,'rest',ex.rest||'','Rest')
           +'<input value="'+(ex.notes||'')+'" placeholder="Notes / times" onchange="pbSetExField('+bi+','+ei+',\'notes\',this.value)" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:4px 5px;color:var(--text);font-size:10px;font-family:\'DM Mono\',monospace;">'
-          +'<div style="display:flex;gap:2px;flex-shrink:0;">'
-          +'<button onclick="pbGenerateExerciseNote('+bi+','+ei+')" title="Generate a coaching note with AI" style="background:none;border:none;color:var(--yellow);cursor:pointer;font-size:12px;padding:1px 3px;">✨</button>'
-          +'<button onclick="pbOpenSyncModal('+bi+','+ei+')" title="Sync this exercise to other weeks" style="background:none;border:none;color:#60a5fa;cursor:pointer;font-size:12px;padding:1px 3px;">🔁</button>'
-          +(ei > 0 ? '<button onclick="pbMoveEx('+bi+','+ei+',-1)" title="Move up" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:1px 3px;">↑</button>' : '<span style="width:20px;"></span>')
-          +(ei < (block.exercises||[]).length-1 ? '<button onclick="pbMoveEx('+bi+','+ei+',1)" title="Move down" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:1px 3px;">↓</button>' : '<span style="width:20px;"></span>')
-          +'<button onclick="pbDupEx('+bi+','+ei+')" title="Duplicate row" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:1px 3px;">⧉</button>'
-          +'<button onclick="pbRemoveEx('+bi+','+ei+')" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;padding:1px 3px;">✕</button>'
+          + pbRowTools(bi, ei, ex, (block.exercises||[]).length)
           +'</div>'
-          +'</div>'
-          + (function(){ var pv = pbProgressionPreview(dayIdx, bi, ei); return pv ? '<div style="font-size:9px;color:var(--text3);margin:-3px 0 7px 44px;font-family:\'DM Mono\',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(pv)+'</div>' : ''; })();
+          + pbRowExtra(dayIdx, bi, ei, ex, true, (block.exercises||[]).length);
       }
       var exOpts = '<option value="">— Exercise —</option>';
       if (ex.cat) {
@@ -258,26 +224,18 @@ function pbOpenDayCore(weekIdx, dayIdx) {
       var pairColor = ex.pair ? (pairColors[ex.pair]||'#6BA3F8') : 'var(--text3)';
       var pairBg    = ex.pair ? 'rgba(79,142,247,0.12)' : 'transparent';
 
-      return '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 50px 55px 65px 60px 50px 1fr auto;gap:4px;align-items:center;margin-bottom:5px;">'
+      return '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 50px 55px 104px 60px 50px 1fr 64px;gap:4px;align-items:center;margin-bottom:5px;">'
         +'<select onchange="pbSetExField('+bi+','+ei+',\'pair\',this.value)" title="Pairing" style="background:'+pairBg+';border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:2px 2px;color:'+pairColor+';font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;text-align:center;">'+pairOpts+'</select>'
         + pbExSearch(bi, ei, ex)
         + pbFieldSelect(bi,ei,'sets',ex.sets||'','Sets')
         + pbFieldSelect(bi,ei,'reps',ex.reps||'','Reps')
-        + '<div style="display:flex;flex-direction:column;gap:2px;min-width:0;">' + pbFieldSelect(bi,ei,'load',ex.load||'','Load') + pbLoadTypeSelect(bi,ei,ex) + '</div>'
+        + '<div style="display:flex;align-items:center;gap:4px;min-width:0;"><div style="flex:0 0 58px;">' + pbFieldSelect(bi,ei,'load',ex.load||'','Load') + '</div>' + pbLoadHint(ex) + '</div>'
         + pbFieldSelect(bi,ei,'tempo',ex.tempo||'','Tempo')
         + pbFieldSelect(bi,ei,'rest',ex.rest||'','Rest')
         +'<input value="'+(ex.notes||'')+'" placeholder="Notes" onchange="pbSetExField('+bi+','+ei+',\'notes\',this.value)" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:4px 5px;color:var(--text);font-size:10px;font-family:\'DM Mono\',monospace;width:100%;">'
-        +'<div style="display:flex;gap:2px;flex-shrink:0;">'
-        +'<button onclick="pbGenerateExerciseNote('+bi+','+ei+')" title="Generate a coaching note with AI" style="background:none;border:none;color:var(--yellow);cursor:pointer;font-size:12px;padding:1px 3px;">✨</button>'
-        +'<button onclick="pbOpenSyncModal('+bi+','+ei+')" title="Sync this exercise to other weeks" style="background:none;border:none;color:#60a5fa;cursor:pointer;font-size:12px;padding:1px 3px;">🔁</button>'
-        +(ei > 0 ? '<button onclick="pbMoveEx('+bi+','+ei+',-1)" title="Move up" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:1px 3px;">↑</button>' : '<span style="width:20px;"></span>')
-        +(ei < (block.exercises||[]).length-1 ? '<button onclick="pbMoveEx('+bi+','+ei+',1)" title="Move down" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:1px 3px;">↓</button>' : '<span style="width:20px;"></span>')
-        +'<button onclick="pbDupEx('+bi+','+ei+')" title="Duplicate row" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:1px 3px;">⧉</button>'
-        +'<button onclick="pbRemoveEx('+bi+','+ei+')" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;padding:1px 3px;">✕</button>'
+        + pbRowTools(bi, ei, ex, (block.exercises||[]).length)
         +'</div>'
-        +'</div>'
-        + (function(){ var pv = pbProgressionPreview(dayIdx, bi, ei); return pv ? '<div style="font-size:9px;color:var(--text3);margin:-3px 0 7px 44px;font-family:\'DM Mono\',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(pv)+'</div>' : ''; })()
-        + pbLoadHint(ex);
+        + pbRowExtra(dayIdx, bi, ei, ex, false, (block.exercises||[]).length);
     }).join('');
 
     // Session header divider — handled at top of map
@@ -291,7 +249,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
       ? (bIcon + ' ' + block.label)
       : (bIcon + ' Block ' + String.fromCharCode(65+bi) + (isSpd ? ' · Speed' : ' · Lift'));
     var colHdr = isSpd
-      ? '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 45px 45px 65px 50px 50px 1fr 20px;gap:4px;margin-bottom:6px;">'
+      ? '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 45px 45px 65px 50px 50px 1fr 64px;gap:4px;margin-bottom:6px;">'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;text-align:center;">PAIR</div>'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;">EXERCISE</div>'
         +'<div style="font-size:8px;color:#f59e0b;font-weight:600;text-align:center;">SETS</div>'
@@ -301,7 +259,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
         +'<div style="font-size:8px;color:#f59e0b;font-weight:600;text-align:center;">REST</div>'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;">NOTES / TIMES</div>'
         +'<div></div></div>'
-      : '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 50px 55px 65px 60px 50px 1fr 20px;gap:4px;margin-bottom:6px;">'
+      : '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 50px 55px 104px 60px 50px 1fr 64px;gap:4px;margin-bottom:6px;">'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;text-align:center;">PAIR</div>'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;">EXERCISE</div>'
         +'<div style="font-size:8px;color:'+bColor+';font-weight:600;text-align:center;">SETS</div>'
@@ -337,14 +295,14 @@ function pbOpenDayCore(weekIdx, dayIdx) {
   if (allSessionExNames.length > 0) {
     var musclesCovered = {}, bucketsCovered = {}, missingPrimary = true;
     allSessionExNames.forEach(function(name) {
-      var dbEx = EXERCISE_DB.find(function(e){ return e && e.name === name; });
+      var dbEx = EXERCISE_DB.find(function(e){ return e && e.name && e.name.toLowerCase() === String(name).toLowerCase(); });
+      if (pbIsMainLift(name, dbEx)) missingPrimary = false;
       if (!dbEx) return;
       if (dbEx.muscle_group) musclesCovered[dbEx.muscle_group] = true;
-      if (dbEx.bucket) {
-        bucketsCovered[dbEx.bucket] = (bucketsCovered[dbEx.bucket]||0) + 1;
-        if (dbEx.bucket === 'primary_compound') missingPrimary = false;
-      }
+      if (dbEx.bucket) bucketsCovered[dbEx.bucket] = (bucketsCovered[dbEx.bucket]||0) + 1;
     });
+    var liftDay = day.type !== 'esd' && day.blocks.some(function(b){ return (!b.blockType || b.blockType === 'lift') && (b.exercises||[]).some(function(e){ return e && e.name; }); });
+    if (!liftDay) missingPrimary = false;
     var muscleList = Object.keys(musclesCovered);
     var bColors = { primary_compound:'#AFA9EC', strength_accessory:'#5DCAA5', athletic_power:'#EF9F27', isolation_rehab:'#ED93B1' };
     var bucketBadges = Object.entries(bucketsCovered).map(function(entry) {
@@ -361,7 +319,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
   // ── Time under tension + session duration estimate (coach-only) ──
   var timeSummary = pbRenderSessionTimeHTML(pbCalcSessionTime(day));
 
-  editor.innerHTML = pbExDatalistHTML() + '<div style="padding:14px;">'
+  editor.innerHTML = '<div style="padding:14px;">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:8px;">'
     +'<div style="flex:1;min-width:200px;">'
     +'<input id="pb-day-label-input" value="'+day.label+'" onchange="pbUpdateDayLabel(this.value)" placeholder="e.g. Acceleration + UB Lift" style="font-size:14px;font-weight:700;color:#fff;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.2);padding:2px 0;width:100%;outline:none;margin-bottom:4px;">'
@@ -376,8 +334,10 @@ function pbOpenDayCore(weekIdx, dayIdx) {
     +'<button onclick="pbClearDay()" style="padding:5px 10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);border-radius:6px;color:var(--red);font-size:10px;cursor:pointer;" title="Clear all blocks from this day">🗑 Clear</button>'
     +'<button onclick="pbCloseEditor()" style="padding:5px 8px;background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:6px;color:var(--text3);font-size:10px;cursor:pointer;">✕</button>'
     +'</div></div>'
+    + pbuLoadsBanner()
     + (typeof pbDayChecksHTML === 'function' ? pbDayChecksHTML(weekIdx, dayIdx) : '')
     + timeSummary
+    + (PB_STATE.weekData.length > 1 && day.blocks.length ? '<div style="text-align:right;margin:-4px 0 6px;"><button onclick="pbuToggleWeeks()" title="Show every lift\'s sets × reps and load across the weeks" style="font-size:10px;color:var(--text3);background:none;border:1px solid var(--border);border-radius:5px;padding:2px 8px;cursor:pointer;">📈 ' + (PBU.weeks ? 'Hide' : 'Show') + ' week-by-week</button></div>' : '')
     + (day.blocks.length ? '' : '<div style="padding:18px;border:1px dashed var(--border2);border-radius:8px;text-align:center;color:var(--text3);font-size:12px;margin-bottom:10px;">Empty day — add a <b style="color:#f59e0b;">⚡ Speed Block</b> (speed first) or a <b style="color:#818cf8;">🏋️ Lift Block</b>, then search exercises by name.</div>')
     + blocksHtml
     + coverageSummary
@@ -888,23 +848,7 @@ var PB_PAIR_LETTERS = ['A','B','C','D','E','F','G','H'];
 
 function pbDayRef() { return PB_ACTIVE_DAY ? PB_STATE.weekData[PB_ACTIVE_DAY.weekIdx].days[PB_ACTIVE_DAY.dayIdx] : null; }
 
-// One searchable box instead of Category → Exercise dropdowns. Type any part
-// of a name; picking a library exercise also sets its category.
-function pbExDatalistHTML() {
-  var seen = {};
-  return '<datalist id="pb-ex-datalist">' + EXERCISE_DB.filter(function(e){
-    if (!e || !e.name || seen[e.name.toLowerCase()]) return false; seen[e.name.toLowerCase()] = 1; return true;
-  }).sort(function(a,b){ return a.name.localeCompare(b.name); }).map(function(e){
-    return '<option value="' + escHtml(e.name) + '">' + escHtml([e.cat, e.muscle_head].filter(Boolean).join(' · ')) + '</option>';
-  }).join('') + '</datalist>';
-}
-function pbExSearch(bi, ei, ex) {
-  var known = ex.name && EXERCISE_DB.some(function(e){ return e && e.name === ex.name; });
-  return '<input list="pb-ex-datalist" data-pb-ex="' + bi + '-' + ei + '" value="' + escHtml(ex.name || '') + '" placeholder="Search exercise…" '
-    + 'onchange="pbPickExercise(' + bi + ',' + ei + ',this.value)" onkeydown="if(event.key===\'Enter\'){this.blur();}" '
-    + 'title="' + escHtml(ex.cat || '') + '" '
-    + 'style="background:var(--bg3);border:1px solid ' + (ex.name && !known ? 'rgba(245,158,11,0.5)' : 'var(--border)') + ';border-radius:4px;padding:5px 7px;color:var(--text);font-size:11px;font-family:\'DM Sans\',sans-serif;font-weight:600;width:100%;min-width:0;">';
-}
+// The exercise search box (pbExSearch) and its picker are in js/pb-ux.js
 // Default prescription for a newly picked lift, from the block phase
 function pbDefaultRx(dbEx) {
   var d = (typeof PHASE_DEFAULTS !== 'undefined') ? PHASE_DEFAULTS[PB_STATE.phase] : null;
@@ -954,6 +898,12 @@ function pbNextPair(day, bi) {
   var seq = [];
   ((blk && blk.exercises) || []).forEach(function(ex){ if (ex.pair) seq.push(ex.pair); });
   if (!seq.length) return 'A';
+  // A lift block's half-filled pair gets the new row (A1 alone → A2), not a new letter
+  if (blk.blockType !== 'speed') {
+    var cnt = {}; seq.forEach(function(p){ cnt[p] = (cnt[p] || 0) + 1; });
+    var open = seq.filter(function(p){ return cnt[p] === 1; });
+    if (open.length) return open[open.length - 1];
+  }
   var last = seq[seq.length - 1];
   var n = seq.filter(function(p){ return p === last; }).length;
   if (n < 2) return last;

@@ -89,3 +89,49 @@ test('Weekly method waves step 50 → 55 → 60% and reset after a deload', () =
   assert.deepStrictEqual([...p.weekData.map(w => w.days[0].blocks[0].exercises[0].load)],
     ['50% + light bands', '55% + light bands', '60% + light bands', '50% + light bands', '50% + light bands']);
 });
+
+// ── Program Builder: quieter checks, main lifts, pairs, lift names ──────────
+const ck = loadNames(context({ TC: tc, EXERCISE_DB: [] }), ['js/coach-loop.js'], ['pbCheckRulesCore', 'pbGroupChecks', 'HEAVY_LB_CATS']);
+const pbDay = (dn, type, blocks) => ({ day: dn, type, label: '', blocks });
+const pbBlk = (blockType, names) => ({ blockType, exercises: names.map(n => ({ name: n[0], pair: n[1], sets: '3', reps: '5', load: '' })) });
+test('Checks: conditioning (ESD) days skip the speed-first and pairing rules', () => {
+  const wk = w => ({ week: w, days: [
+    pbDay('Mon', 'lift', [pbBlk('lift', [['Squat', 'A']]), pbBlk('speed', [['Sprint', 'A']])]),
+    pbDay('Sat', 'esd', [pbBlk('lift', [['Hip 90/90', 'A']]), pbBlk('speed', [['Tempo Run', 'B']])])
+  ] });
+  const msgs = ck.pbCheckRulesCore({ weekData: [wk(1), wk(2)] }).map(x => x.msg);
+  assert.ok(msgs.some(m => /^W1 Mon: speed block isn't first/.test(m)), msgs.join(' | '));
+  assert.ok(msgs.some(m => /^W1 Mon: pair A has one exercise/.test(m)));
+  assert.ok(!msgs.some(m => / Sat:/.test(m)), 'nothing on the ESD day: ' + msgs.join(' | '));
+});
+test('Checks: the same issue across weeks is one line', () => {
+  const L = [1, 2, 3, 4].map(w => ({ wi: w - 1, di: 5, level: 'info', msg: 'W' + w + ' Sat: pair A has one exercise' }))
+    .concat([{ wi: 0, di: 0, level: 'warn', msg: 'W1 Mon: speed block isn\'t first' }, { wi: 2, di: 0, level: 'warn', msg: 'W3 Mon: speed block isn\'t first' }]);
+  assert.deepStrictEqual([...ck.pbGroupChecks(L, 4).map(g => g.label)],
+    ['Mon, W1, W3: speed block isn\'t first', 'Sat, all 4 weeks: pair A has one exercise']);
+});
+
+const ux = loadNames(context(), ['js/app/10-1rm-exercise-library.js', 'js/pb-ux.js'], ['RM_LIFTS', 'pbIsMainLift', 'pbuCanonLift']);
+test('Session coverage counts clean and barbell bench as main lifts', () => {
+  assert.ok(ux.pbIsMainLift('Power Clean', { cat: 'Olympic Variations' }));
+  assert.ok(ux.pbIsMainLift('Barbell Bench Press', null));
+  assert.ok(ux.pbIsMainLift('Trap Bar Deadlift', null));
+  assert.ok(!ux.pbIsMainLift('Half Kneeling Cable Press', { cat: 'UB Horizontal Push' }));
+  assert.ok(!ux.pbIsMainLift('Goblet Squat', null));
+});
+test('Library names map to the tracked max ("Barbell Bench Press" → BB Bench Press)', () => {
+  assert.strictEqual(ux.pbuCanonLift('Barbell Bench Press'), 'BB Bench Press');
+  assert.strictEqual(ux.pbuCanonLift('Trap Bar Deadlift'), 'Trap Bar DL');
+  assert.strictEqual(ux.pbuCanonLift('Barbell Overhead Press'), 'BB OH Press');
+  assert.strictEqual(ux.pbuCanonLift('Landmine Rotations'), '');
+});
+
+const pr = loadNames(context(), ['js/app/13-pb-presets-editor.js'], ['pbNextPair', 'PB_PAIR_LETTERS']);
+test('A new lift fills the block\'s open pair before starting a new letter', () => {
+  const d = { blocks: [{ blockType: 'lift', exercises: [{ pair: 'A' }, { pair: 'A' }, { pair: 'B' }, { pair: 'C' }, { pair: 'C' }] }] };
+  assert.strictEqual(pr.pbNextPair(d, 0), 'B');
+  d.blocks[0].exercises.splice(2, 0, { pair: 'B' });
+  assert.strictEqual(pr.pbNextPair(d, 0), 'D');
+  const s = { blocks: [{ blockType: 'speed', exercises: [{ pair: 'A' }, { pair: 'A' }, { pair: 'B' }, { pair: 'C' }] }] };
+  assert.strictEqual(pr.pbNextPair(s, 0), 'C', 'speed blocks keep single sprint letters');
+});
