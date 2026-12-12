@@ -75,6 +75,22 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
   ok('pitcher swaps barbell bench', !misc.bench && misc.landmine, misc);
   ok('3-day 5-week pitcher passes rules', misc.ck.length === 0, misc.ck);
 
+  // His Reload / Spring templates follow the speed rules, and the off-season flows into spring
+  const cont = await p.evaluate(() => {
+    const bad = MW_TEMPLATES.filter(t => /^(reload|spring)-/.test(t.key)).map(t => [t.key, mrCheck(t.pbState).map(i => i.text)]).filter(x => x[1].length);
+    const gaps = [];
+    [[4, 'spring-4'], [3, 'spring-3']].forEach(([days, key]) => {
+      const fc = mrBuild({ phase: 'french', weeks: 4, days }), sp = MW_TEMPLATES.find(t => t.key === key).pbState;
+      const a = mrWeekSpeed(fc.weekData[3]).hsd, b = mrWeekSpeed(sp.weekData[0]).hsd;
+      Object.keys(b).forEach(d => { if (!a[d] || b[d] > a[d] * 1.1 + 0.5 || b[d] < a[d] * 0.9 - 0.5) gaps.push(key + ' ' + d + ': peak ' + a[d] + ' → spring ' + b[d]); });
+      const prs = sp.weekData.map(w => mrWeekSpeed(w).maxPct >= 95);
+      if (prs.join() !== 'false,true,false') gaps.push(key + ' PR weeks ' + prs.join());
+    });
+    return { bad, gaps };
+  });
+  ok('Reload + Spring templates follow the speed rules', !cont.bad.length, cont.bad);
+  ok('French contrast peak → Spring Ramp week 1: same volume, PR in week 2, taper ≤ 90%', !cont.gaps.length, cont.gaps);
+
   // Rules check catches violations
   const bad = await p.evaluate(() => {
     const st = mrBuild({ phase: 'accumulation', weeks: 4, days: 4 });
