@@ -272,10 +272,17 @@ var MR_START_LEVELS = {
   some: { label: 'Some sprinting, not on my program', themes: { accel: [6, 10], maxv: [4, 20], agility: [6, 15], curve: [2, 30] } },
   full: { label: 'Full off-season sprint volume elsewhere', themes: { accel: [6, 15], maxv: [4, 30], agility: [6, 20], curve: [2, 40] } }
 };
+// Programs he was sent: the live ones on his phone (PROGRAM_ROWS) + sent copies in My Programs. Newest start first.
 function mrAssigned(athlete) {
-  var L = typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : [];
-  return L.filter(function (p) { return p && p.isAssigned && p.athlete === athlete && p.pbState && (p.pbState.weekData || []).length; })
-    .sort(function (a, b) { return String(b.assignedDate || b.created || '').localeCompare(String(a.assignedDate || a.created || '')); });
+  var out = [];
+  (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) {
+    if (r && r.athlete === athlete && r.pb && (r.pb.weekData || []).length) out.push({ name: r.name, start: r.pb.startDate || null, pbState: r.pb, upd: r.updatedAt || '' });
+  });
+  (typeof SAVED_PROGRAMS !== 'undefined' ? SAVED_PROGRAMS : []).forEach(function (p) {
+    if (p && p.isAssigned && p.athlete === athlete && p.pbState && (p.pbState.weekData || []).length) out.push({ name: p.name, start: p.assignedDate || p.pbState.startDate || null, pbState: p.pbState, upd: p.modified || p.created || '' });
+  });
+  return out.filter(function (x) { return x.start; })
+    .sort(function (a, b) { return String(b.start).localeCompare(String(a.start)) || String(b.upd).localeCompare(String(a.upd)); });
 }
 // Per kind: the session with the most yards of that kind → [reps, yd] (reps rounded to the longest row's distance)
 function mrSpeedFromWeek(w) {
@@ -298,7 +305,7 @@ function mrSpeedStart(athlete, level, today) {
   today = today || new Date();
   var progs = mrAssigned(athlete);
   for (var i = 0; i < progs.length; i++) {
-    var p = progs[i], W = p.pbState.weekData, st = p.assignedDate ? new Date(p.assignedDate + 'T00:00:00') : null;
+    var p = progs[i], W = p.pbState.weekData, st = p.start ? new Date(String(p.start).slice(0, 10) + 'T00:00:00') : null;
     if (st && st > today) continue;                               // not started yet — the one before it is "last"
     var idx = st ? Math.floor((today - st) / 864e5 / 7) : W.length - 1;
     idx = Math.max(0, Math.min(W.length - 1, idx));

@@ -98,6 +98,10 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
     const d = new Date(); d.setDate(d.getDate() - 35);
     SAVED_PROGRAMS.push({ id: 990001, name: 'French Contrast Peak', athlete: trained, isAssigned: true, assignedDate: isoDate(d), pbState: prog });
     const st = mrSpeedStart(trained), un = mrSpeedStart(fresh, 'none');
+    // live programs on the phone (PROGRAM_ROWS) count too
+    const live = names[2], lp = mrBuild({ athlete: '(Sandbox)', phase: 'realization', weeks: 4, days: 4 }); lp.startDate = isoDate(d);
+    if (typeof PROGRAM_ROWS !== 'undefined') PROGRAM_ROWS.push({ id: 'live-t', athlete: live, name: 'Realization live', pb: lp, updatedAt: new Date().toISOString() });
+    const liveSt = mrSpeedStart(live); if (typeof PROGRAM_ROWS !== 'undefined') PROGRAM_ROWS.splice(PROGRAM_ROWS.findIndex(r => r.id === 'live-t'), 1);
     const acc = mrBuild({ athlete: trained, phase: 'accumulation', weeks: 4, days: 4 });
     const accU = mrBuild({ athlete: fresh, phase: 'accumulation', weeks: 4, days: 4, startLevel: 'none' });
     const hsd = (s, w) => mrWeekSpeed(s.weekData[w]).hsd;
@@ -105,10 +109,11 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
     mrSetStartLevel(fresh, 'none');
     mtLoadIntoBuilder(mtItem('mw:spring-4'), trained); const rT = JSON.parse(JSON.stringify(PB_STATE));
     mtLoadIntoBuilder(mtItem('mw:spring-4'), fresh); const rF = JSON.parse(JSON.stringify(PB_STATE));
-    return { trained, fresh, src: st.src, label: st.label, accel: st.themes.accel, maxv: st.themes.maxv, lastPR: st.lastPR, un: un.themes.accel,
+    return { liveSrc: liveSt && liveSt.src, liveLabel: liveSt && liveSt.label, trained, fresh, src: st.src, label: st.label, accel: st.themes.accel, maxv: st.themes.maxv, lastPR: st.lastPR, un: un.themes.accel,
       accW1: hsd(acc, 0), accUW1: hsd(accU, 0), accCk: mrCheck(acc).length + mrCheck(accU).length,
       rampT: [0, 1, 2].map(w => hsd(rT, w)), rampF: [0, 1, 2].map(w => hsd(rF, w)), shortT: rT.mrRamp, shortF: rF.mrRamp, ckF: mrCheck(rF).map(i => i.text), ckT: mrCheck(rT).length };
   });
+  ok('start from a live program on his phone', sp.liveSrc === 'program' && /Realization live/.test(sp.liveLabel || ''), sp);
   ok('start from his last program (assumed done)', sp.src === 'program' && /French Contrast Peak/.test(sp.label) && sp.accel.join() === '6,15' && sp.maxv.join() === '4,30' && sp.lastPR, sp);
   ok('trained athlete keeps his volume into the next phase', sp.accW1.Tue === 120 && sp.accW1.Mon === 90, sp.accW1);
   ok('athlete not on the program starts low', sp.un.join() === '4,10' && sp.accUW1.Mon === 40 && sp.accUW1.Tue === 60 && sp.accCk === 0, sp);
