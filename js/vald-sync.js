@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // VALD sync — runs on hub.valdperformance.com (as a bookmark) while you're
 // logged in. Pulls every CMJ and ABCMJ test since 2023 for the dashboard roster,
-// keeps each metric's best value across all trials in a session (Max), and saves it to the dashboard's cloud
+// keeps the mean of the 2 best jumps per session (by jump height), and saves it to the dashboard's cloud
 // (cubs_sc_data key "cache:vald-jumps"). Uses your existing VALD Hub session;
 // nothing is stored except the jump results.
 // The dashboard builds the bookmark with VALD_SYNC_CFG = { supaUrl, supaKey, roster }.
@@ -28,7 +28,7 @@ async function cubsValdSync(CFG) {
     var norm = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\b(jr|sr|ii|iii)\b\.?/g, '').replace(/[^a-z]/g, ''); };
     var byName = {}; (Array.isArray(A) ? A : A.athletes || []).forEach(function (a) { var k = norm(a.fullName || (a.givenName + ' ' + a.familyName)); (byName[k] = byName[k] || []).push(a.id); });
     var KEYS = { bw: 655387, jh: 6553611, ppbm: 6553604, vto: 6553655, rsi: 6553733, ct: 6553643, ftct: 6553660, depth: 6553603, ebrfd: 6553679, edrfd: 6553683, epf: 6553688, bpd: 6553664, cimp: 6553712, cmf: 6553720, cpf: 6553686, p1: 6553676, p2: 6553677, edimp: 6553704, plf: 6553628, pp: 6553633 };
-    var ASYM = ['cimp', 'edimp', 'plf', 'p1', 'p2'], LOWER = ['ct', 'bpd'], CTX = ['depth', 'bw'], byId = {}; Object.keys(KEYS).forEach(function (k) { byId[KEYS[k]] = k; });
+    var ASYM = ['cimp', 'edimp', 'plf', 'p1', 'p2'], CTX = ['depth', 'bw'], byId = {}; Object.keys(KEYS).forEach(function (k) { byId[KEYS[k]] = k; });
     var defs = await (await fetch('https://use-api-forcedecks-gateway.prd.vald.com/api/v1/resultdefinitions', { headers: H })).json();
     // Metrics we only know by name: look their result ids up in VALD's definitions
     var BYNAME = { cppbm: /^concentric peak power\s*\/\s*bm$/i, cmp: /^concentric mean power$/i, stiff: /^cmj stiffness$/i }, found = [];
@@ -37,7 +37,7 @@ async function cubsValdSync(CFG) {
       if (d && d.resultId != null) { KEYS[k] = d.resultId; byId[d.resultId] = k; found.push(k); }
     });
     var SCALE = {}; (defs || []).forEach(function (d) { if (byId[d.resultId] && d.resultUnitScaleFactor && d.resultUnitScaleFactor !== 1) SCALE[byId[d.resultId]] = d.resultUnitScaleFactor; });
-    var out = { at: new Date().toISOString(), keys: KEYS, scaled: true, agg: 'max', players: {} }, missing = [];
+    var out = { at: new Date().toISOString(), keys: KEYS, scaled: true, agg: 'best2', players: {} }, missing = [];
     for (var i = 0; i < CFG.roster.length; i++) {
       // Roster name → name in VALD when they differ
       var VALD_ALIAS = { 'Matthew Boyd': 'Matt Boyd' };
@@ -48,28 +48,29 @@ async function cubsValdSync(CFG) {
       var r = await fetch('https://use-api-forcedecks-gateway.prd.vald.com/api/v1/tests/query', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify(body) });
       if (!r.ok) throw new Error('VALD returned ' + r.status + ' for ' + n);
       var q = await r.json();
-      // "Max" filter: each metric takes its best value across ALL trials in the session (mix and match).
-      // Lower is better for contraction time and braking phase duration; asymmetry keeps the smallest
-      // imbalance; depth and body weight come from the highest jump (context, not "better or worse").
+      // One value per session = the mean of his 2 best jumps (ranked by jump height), every metric
+      // from those same 2 jumps. A one-trial session uses that jump. Asymmetry = mean of the same 2.
+      // depth and body weight come from the best jump (context). tj = every trial's jump height
+      // (for the "trials disagree" check), b = the single best jump, tm = when the test was recorded.
       out.players[n] = q.map(function (test) {
-        var best = null, bj = -1, v = {}, a = {}, ctx = {};
-        (test.trials || []).forEach(function (tr) {
-          var j = (tr.results || []).find(function (x) { return x.resultId === KEYS.jh && !x.limb; }); if (j && j.value > bj) { bj = j.value; best = tr; }
+        var trials = (test.trials || []).map(function (tr) {
+          var o = { v: {}, a: {}, c: {} };
           (tr.results || []).forEach(function (x) {
             var k = byId[x.resultId]; if (!k || x.value == null || isNaN(x.value)) return;
             if (!x.limb || x.limb === 'Trial') {
-              if (CTX.indexOf(k) >= 0) return;
               var val = Math.round(x.value * (SCALE[k] || 1) * 1000) / 1000;
-              if (v[k] == null || (LOWER.indexOf(k) >= 0 ? val < v[k] : val > v[k])) v[k] = val;
-            } else if (x.limb === 'Asym' && ASYM.indexOf(k) >= 0) {
-              var av = Math.round(x.value * 10) / 10;
-              if (a[k] == null || Math.abs(av) < Math.abs(a[k])) a[k] = av;
-            }
+              if (CTX.indexOf(k) >= 0) o.c[k] = val; else o.v[k] = val;
+            } else if (x.limb === 'Asym' && ASYM.indexOf(k) >= 0) o.a[k] = Math.round(x.value * 10) / 10;
           });
-        });
-        if (!best) return null;
-        best.results.forEach(function (x) { var k = byId[x.resultId]; if (k && CTX.indexOf(k) >= 0 && (!x.limb || x.limb === 'Trial')) v[k] = Math.round(x.value * (SCALE[k] || 1) * 1000) / 1000; });
-        return { d: test.recorded.slice(0, 10), t: test.testType, n: test.trials.length, v: v, a: a };
+          return o;
+        }).filter(function (o) { return o.v.jh != null; }).sort(function (x, y) { return y.v.jh - x.v.jh; });
+        if (!trials.length) return null;
+        var top = trials.slice(0, 2), v = {}, a = {}, b = {};
+        var avg = function (arr) { return arr.length ? Math.round(arr.reduce(function (t, x) { return t + x; }, 0) / arr.length * 1000) / 1000 : null; };
+        Object.keys(trials[0].v).forEach(function (k) { var vals = top.map(function (o) { return o.v[k]; }).filter(function (x) { return x != null; }); if (vals.length) v[k] = avg(vals); b[k] = trials[0].v[k]; });
+        ASYM.forEach(function (k) { var vals = top.map(function (o) { return o.a[k]; }).filter(function (x) { return x != null; }); if (vals.length) a[k] = Math.round(vals.reduce(function (t, x) { return t + x; }, 0) / vals.length * 10) / 10; });
+        CTX.forEach(function (k) { if (trials[0].c[k] != null) v[k] = trials[0].c[k]; });
+        return { d: test.recorded.slice(0, 10), tm: test.recorded, t: test.testType, n: test.trials.length, v: v, a: a, b: b, tj: trials.map(function (o) { return o.v.jh; }) };
       }).filter(Boolean).sort(function (x, y) { return x.d < y.d ? -1 : 1; });
     }
     say('Saving to the dashboard…');

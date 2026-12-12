@@ -23,10 +23,11 @@ function brAdd(iso, n) { var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, 
 function brFmt(iso) { if (!iso) return '—'; var p = String(iso).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 function brDateOf(x) { if (!x) return null; var s = String(x); if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); var d = new Date(s); return isNaN(d) ? null : brISO(d); }
 function brPct(a, b, dir) { return a && b != null ? (b - a) / Math.abs(a) * 100 * (dir || 1) : null; }
-function brChg(p, unitTxt) {
+// band = his noise band in % (jumps, js/sci.js); without one, ±2% stays the cut-off
+function brChg(p, unitTxt, band) {
   if (p == null) return '<span style="color:var(--text3);">—</span>';
-  var col = p >= 2 ? '#4ade80' : p <= -2 ? '#f87171' : 'var(--text2)';
-  return '<b style="color:' + col + ';">' + (p > 0 ? '+' : '') + p.toFixed(1) + '%</b>' + (unitTxt ? ' <span style="color:var(--text3);font-size:11px;">' + unitTxt + '</span>' : '');
+  var b = band != null ? band : 2, col = p > b ? '#4ade80' : p < -b ? '#f87171' : 'var(--text2)';
+  return '<b style="color:' + col + ';">' + (p > 0 ? '+' : '') + p.toFixed(1) + '%</b>' + (band != null && Math.abs(p) <= b ? ' <span style="color:var(--text3);font-size:11px;">within noise</span>' : '') + (unitTxt ? ' <span style="color:var(--text3);font-size:11px;">' + unitTxt + '</span>' : '');
 }
 
 // ── The numbers ─────────────────────────────────────────────────────────────
@@ -161,9 +162,9 @@ function brHTML(D, P) {
     var jb = !J ? '<div style="font-size:12px;color:var(--text3);">Jump data still loading — reopen in a moment.</div>'
       : (J.pre.length && J.post.length)
         ? '<table style="width:100%;border-collapse:collapse;"><tr style="color:var(--text3);font-size:10px;text-transform:uppercase;letter-spacing:.05em;text-align:left;"><th style="' + td + '">CMJ</th><th style="' + td + '">Start (' + J.pre.length + ')</th><th style="' + td + '">End (' + J.post.length + ')</th><th style="' + td + '">Change</th></tr>'
-          + J.keys.filter(function (x) { return x.a != null && x.b != null; }).map(function (x) { return '<tr><td style="' + td + 'color:#fff;font-weight:600;">' + brEsc(x.m.label) + '</td><td style="' + td + '">' + x.a.toFixed(x.m.dec) + ' ' + brEsc(x.m.unit) + '</td><td style="' + td + '">' + x.b.toFixed(x.m.dec) + ' ' + brEsc(x.m.unit) + '</td><td style="' + td + '">' + brChg(x.chg) + '</td></tr>'; }).join('') + '</table>'
+          + J.keys.filter(function (x) { return x.a != null && x.b != null; }).map(function (x) { return '<tr><td style="' + td + 'color:#fff;font-weight:600;">' + brEsc(x.m.label) + '</td><td style="' + td + '">' + x.a.toFixed(x.m.dec) + ' ' + brEsc(x.m.unit) + '</td><td style="' + td + '">' + x.b.toFixed(x.m.dec) + ' ' + brEsc(x.m.unit) + '</td><td style="' + td + '">' + brChg(x.chg, '', typeof sciBandPct === 'function' ? sciBandPct(D.name, x.k, 'CMJ') : null) + '</td></tr>'; }).join('') + '</table>'
         : '<div style="font-size:12px;color:var(--text3);">' + (J.n ? J.n + ' CMJ in this window, but not at both the start (by ' + brFmt(D.win.startTo) + ') and the end (from ' + brFmt(D.win.endFrom) + ').' : 'No CMJ tests between ' + brFmt(D.win.from) + ' and ' + brFmt(D.win.to) + '.') + ' Test him at the start and end of the block, or untick Jump for this block.</div>';
-    h += brSection('🦘', 'Jump', 'average of the tests in the first week vs the last two weeks', jb);
+    h += brSection('🦘', 'Jump', 'average of the tests in the first week vs the last two weeks · coloured only beyond his noise band', jb);
   }
   if (P.metrics.sprint) {
     var S = D.sprint, rowsS = [];

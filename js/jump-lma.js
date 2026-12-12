@@ -54,12 +54,12 @@ function jlAthleteCard(r) {
       + jlCell(jpFmt(m, s.latest.v), jlDate(s.latest.d), true)
       + jlCell(s.max ? jpFmt(m, s.max.v) : '—', s.max ? jlDate(s.max.d) : 'no tests')
       + jlCell(s.avg != null ? jpFmt(m, s.avg) : '—', s.n ? s.n + ' tests' : '')
-      + '<div style="text-align:right;">' + (s.vsAvg != null ? jpPill(m, s.vsAvg, '', true) : '<span style="color:var(--text3);">—</span>') + '</div>'
+      + '<div style="text-align:right;">' + (s.vsAvg != null ? jpPill(m, s.vsAvg, '', true, typeof sciBandPct === 'function' ? sciBandPct(r.name, m.k, r.type) : null) : '<span style="color:var(--text3);">—</span>') + '</div>'
       + jlOfMax(s.ofMax)
       + (hasMlb ? '<div style="text-align:right;font-size:12px;font-weight:800;color:' + (pl ? mlbCol(pl.p) : 'var(--text3)') + ';">' + (pl ? pl.txt : '—') + '</div>' : '') + '</div>';
   }).join('');
   return '<div class="card" style="padding:14px 16px;border-radius:12px;margin-bottom:14px;overflow-x:auto;">'
-    + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;"><span style="font-size:15px;">📊</span><span style="font-size:13px;font-weight:800;color:#fff;">Latest · Max · Avg</span><span style="font-size:10.5px;color:var(--text3);">' + r.type + ' · Max &amp; Avg over ' + JL_WIN[JL.win].toLowerCase() + '</span><span style="margin-left:auto;">' + jlCtl() + '</span></div>'
+    + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;"><span style="font-size:15px;">📊</span><span style="font-size:13px;font-weight:800;color:#fff;">Latest · Max · Avg</span><span style="font-size:10.5px;color:var(--text3);">' + r.type + ' · Max &amp; Avg over ' + JL_WIN[JL.win].toLowerCase() + ' · colours = beyond his noise band</span><span style="margin-left:auto;">' + jlCtl() + '</span></div>'
     + '<div style="min-width:640px;">' + jlHead(cols, '<div></div><div style="text-align:right;">Latest</div><div style="text-align:right;" title="Best value in the window (lowest for contraction time / braking duration)">Max</div><div style="text-align:right;">Avg</div><div style="text-align:right;">Latest vs avg</div><div style="text-align:right;" title="Latest as a % of his max in the window">% of max</div>' + (hasMlb ? '<div style="text-align:right;">MLB %ile</div>' : ''))
     + rows + '</div></div>';
 }
@@ -95,7 +95,7 @@ function jlTeamHTML() {
       + jlCell(jpFmt(m, s.latest.v), jlDate(s.latest.d), true)
       + jlCell(s.max ? jpFmt(m, s.max.v) : '—', s.max ? jlDate(s.max.d) : 'no tests')
       + jlCell(s.avg != null ? jpFmt(m, s.avg) : '—', s.n ? s.n + ' tests' : '')
-      + '<div style="text-align:right;">' + (s.vsAvg != null ? jpPill(m, s.vsAvg, '', true) : '<span style="color:var(--text3);">—</span>') + '</div>'
+      + '<div style="text-align:right;">' + (s.vsAvg != null ? jpPill(m, s.vsAvg, '', true, typeof sciBandPct === 'function' ? sciBandPct(o.name, m.k, JL.type) : null) : '<span style="color:var(--text3);">—</span>') + '</div>'
       + jlOfMax(s.ofMax)
       + (hasMlb ? '<div style="text-align:right;font-size:12px;font-weight:800;color:' + (o.pl ? mlbCol(o.pl.p) : 'var(--text3)') + ';">' + (o.pl ? o.pl.txt : '—') + '</div>' : '') + '</div>';
   }).join('');
@@ -107,7 +107,7 @@ function jlTeamHTML() {
     + '<div></div><div></div>' + (hasMlb ? '<div></div>' : '') + '</div>' : '';
   return '<div class="card" style="padding:14px 16px;border-radius:12px;overflow-x:auto;">'
     + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span style="font-size:15px;">📊</span><span style="font-size:13px;font-weight:800;color:#fff;">Latest · Max · Avg</span>' + sel + typ + '<span style="margin-left:auto;">' + jlCtl() + '</span></div>'
-    + '<div style="font-size:10.5px;color:var(--text3);margin-bottom:6px;">Latest = his most recent test · Max = his best over ' + JL_WIN[JL.win].toLowerCase() + (m.dir === -1 ? ' (lowest — lower is better)' : '') + ' · Avg = average of his tests in that window · % of max = latest as a share of his max · click a column to sort, a row to open the athlete</div>'
+    + '<div style="font-size:10.5px;color:var(--text3);margin-bottom:6px;">Latest = his most recent test · Max = his best over ' + JL_WIN[JL.win].toLowerCase() + (m.dir === -1 ? ' (lowest — lower is better)' : '') + ' · Avg = average of his tests in that window · Latest vs avg is green / red only when it\'s bigger than his noise band (grey = noise) · % of max = latest as a share of his max · click a column to sort, a row to open the athlete</div>'
     + '<div style="min-width:700px;">' + jlHead(cols, th('name', 'Athlete') + th('latest', 'Latest') + th('max', 'Max') + th('avg', 'Avg') + th('vs', 'Latest vs avg') + th('of', '% of max') + (hasMlb ? th('mlb', 'MLB %ile', 'Latest vs MLB at his position') : ''))
     + (rows || '<div style="padding:20px;text-align:center;color:var(--text3);">No ' + JL.type + ' tests for this metric.</div>') + avgRow + '</div></div>';
 }

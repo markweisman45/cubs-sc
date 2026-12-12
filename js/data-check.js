@@ -96,15 +96,21 @@ async function dcRun() {
   var JPP = S[0].map;
   roster.forEach(function (n) {
     var T = (JPP[n] || []).filter(function (t) { return t.t === 'CMJ' && t.v; }).slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; });
-    var hits = [];
+    var hits = [], hitDates = {};
     for (var i = 1; i < T.length; i++) {
       var a = T[i - 1], b = T[i], days = (new Date(b.d) - new Date(a.d)) / 864e5;
+      if (a.v.bw && b.v.bw && days <= 21 && Math.abs(b.v.bw - a.v.bw) >= 15) hitDates[b.d] = 1;
       if (a.v.bw && b.v.bw && days <= 21 && Math.abs(b.v.bw - a.v.bw) >= 15) hits.push(b.d + ': body weight ' + Math.round(a.v.bw) + ' → ' + Math.round(b.v.bw) + ' lb in ' + Math.round(days) + ' days');
       ['jh', 'ppbm'].forEach(function (k) {
+        if (a.v[k] && b.v[k] && days <= 30 && Math.abs(b.v[k] - a.v[k]) / a.v[k] >= 0.2) hitDates[b.d] = 1;
         if (a.v[k] && b.v[k] && days <= 30 && Math.abs(b.v[k] - a.v[k]) / a.v[k] >= 0.2) hits.push(b.d + ': ' + (k === 'jh' ? 'jump height ' + a.v.jh.toFixed(1) + ' → ' + b.v.jh.toFixed(1) + ' cm' : 'peak power/BM ' + a.v.ppbm.toFixed(1) + ' → ' + b.v.ppbm.toFixed(1)) + ' in ' + Math.round(days) + ' days');
       });
     }
-    if (hits.length) add('yellow', n, 'VALD test' + (hits.length === 1 ? '' : 's') + ' worth a look (wrong athlete on the plate or a bad trial?): ' + hits.slice(-4).map(dcEsc).join('; ') + (hits.length > 4 ? ' (+' + (hits.length - 4) + ' more)' : ''));
+    // One-click exclude: the test drops out of every average, trend, percentile and target (js/sci.js)
+    var exBtns = typeof sciExclude === 'function' ? Object.keys(hitDates).slice(-4).map(function (d) {
+      return ' <button onclick="sciExclude(\'' + dcEsc(n).replace(/'/g, "\\'") + '\',\'' + d + '\',\'CMJ\',\'Data Check: implausible change\');dcRun()" style="margin-left:4px;padding:1px 8px;border-radius:5px;font-size:10.5px;cursor:pointer;border:1px solid rgba(248,113,113,.45);background:transparent;color:#fca5a5;">Exclude ' + dcShort(d) + '</button>';
+    }).join('') : '';
+    if (hits.length) add('yellow', n, 'VALD test' + (hits.length === 1 ? '' : 's') + ' worth a look (wrong athlete on the plate or a bad trial?): ' + hits.slice(-4).map(dcEsc).join('; ') + (hits.length > 4 ? ' (+' + (hits.length - 4) + ' more)' : '') + exBtns);
     if (!T.length && !(per[n].src.cmj && per[n].src.cmj.n)) add('info', n, 'No VALD jumps on file.');
   });
 
