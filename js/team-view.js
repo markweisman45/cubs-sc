@@ -10,7 +10,7 @@
 //   rampWeekCompare()    — ramp.js         (baseball ramp done vs plan)
 //   getAthleteStatus()   — in season only  (ACWR / strain light)
 // ═════════════════════════════════════════════════════════════════════════════
-var TV = { grp: 'all', q: '', sort: 'status', dir: 1, flt: null, loading: false };
+var TV = { grp: 'all', q: '', sort: 'status', dir: 1, flt: null, loading: false, fetched: false };
 var TV_KEY = 'mw_team_view';   // this browser's filters only (not synced)
 try { Object.assign(TV, JSON.parse(localStorage.getItem(TV_KEY) || '{}'), { loading: false, flt: null }); } catch (e) {}
 function tvSave() { try { localStorage.setItem(TV_KEY, JSON.stringify({ grp: TV.grp, sort: TV.sort, dir: TV.dir })); } catch (e) {} }
@@ -147,12 +147,13 @@ function tvNudge(name) {
 
 function renderTeamView(keepFocus) {
   var el = document.getElementById('page-team'); if (!el) return;
-  if (!TV.loading && (typeof PROGRAM_ROWS === 'undefined' || !PROGRAM_ROWS.length || (typeof JP !== 'undefined' && !JP.rows && !JP.err))) {
+  // First open: fetch program logs + jump data once, then redraw
+  if (!TV.fetched && !TV.loading) {
     TV.loading = true;
     Promise.all([
       typeof loadProgramRows === 'function' ? loadProgramRows().catch(function () {}) : null,
       typeof JP !== 'undefined' && !JP.rows && typeof jpLoad === 'function' ? jpLoad().catch(function () {}) : null
-    ]).then(function () { renderTeamView(); });
+    ]).then(function () { TV.loading = false; TV.fetched = true; renderTeamView(); });
   }
   var t = tvISO(), off = typeof isOffseason === 'function' ? isOffseason() : true;
   var all = tvRoster().map(tvRow).filter(function (r) { return TV.grp === 'all' || r.grp === TV.grp; });
@@ -179,12 +180,12 @@ function renderTeamView(keepFocus) {
     var on = TV.sort === k;
     return '<th' + (k ? ' onclick="tvSetSort(\'' + k + '\')"' : '') + ' title="' + tvEsc(title || '') + '" style="text-align:left;padding:8px 10px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:' + (on ? '#fff' : 'var(--text3)') + ';font-weight:700;white-space:nowrap;' + (k ? 'cursor:pointer;' : '') + 'border-bottom:1px solid var(--border2);">' + label + (on ? (TV.dir > 0 ? ' ↑' : ' ↓') : '') + '</th>';
   };
-  var td = 'padding:9px 10px;border-bottom:1px solid var(--border);font-size:12px;vertical-align:middle;';
+  var td = 'padding:9px 8px;border-bottom:1px solid var(--border);font-size:12px;vertical-align:middle;';
   var dim = '<span style="color:var(--text3);">—</span>';
   var body = rows.map(function (r) {
     var st = r.st, p = (PLAYERS[r.name] || {});
     var prog = !st ? '<span style="color:var(--text3);">No program</span>'
-      : '<div style="color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px;" title="' + tvEsc(st.row.name || '') + '">' + tvEsc(st.row.name || '') + '</div>'
+      : '<div style="color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;" title="' + tvEsc(st.row.name || '') + '">' + tvEsc(st.row.name || '') + '</div>'
         + '<div style="font-size:10px;color:var(--text3);">' + (st.curWeek === 0 ? 'Starts ' + tvFmt(st.span.start) : 'Wk ' + Math.min(st.curWeek, st.span.weeks) + '/' + st.span.weeks) + '</div>';
     var week = st && st.wkSched ? '<b style="color:' + (st.wkDone >= st.wkSched ? '#4ade80' : st.wkDone ? '#fff' : (r.started ? '#f59e0b' : 'var(--text3)')) + ';">' + st.wkDone + '/' + st.wkSched + '</b>'
       + (st.missed ? '<div style="font-size:10px;color:#f59e0b;">' + st.missed + ' missed · 14d</div>' : '') : dim;
@@ -207,9 +208,9 @@ function renderTeamView(keepFocus) {
     return '<tr onclick="tvOpen(\'' + tvJsq(r.name) + '\')" style="cursor:pointer;" onmouseover="this.style.background=\'rgba(255,255,255,.03)\'" onmouseout="this.style.background=\'\'">'
       + '<td style="' + td + 'white-space:nowrap;"><span title="' + tvEsc(r.why.join(' · ') || 'All good') + '" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + dot[r.lvl] + ';margin-right:8px;vertical-align:middle;"></span>'
       + '<b style="color:#fff;">' + tvEsc(r.name) + '</b><div style="font-size:10px;color:var(--text3);margin-left:18px;">' + tvEsc(typeof posLabel === 'function' ? posLabel(p) : (p.pos || '')) + '</div>'
-      + (r.why.length ? '<div style="font-size:10px;color:' + (r.lvl === 'red' ? '#f87171' : r.lvl === 'amber' ? '#fbbf24' : 'var(--text3)') + ';margin-left:18px;max-width:240px;white-space:normal;">' + tvEsc(r.why[0]) + (r.why.length > 1 ? ' +' + (r.why.length - 1) : '') + '</div>' : '') + '</td>'
+      + (r.why.length ? '<div style="font-size:10px;color:' + (r.lvl === 'red' ? '#f87171' : r.lvl === 'amber' ? '#fbbf24' : 'var(--text3)') + ';margin-left:18px;max-width:200px;white-space:normal;">' + tvEsc(r.why[0]) + (r.why.length > 1 ? ' +' + (r.why.length - 1) : '') + '</div>' : '') + '</td>'
       + '<td style="' + td + '">' + prog + '</td><td style="' + td + 'text-align:center;">' + week + '</td><td style="' + td + 'white-space:nowrap;">' + logged + '</td>'
-      + '<td style="' + td + '">' + pain + '</td><td style="' + td + '">' + load + '</td><td style="' + td + '">' + jump + '</td>' + rampTd + extra + '<td style="' + td + '">' + block + '</td></tr>';
+      + '<td style="' + td + '">' + pain + '</td><td style="' + td + '">' + load + '</td><td style="' + td + '">' + jump + '</td>' + rampTd + extra + '<td style="' + td + 'min-width:128px;white-space:nowrap;">' + block + '</td></tr>';
   }).join('');
   var grpBtn = function (g, l) { return '<button onclick="tvSetGrp(\'' + g + '\')" style="padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ' + (TV.grp === g ? 'var(--blue)' : 'var(--border2)') + ';background:' + (TV.grp === g ? 'rgba(59,130,246,.18)' : 'transparent') + ';color:' + (TV.grp === g ? '#fff' : 'var(--text2)') + ';">' + l + '</button>'; };
   var dateTxt = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
