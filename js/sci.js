@@ -21,8 +21,8 @@ var SCI_EXCL_KEY = 'cubs_sc_jump_excl_v1';
 var SCI = { cache: null, cacheFor: null, pool: {} };
 var SCI_PAIR_DAYS = 10, SCI_MIN_PAIRS = 8, SCI_SWC_F = 0.2;
 
-function sciEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s); }
-function sciJsq(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+function sciEsc(s) { return escHtml(s); }   // js/util.js
+function sciJsq(s) { return jsq(s); }   // js/util.js
 function sciDays(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5); }
 function sciMean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
 function sciSd(a) { if (a.length < 2) return null; var m = sciMean(a); return Math.sqrt(a.reduce(function (s, x) { return s + (x - m) * (x - m); }, 0) / (a.length - 1)); }

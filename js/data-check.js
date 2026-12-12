@@ -16,7 +16,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 var DC = { last: null };
 
-function dcEsc(x) { return typeof escHtml === 'function' ? escHtml(String(x == null ? '' : x)) : String(x == null ? '' : x); }
+function dcEsc(x) { return escHtml(x); }   // js/util.js
 function dcPit(n) { return typeof isPitcherPos === 'function' && PLAYERS[n] && (isPitcherPos(PLAYERS[n].pos) || isClientPos(PLAYERS[n].pos)); }
 function dcNorm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\b(jr|sr|ii|iii)\b\.?/g, '').replace(/[^a-z ]/g, '').trim(); }
 function dcLast(s) { var p = dcNorm(s).split(' '); return p[p.length - 1]; }

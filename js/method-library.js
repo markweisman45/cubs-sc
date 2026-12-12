@@ -13,7 +13,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 var MT = { loading: null };
 
-function mtEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function mtEsc(s) { return escHtml(s); }   // js/util.js
 function mtLoadScript(src, ok) {
   var s = document.createElement('script'); s.src = src;
   s.onload = ok; s.onerror = function () { alert('Couldn\'t load ' + src); MT.loading = null; };
@@ -30,8 +30,8 @@ function mtEnsure(cb) {
     if (typeof kiloApplyTemplates === 'function') kiloApplyTemplates();
     var q = MT.loading; MT.loading = null; q.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
   };
-  if (typeof METHOD_TEMPLATES === 'undefined') mtLoadScript('data/method-templates.js?v=3', done);
-  if (typeof MW_TEMPLATES === 'undefined') mtLoadScript('data/mw-templates.js?v=1', done);
+  if (typeof METHOD_TEMPLATES === 'undefined') mtLoadScript('data/method-templates.js?v=c272120a', done);
+  if (typeof MW_TEMPLATES === 'undefined') mtLoadScript('data/mw-templates.js?v=453b9cd9', done);
   done();
 }
 function mtGet(key) {
@@ -1108,6 +1108,6 @@ Hooks.on('pb:dayOpened', function () { mtDecorateDay(); }, 'day checks');
 // ── ▦ Day across weeks + method scope + progression re-apply (js/pb-weeks.js) ──
 (function () {
   if (typeof xwToggle === 'function') return;
-  var s = document.createElement('script'); s.src = 'js/pb-weeks.js?v=2';
+  var s = document.createElement('script'); s.src = 'js/pb-weeks.js?v=eecd5c34';
   document.head.appendChild(s);
 })();

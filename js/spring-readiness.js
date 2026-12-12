@@ -24,8 +24,8 @@ var SR_METRICS = [   // goal text → metric
 var SR_COL = { met: '#4ade80', close: '#fbbf24', behind: '#f87171', test: '#60a5fa', none: '#64748b', season: '#94a3b8' };
 var SR_TXT = { met: 'Met', close: 'Close', behind: 'Behind', test: 'Needs test', season: 'In-season check' };
 
-function srEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s); }
-function srJsq(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+function srEsc(s) { return escHtml(s); }   // js/util.js
+function srJsq(s) { return jsq(s); }   // js/util.js
 function srISO(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function srFmt(iso) { if (!iso) return ''; var p = iso.split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + (+p[2]); }
 function srDays(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5); }

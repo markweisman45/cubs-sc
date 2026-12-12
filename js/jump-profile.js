@@ -54,7 +54,7 @@ var JP_SECTIONS = [
 ];
 var JP_AB = ['jh', 'ppbm', 'vto', 'rsi', 'pp', 'bw'];   // ABCMJ shows output metrics only
 function jpM(k) { return JP_M.find(function (m) { return m.k === k; }); }
-function jpEsc(x) { return typeof escHtml === 'function' ? escHtml(String(x == null ? '' : x)) : String(x == null ? '' : x); }
+function jpEsc(x) { return escHtml(x); }   // js/util.js
 function jpFmt(m, v) { if (v == null || isNaN(v)) return '—'; var s = (+v).toFixed(m.dec); return /^-0(\.0+)?$/.test(s) ? s.slice(1) : s; }
 function jpSigned(m, v, pct) { if (v == null || isNaN(v)) return ''; var a = Math.abs(v).toFixed(pct ? 1 : m.dec === 0 ? 0 : Math.max(1, m.dec)); return ((v >= 0 || /^0(\.0+)?$/.test(a)) ? '+' : '−') + a + (pct ? '%' : ''); }
 // Percentile with linear interpolation (p in 0..1)

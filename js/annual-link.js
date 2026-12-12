@@ -18,7 +18,7 @@ function alProg(id) { return id == null ? null : alProgs().find(function (p) { r
 function alKeyAthlete(key) { var i = String(key).lastIndexOf('_'); return i > 0 ? key.slice(0, i) : key; }
 function alLocal(iso) { if (!iso) return null; var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function alFmt(iso) { var d = alLocal(iso); return d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; }
-function alEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s); }
+function alEsc(s) { return escHtml(s); }   // js/util.js
 function alAllBlocks() {
   var out = [];
   Object.keys(typeof ANNUAL_PLANS !== 'undefined' ? ANNUAL_PLANS : {}).forEach(function (key) {

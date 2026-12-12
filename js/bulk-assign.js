@@ -14,7 +14,7 @@
 var BA = { sel: {}, tpl: { pos: '', pit: '', client: '' }, days: { pos: '4', pit: '4', client: '3' } };
 var BA_GROUPS = [['pos', '⚾ Position players'], ['pit', '🎯 Pitchers'], ['client', '👤 Private clients']];
 
-function baEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function baEsc(s) { return escHtml(s); }   // js/util.js
 function baGroup(name) {
   var p = PLAYERS[name] || {};
   if (typeof isClientPos === 'function' && isClientPos(p.pos)) return 'client';

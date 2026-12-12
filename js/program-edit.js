@@ -4,7 +4,7 @@
 // through any change (TC.buildRemap / TC.applyRemap in training-core.js).
 // ═══════════════════════════════════════════════════════════════════════════
 var PE_LIVE = null;   // { rowId, athlete, name, base, baseVer, startDate, loadedAt }
-function peEsc(x) { return typeof escHtml === 'function' ? escHtml(String(x == null ? '' : x)) : String(x == null ? '' : x); }
+function peEsc(x) { return escHtml(x); }   // js/util.js
 function peClone(x) { return JSON.parse(JSON.stringify(x)); }
 function peParse(pb) { try { return typeof pb === 'string' ? JSON.parse(pb) : pb; } catch (e) { return null; } }
 function peRefresh() {

@@ -42,7 +42,7 @@ function apBlockSQ(b) {
 
 // ── Small helpers ──
 var AP_DAY = 864e5;
-function apEsc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function apEsc(s) { return escHtml(s); }   // js/util.js
 function apD(iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function apISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function apAdd(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
