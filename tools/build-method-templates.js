@@ -3,7 +3,7 @@
 // Builds data/method-templates.js — phase templates + annual plan templates
 // from the ALTIS Speed Programming Spec (claude.ai/artifact/Ehz6mSnKvKxoUTmt3uasuw).
 //   node tools/build-method-templates.js
-// Every exercise must be in EXERCISE_DB (index.html) — the build fails if not.
+// Every exercise must be in EXERCISE_DB (js/app/10-1rm-exercise-library.js) — the build fails if not.
 // Format matches data/mw-templates.js so Program Builder loads them as-is.
 // ═══════════════════════════════════════════════════════════════════════════
 const fs = require('fs');
@@ -11,7 +11,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 // ── Library ──────────────────────────────────────────────────────────────────
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(ROOT, 'js/app/10-1rm-exercise-library.js'), 'utf8');   // EXERCISE_DB lives here since the core split
 const i0 = html.indexOf('let EXERCISE_DB = [');
 let k = html.indexOf('[', i0), depth = 0, j = k;
 for (; j < html.length; j++) { const c = html[j]; if (c === '[') depth++; else if (c === ']') { depth--; if (!depth) break; } }
