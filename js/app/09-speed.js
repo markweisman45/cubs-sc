@@ -1432,9 +1432,15 @@ function renderHERunsCore() {
   // and keys by a year-safe ISO date (not the year-less "Mon DD" label) so
   // the same calendar day in different years can't collide/overwrite once
   // multi-year data exists.
+  // Only comparable max efforts (GB to 1st, extra-base hits, steals, 1st→3rd) — a jog on a
+  // line drive isn't a slower day. Falls back to every run if none of his runs match.
   var byDate = {};
   var labelFor = {};
-  scoped.forEach(function(r) {
+  var comp = typeof sciComparableRun === 'function' ? scoped.filter(sciComparableRun) : [];
+  var speedRuns = comp.length >= 5 ? comp : scoped;
+  var speedTitle = document.getElementById('he-speed-title');
+  if (speedTitle) speedTitle.innerHTML = 'Top Speed per Game <span style="font-size:10px;font-weight:500;color:var(--text3);text-transform:none;letter-spacing:0;">' + (speedRuns === comp ? '· comparable max efforts only (GB to 1st, XBH, steals, 1st→3rd) — ' + comp.length + ' of ' + scoped.length + ' runs' : '· all runs (too few comparable efforts)') + '</span>';
+  speedRuns.forEach(function(r) {
     var d = safeParseDate(r.date);
     if (!d || isNaN(d.getTime())) return;
     var key = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
