@@ -197,7 +197,7 @@ function renderTeamView(keepFocus) {
       + '<div style="font-size:10px;color:var(--text3);">prev ' + r.w1.toLocaleString() + '</div>' : dim;
     var jump = r.jump ? '<b style="color:' + (r.jumpStale ? 'var(--text3)' : '#fff') + ';">' + r.jump.v.toFixed(1) + '</b>'
       + (r.jump.vsNorm != null && !r.jumpStale ? ' <span style="font-size:10px;font-weight:700;color:' + (r.jump.vsNorm <= -5 ? '#f87171' : r.jump.vsNorm >= 3 ? '#4ade80' : 'var(--text3)') + ';">' + (r.jump.vsNorm > 0 ? '+' : '') + r.jump.vsNorm.toFixed(1) + '%</span>' : '')
-      + '<div style="font-size:10px;color:' + (r.jumpStale ? '#f59e0b' : 'var(--text3)') + ';">' + tvFmt(r.jump.date) + (r.jumpStale ? ' · due' : '') + '</div>' : (r.grp === 'client' ? dim : '<span style="color:#f59e0b;font-size:11px;">no test</span>');
+      + '<div style="font-size:10px;color:' + (r.jumpStale ? '#f59e0b' : 'var(--text3)') + ';">cm · ' + tvFmt(r.jump.date) + (r.jumpStale ? ' · due' : '') + '</div>' : (r.grp === 'client' ? dim : '<span style="color:#f59e0b;font-size:11px;">no test</span>');
     var block = !st ? dim : (r.ending || r.ended
       ? '<span style="color:#f59e0b;font-weight:700;">' + (r.ended ? 'Ended ' : 'Ends ') + tvFmt(st.span.end) + '</span><div style="font-size:10px;color:var(--text3);">' + (st.queued ? 'next queued ✓' : 'nothing next') + '</div>'
       : '<span style="color:var(--text2);">' + tvFmt(st.span.end) + '</span><div style="font-size:10px;color:var(--text3);">' + (st.queued ? 'next queued ✓' : st.daysLeft + 'd left') + '</div>')
@@ -226,7 +226,7 @@ function renderTeamView(keepFocus) {
     + (TV.flt ? '<div style="font-size:11px;color:var(--text3);margin:-6px 0 10px;">Filtered — <a href="#" onclick="tvSetFilter(TV.flt);return false;" style="color:#60a5fa;">show everyone</a></div>' : '')
     + '<div class="card" style="padding:0;overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr>'
     + th('status', 'Athlete', 'Sort by status: red, amber, green, no program') + th('', 'Program') + th('week', 'This week', 'Sessions finished / scheduled this week') + th('logged', 'Last logged')
-    + th('', 'Pain 14d') + th('load', 'Load 7d', 'Session RPE × minutes this week vs last week; amber when it moves more than 20%') + th('jump', 'CMJ', 'Latest CMJ jump height (cm) vs his 90-day norm')
+    + th('', 'Pain 14d') + th('load', 'Load 7d', 'Session RPE × minutes this week vs last week; amber when it moves more than 20%') + th('jump', 'CMJ latest best', 'Jump height (cm), best trial of his most recent CMJ test, vs his 90-day norm. Year in Review shows season averages.')
     + (TV_HAS_RAMP ? th('', 'Ramp wk', 'Baseball ramp days logged / due this week, volume vs plan') : '') + (!off ? th('', 'ACWR') : '') + th('block', 'Block')
     + '</tr></thead><tbody>' + (body || '<tr><td colspan="10" style="padding:30px;text-align:center;color:var(--text3);font-size:13px;">No athletes match.</td></tr>') + '</tbody></table></div>'
     + '<div style="font-size:11px;color:var(--text3);margin-top:10px;">Click an athlete to open him. Dot: red = pain in the last 7 days or a red check-in' + (off ? '' : ' / red in-season status') + '; amber = not logging, 2+ missed, load ±20%, or block ending with nothing next.</div>';

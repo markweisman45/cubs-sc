@@ -136,53 +136,23 @@ function ofSetPct(v) {
   if (typeof apPushProfiles === 'function') apPushProfiles(null, true).then(function (n) { if (typeof showStatus === 'function') showStatus('📊 Athlete pages updated (' + n + ')'); });
 }
 
-// ── 4. Roster board (top of Inbox) ───────────────────────────────────────────
-var OF_BOARD_OPEN = true;
+// ── 4. Inbox toolbar: assign a block, athlete-page percentiles, duplicate programs ──
+// (The roster table that used to sit here is the Team page now.)
 function renderRosterBoard() {
-  var el = document.getElementById('of-board'); if (!el || typeof PROGRAM_ROWS === 'undefined') return;
-  var names = {}; PROGRAM_ROWS.forEach(function (r) { names[r.athlete] = 1; });
-  var rows = Object.keys(names).map(ofStats).filter(Boolean);
-  rows.forEach(function (s) { s.score = s.pain * 100 + s.missed * 10 + (s.dupes ? 5 : 0) + (!s.queued && s.daysLeft <= 7 ? 3 : 0); });
-  rows.sort(function (a, b) { return b.score - a.score || a.athlete.localeCompare(b.athlete); });
+  var el = document.getElementById('of-board'); if (!el) return;
+  var names = {}; (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) { names[r.athlete] = 1; });
   var none = Object.keys(typeof PLAYERS !== 'undefined' ? PLAYERS : {}).filter(function (n) { return !names[n] && !PLAYERS[n].inactive; });
-  var th = 'padding:6px 8px;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;text-align:left;white-space:nowrap;border-bottom:1px solid var(--border);';
-  var td = 'padding:7px 8px;font-size:12px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle;white-space:nowrap;';
-  var btn = 'padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer;margin-left:4px;';
-  var ago = function (t) { if (!t) return '<span style="color:var(--text3);">never</span>'; var d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + 'd ago'; };
-  var body = rows.map(function (s) {
-    var rl = s.ready ? { green: '🟢', yellow: '🟡', red: '🔴' }[s.ready.level] || '' : '<span style="color:var(--text3);">—</span>';
-    var test = [s.t10 ? s.t10.v.toFixed(2) + 's 10y' : '', s.bw ? Math.round(s.bw.v) + ' lb' : ''].filter(Boolean).join(' · ') || '<span style="color:var(--text3);">—</span>';
-    var blk = s.curWeek === 0 ? 'Starts ' + ofFmt(s.span.start) : 'Wk ' + Math.min(s.curWeek, s.span.weeks) + '/' + s.span.weeks + ' · ends ' + ofFmt(s.span.end);
-    var ending = !s.queued && s.daysLeft <= 7;
-    return '<tr>'
-      + '<td style="' + td + 'font-weight:700;color:#fff;cursor:pointer;" onclick="selectPlayer(\'' + ofJsq(s.athlete) + '\')">' + ofEsc(s.athlete) + (s.dupes ? ' <span title="' + s.dupes.length + ' live programs — take down the extra" style="color:#f59e0b;">⚠ ' + s.dupes.length + ' live</span>' : '') + '</td>'
-      + '<td style="' + td + '">' + ofEsc(s.row.name || '') + '<div style="font-size:10px;color:' + (ending ? '#f59e0b' : 'var(--text3)') + ';">' + blk + (s.queued ? ' · next queued ✓' : '') + '</div></td>'
-      + '<td style="' + td + 'text-align:center;font-weight:700;color:' + (s.wkSched && s.wkDone >= s.wkSched ? '#4ade80' : '#fff') + ';">' + (s.wkSched ? s.wkDone + '/' + s.wkSched : '—') + '</td>'
-      + '<td style="' + td + '">' + ago(s.lastT) + '</td>'
-      + '<td style="' + td + 'text-align:center;color:' + (s.missed ? '#f59e0b' : 'var(--text3)') + ';font-weight:700;">' + s.missed + '</td>'
-      + '<td style="' + td + 'text-align:center;color:' + (s.pain ? '#f87171' : 'var(--text3)') + ';font-weight:700;">' + s.pain + '</td>'
-      + '<td style="' + td + 'text-align:center;">' + rl + '</td>'
-      + '<td style="' + td + '">' + test + '</td>'
-      + '<td style="' + td + 'text-align:right;">'
-      + (ending ? '<button onclick="ofNextBlock(\'' + ofJsq(s.athlete) + '\')" style="' + btn + 'background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);color:#f59e0b;font-weight:700;">⏭ Next block</button>' : '')
-      + (s.dupes ? '<button onclick="ofFixDupes(\'' + ofJsq(s.athlete) + '\')" style="' + btn + 'background:rgba(204,52,51,.15);border:1px solid rgba(204,52,51,.4);color:var(--red);">Fix</button>' : '')
-      + '<button onclick="llShare(\'' + s.row.id + '\')" style="' + btn + 'background:#22c55e;border:none;color:#000;font-weight:700;">📲</button>'
-      + '<button onclick="llAthleteView(\'' + s.row.id + '\')" title="See his page" style="' + btn + 'background:rgba(96,165,250,.15);border:1px solid rgba(96,165,250,.4);color:#60a5fa;">📱</button>'
-      + '</td></tr>';
-  }).join('');
+  var dupes = Object.keys(names).map(ofStats).filter(function (s) { return s && s.dupes; });
   var mode = ofPctMode();
-  el.innerHTML = '<div class="card" style="padding:12px 14px;margin-bottom:14px;">'
-    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">'
-    + '<div onclick="OF_BOARD_OPEN=!OF_BOARD_OPEN;renderRosterBoard()" style="cursor:pointer;font-size:14px;font-weight:800;color:#fff;">📋 Roster this week <span style="font-size:11px;font-weight:500;color:var(--text3);">' + rows.length + ' on programs' + (none.length ? ' · ' + none.length + ' without one' : '') + ' · ' + (OF_BOARD_OPEN ? 'hide ▲' : 'show ▼') + '</span></div>'
-    + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+  el.innerHTML = '<div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'
     + '<button onclick="ofBulkAssign()" title="One template per group, sent to many athletes at once" style="padding:5px 11px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:rgba(99,102,241,.18);border:1px solid rgba(99,102,241,.5);color:#a5b4fc;">📦 Assign a block' + (none.length ? ' (' + none.length + ' need one)' : '') + '</button>'
     + '<label style="font-size:11px;color:var(--text3);">Athlete pages show percentiles: <select onchange="ofSetPct(this.value)" style="background:var(--bg3);border:1px solid var(--border2);border-radius:5px;color:var(--text);font-size:11px;padding:3px 6px;">'
-    + [['all', 'All'], ['50', '50th+ only'], ['off', 'Off']].map(function (o) { return '<option value="' + o[0] + '"' + (mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div></div>'
-    + (OF_BOARD_OPEN ? (rows.length ? '<div style="overflow-x:auto;margin-top:8px;"><table style="width:100%;border-collapse:collapse;"><tr>'
-      + ['Athlete', 'Program', 'This week', 'Last logged', 'Missed 14d', 'Pain 14d', 'Readiness', 'Home test', ''].map(function (h) { return '<th style="' + th + '">' + h + '</th>'; }).join('') + '</tr>' + body + '</table></div>'
-      : '<div style="color:var(--text3);font-size:12px;padding:10px 0;">No live programs yet.</div>')
-      + (none.length ? '<div style="font-size:11px;color:var(--text3);margin-top:8px;">No program: ' + none.map(ofEsc).join(', ') + '</div>' : '') : '')
-    + '</div>';
+    + [['all', 'All'], ['50', '50th+ only'], ['off', 'Off']].map(function (o) { return '<option value="' + o[0] + '"' + (mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>'
+    + dupes.map(function (s) {
+      return '<div class="card" style="padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-color:rgba(204,52,51,.4);font-size:12px;">'
+        + '<span><b style="color:#fff;">' + ofEsc(s.athlete) + '</b> has ' + (s.dupes.length + 1) + ' live programs at once — his link shows one.</span>'
+        + '<button onclick="ofFixDupes(\'' + ofJsq(s.athlete) + '\')" style="padding:4px 10px;border-radius:5px;font-size:11px;cursor:pointer;background:rgba(204,52,51,.15);border:1px solid rgba(204,52,51,.4);color:var(--red);">Fix</button></div>';
+    }).join('');
 }
 // 📦 Bulk assign lives in js/bulk-assign.js — loaded the first time it's opened
 function ofBulkAssign() {
