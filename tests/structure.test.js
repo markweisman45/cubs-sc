@@ -13,7 +13,7 @@ const appFiles = fs.readdirSync(appDir).filter(f => f.endsWith('.js')).sort();
 
 test('index.html loads every js/app file, once, in order', () => {
   const html = read('index.html');
-  const loaded = [...html.matchAll(/<script src="js\/app\/([\w-]+\.js)(\?v=\d+)?"><\/script>/g)].map(m => m[1]);
+  const loaded = [...html.matchAll(/<script src="js\/app\/([\w-]+\.js)(\?v=[\w.]+)?"><\/script>/g)].map(m => m[1]);
   assert.deepStrictEqual(loaded, appFiles);
   const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1].length);
   assert.ok(inline.every(n => n < 200000), 'a large inline script crept back into index.html (' + Math.max(...inline) + ' chars)');
