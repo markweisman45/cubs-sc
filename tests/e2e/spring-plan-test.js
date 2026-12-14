@@ -94,7 +94,7 @@ const NOW = '2026-12-16T15:00:00';
   const yr = await p.evaluate(() => { const B = yrBuild('Nico Hoerner'); const r = B.sections.flatMap(s => s.rows).find(x => /Jump height/.test(x.label)); return r && (r.label + ' | ' + r.src); });
   ok('YIR says season avg + latest best', /season avg/.test(yr) && /latest test 55\.0 \(Dec 1, 2026\)/.test(yr), yr);
   await p.evaluate(() => enterApp('team')); await wait(300);
-  ok('Team column says latest best', await p.evaluate(() => /CMJ latest test/i.test(document.getElementById('page-team').innerText)));
+  ok('Team column says CMJ vs norm', await p.evaluate(() => /CMJ vs norm/i.test(document.getElementById('page-team').innerText)));
 
   ok('no page errors', !errs.length, errs);
   console.log(JSON.stringify(R, null, 1));

@@ -70,20 +70,73 @@ function tvJump(name) {
   if (typeof JP === 'undefined' || !JP.rows) return null;
   var r = JP.rows.find(function (x) { return x.name === name && x.type === 'CMJ'; });
   var m = r && r.metrics && r.metrics.jh; if (!m) return null;
-  return { date: m.latest.d, v: m.latest.v, vsNorm: m.vsNorm, band: typeof sciBandPct === 'function' ? sciBandPct(name, 'jh', 'CMJ') : null };
+  var rs = r.metrics.rsi && r.metrics.rsi.latest && r.metrics.rsi.latest.d === m.latest.d ? r.metrics.rsi : null;
+  var bp = function (k) { return typeof sciBandPct === 'function' ? sciBandPct(name, k, 'CMJ') : null; };
+  return { date: m.latest.d, v: m.latest.v, vsNorm: m.vsNorm, band: bp('jh'),
+    rsi: rs ? { v: rs.latest.v, vsNorm: rs.vsNorm, band: bp('rsi') } : null };
+}
+// Athletes Mark has marked "own trainer / external" — not his to program, so not a gap
+var TV_EXT_KEY = 'cubs_sc_tv_external_v1';
+function tvExternal() { try { return JSON.parse(localStorage.getItem(TV_EXT_KEY) || '{}'); } catch (e) { return {}; } }
+function tvSetExternal(name, on) {
+  var m = tvExternal(); if (on) m[name] = 1; else delete m[name];
+  lsSave(TV_EXT_KEY, JSON.stringify(m), 'Team view · own-trainer list');
+  if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800);
+  renderTeamView();
+}
+// Finished sessions (not single sets) across every program he's had
+function tvFinished(name) {
+  var n = 0, last = 0;
+  (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) {
+    if (r.athlete !== name) return;
+    var log = r.log || {};
+    Object.keys(log).forEach(function (k) {
+      var d = log[k]; if (k.indexOf('day:') !== 0 || !d || !d.done) return;
+      n++; var t = d.t || (d.date ? new Date(d.date + 'T12:00:00').getTime() : 0); if (t > last) last = t;
+    });
+  });
+  return { n: n, last: last };
+}
+// Display name: drop a leading emoji and the athlete's own name (he's already in the row)
+function tvProgName(prog, athlete) {
+  var s = String(prog || '').replace(/^[^A-Za-z0-9(]+/, '').trim();
+  var parts = String(athlete || '').toLowerCase().split(/\s+/).filter(Boolean), first = parts[0] || '', last = parts[parts.length - 1] || '';
+  var initials = String(athlete || '').toLowerCase().split(/[\s-]+/).filter(Boolean).map(function (x) { return x[0]; }).join('');
+  var isHim = function (x) {
+    x = x.toLowerCase().trim(); if (!x || /\d/.test(x)) return false;
+    var toks = x.split(/[\s.]+/).filter(Boolean);
+    return x.replace(/[\s.]/g, '') === initials || toks.indexOf(last) >= 0 || toks.indexOf(first) >= 0 || x === parts.join(' ');
+  };
+  for (var i = 0; i < 2; i++) {
+    var m = s.match(/^(.*?)[\s—–-]*\(([^)]*)\)\s*$/);
+    if (m && isHim(m[2])) { s = m[1]; continue; }
+    var w = s.match(/^(.*?)[\s—–-]+([A-Za-z.'-]+)\s*$/);
+    if (w && w[1] && isHim(w[2])) { s = w[1]; continue; }
+    break;
+  }
+  return s.replace(/[\s—–-]+$/, '').trim() || String(prog || '');
 }
 function tvRow(name) {
   var t = tvISO(), st = typeof ofStats === 'function' ? ofStats(name) : null;
-  var by = tvSrpeByDay(name), w0 = 0, w1 = 0;
-  Object.keys(by).forEach(function (d) { var ago = tvDays(d, t); if (ago >= 0 && ago < 7) w0 += by[d]; else if (ago >= 7 && ago < 14) w1 += by[d]; });
+  var by = tvSrpeByDay(name), w0 = 0, w1 = 0, n0 = 0, n1 = 0;
+  Object.keys(by).forEach(function (d) { var ago = tvDays(d, t); if (ago >= 0 && ago < 7) { w0 += by[d]; n0++; } else if (ago >= 7 && ago < 14) { w1 += by[d]; n1++; } });
   var pain = tvPain(name), jump = tvJump(name), off = typeof isOffseason === 'function' ? isOffseason() : true;
   var live = st && st.span && st.span.start <= t && st.span.end >= t;
   var started = st && st.span && st.span.start <= t;
-  var logAgo = st && st.lastT ? Math.floor((Date.now() - st.lastT) / 864e5) : null;
-  var notLogging = !!(live && (logAgo == null ? tvDays(st.span.start, t) >= 3 : logAgo >= 3));
+  var fin = tvFinished(name);
+  // "Last logged" = last FINISHED session. Sets checked without Finish show as "in progress", not as a log.
+  var logAgo = fin.last ? Math.floor((Date.now() - fin.last) / 864e5) : null;
+  var actAgo = st && st.lastT ? Math.floor((Date.now() - st.lastT) / 864e5) : null;
+  var inProgress = actAgo != null && (logAgo == null || actAgo < logAgo) && actAgo <= 1;
+  var sinceStart = started ? tvDays(st.span.start, t) : 0;
+  var never = !!(live && !fin.n && sinceStart >= 3);   // never finished a session on any program → onboarding problem
+  var gap = logAgo == null ? sinceStart : Math.min(logAgo, sinceStart);
+  var notLogging = !!(live && !never && fin.n && gap >= 3);
   var ending = !!(st && !st.queued && st.daysLeft >= 0 && st.daysLeft <= 7);
   var ended = !!(st && st.daysLeft < 0);
-  var loadChg = w0 > 0 && w1 > 0 ? (w0 - w1) / w1 : null;
+  // % change only when both weeks have at least 2 logged sessions — one or two logs is noise
+  var loadChg = w0 > 0 && w1 > 0 && n0 >= 2 && n1 >= 2 ? (w0 - w1) / w1 : null;
+  var external = !st && !!tvExternal()[name];
   var jumpStale = !jump || tvDays(jump.date, t) > 30;
   var ramp = null;
   if (typeof rampWeekCompare === 'function' && typeof rampData === 'function' && rampData() && (rampData().athletes || {})[name]) {
@@ -91,31 +144,40 @@ function tvRow(name) {
     var c = rampWeekCompare(name, tvISO(mon)); if (c && c.workDays) ramp = c;
   }
   var as = null; if (!off && typeof getAthleteStatus === 'function' && tvGroupOf(name) === 'position') { try { as = getAthleteStatus(name); } catch (e) {} }
-  // Status light — red: pain in the last 7 days / red readiness / red in-season status;
-  // amber: not logging, 2+ missed, load jump > 20%, block ending with nothing next; grey: no program
+  // Status light, in tiers so the colour means something:
+  //   red   = act today: pain in the last 7 days / red check-in / red in-season status
+  //   amber = act this week: never onboarded, no finished session in 7+ days, block ending with nothing next
+  //   watch = keep an eye on it: 3–6 days quiet, 2+ missed, load ±20% (on enough logs), ramp soreness
+  //   none  = no program
   var why = [], lvl = 'green';
   if (pain && tvDays(pain.date, t) <= 7) { lvl = 'red'; why.push('Pain: ' + pain.txt + ' (' + tvFmt(pain.date) + ')'); }
   if (st && st.ready && st.ready.level === 'red') { lvl = 'red'; why.push('Red check-in'); }
   if (as && as.status === 'RED') { lvl = 'red'; why = why.concat(as.reasons || ['In-season status red']); }
-  var amber = [];
-  if (notLogging) amber.push('No log in ' + (logAgo == null ? tvDays(st.span.start, t) : logAgo) + ' days');
-  if (st && st.missed >= 2) amber.push(st.missed + ' missed in 14 days');
-  if (loadChg != null && Math.abs(loadChg) > 0.2) amber.push('Session load ' + (loadChg > 0 ? '+' : '') + Math.round(loadChg * 100) + '% vs last week');
+  var amber = [], watch = [];
+  if (never) amber.push('Never logged a session · started ' + tvFmt(st.span.start));
+  if (notLogging) (gap >= 7 ? amber : watch).push('No finished session in ' + gap + ' days');
   if (ending) amber.push('Block ends ' + tvFmt(st.span.end) + ' — nothing queued');
-  if (ramp && ramp.pain.length) amber.push('Ramp soreness');
-  if (lvl !== 'red' && amber.length) lvl = 'amber';
-  why = why.concat(amber);
-  if (!st || ended && !st.queued) { if (lvl === 'green') lvl = 'none'; if (!st) why.push('No program'); else why.push('Last block ended ' + tvFmt(st.span.end)); }
-  return { name: name, grp: tvGroupOf(name), st: st, live: live, started: started, w0: Math.round(w0), w1: Math.round(w1), loadChg: loadChg, pain: pain, jump: jump, jumpStale: jumpStale,
-    notLogging: notLogging, logAgo: logAgo, ending: ending, ended: ended, ramp: ramp, as: as, lvl: lvl, why: why };
+  if (inProgress) watch.push('Session started, not finished');
+  if (st && st.missed >= 2 && !never) watch.push(st.missed + ' missed in 14 days');
+  if (loadChg != null && Math.abs(loadChg) > 0.2) watch.push('Session load ' + (loadChg > 0 ? '+' : '') + Math.round(loadChg * 100) + '% vs last week');
+  if (ramp && ramp.pain.length) watch.push('Ramp soreness');
+  if (lvl !== 'red') lvl = amber.length ? 'amber' : watch.length ? 'watch' : lvl;
+  why = why.concat(amber, watch);
+  if (!st || ended && !st.queued) {
+    if (lvl === 'green') lvl = 'none';
+    if (!st) why.push(external ? 'Own trainer · external' : 'No program'); else why.push('Last block ended ' + tvFmt(st.span.end));
+  }
+  return { name: name, grp: tvGroupOf(name), st: st, live: live, started: started, w0: Math.round(w0), w1: Math.round(w1), n0: n0, n1: n1, loadChg: loadChg, pain: pain, jump: jump, jumpStale: jumpStale,
+    notLogging: notLogging, never: never, inProgress: inProgress, fin: fin, logAgo: logAgo, actAgo: actAgo, gap: gap, external: external,
+    ending: ending, ended: ended, ramp: ramp, as: as, lvl: lvl, why: why };
 }
 
-var TV_ORDER = { red: 0, amber: 1, green: 2, none: 3 };
+var TV_ORDER = { red: 0, amber: 1, watch: 2, green: 3, none: 4 };
 function tvRows() {
   var rows = tvRoster().map(tvRow).filter(function (r) { return TV.grp === 'all' || r.grp === TV.grp; });
   if (TV.q) { var q = TV.q.toLowerCase(); rows = rows.filter(function (r) { return r.name.toLowerCase().indexOf(q) >= 0; }); }
   var key = {
-    status: function (r) { return TV_ORDER[r.lvl] * 1000 + (r.why.length ? -r.why.length : 0); },
+    status: function (r) { return TV_ORDER[r.lvl] * 1000 + (r.external ? 500 : 0) + (r.why.length ? -r.why.length : 0); },
     name: function (r) { return r.name.split(' ').slice(-1)[0]; },
     week: function (r) { return r.st && r.st.wkSched ? r.st.wkDone / r.st.wkSched : -1; },
     logged: function (r) { return r.logAgo == null ? 9999 : r.logAgo; },
@@ -139,9 +201,12 @@ function tvNudge(name) {
   var r = tvRow(name), first = name.split(' ')[0];
   if (!r.st || typeof llShare !== 'function') return;
   var link = typeof ofAthleteURL === 'function' ? ofAthleteURL(name) : '';
-  var msg = 'Hey ' + first + ' — quick reminder to log your sessions on your program link'
-    + (r.st.wkSched ? ' (' + r.st.wkDone + ' of ' + r.st.wkSched + ' done this week)' : '')
-    + '. After each one, tap "Did it all as written" (or check off what you did), then Finish — takes 30 seconds.' + (link ? '\n' + link : '');
+  var msg = r.never
+    ? 'Hey ' + first + ' — here\'s your program link. Save it to your home screen (Share → Add to Home Screen) so it\'s one tap away.'
+      + ' After each session tap "Did it all as written" (or check off what you did), then Finish — takes 30 seconds. New blocks show up on this same link.' + (link ? '\n' + link : '')
+    : 'Hey ' + first + ' — quick reminder to log your sessions on your program link'
+      + (r.st.wkSched ? ' (' + r.st.wkDone + ' of ' + r.st.wkSched + ' done this week)' : '')
+      + '. After each one, tap "Did it all as written" (or check off what you did), then Finish — takes 30 seconds.' + (link ? '\n' + link : '');
   llShare(r.st.row.id, { msg: msg, title: '📲 Nudge ' + first });
 }
 
@@ -157,47 +222,66 @@ function renderTeamView(keepFocus) {
   }
   var t = tvISO(), off = typeof isOffseason === 'function' ? isOffseason() : true;
   var all = tvRoster().map(tvRow).filter(function (r) { return TV.grp === 'all' || r.grp === TV.grp; });
+  var since14 = Date.now() - 14 * 864e5;
   var counts = {
     pain: all.filter(function (r) { return r.pain; }).length,
+    reporting: all.filter(function (r) { return r.fin.last >= since14; }).length,   // finished a session (where pain is asked) in 14 days
+    never: all.filter(function (r) { return r.never; }).length,
     log: all.filter(function (r) { return r.notLogging; }).length,
     block: all.filter(function (r) { return r.ending || (r.ended && !(r.st && r.st.queued)); }).length,
     jump: all.filter(function (r) { return r.jumpStale && r.grp !== 'client'; }).length,
-    none: all.filter(function (r) { return !r.st; }).length
+    none: all.filter(function (r) { return !r.st && !r.external; }).length,
+    ext: all.filter(function (r) { return r.external; }).length
   };
+  var showPain = counts.pain > 0;   // no column of dashes when nobody reported pain — the tile says it
   var rows = tvRows();
   if (TV.flt) rows = rows.filter(function (r) {
-    return TV.flt === 'pain' ? !!r.pain : TV.flt === 'log' ? r.notLogging : TV.flt === 'block' ? (r.ending || (r.ended && !(r.st && r.st.queued))) : TV.flt === 'jump' ? (r.jumpStale && r.grp !== 'client') : TV.flt === 'none' ? !r.st : true;
+    return TV.flt === 'pain' ? !!r.pain : TV.flt === 'log' ? r.notLogging : TV.flt === 'never' ? r.never : TV.flt === 'ext' ? r.external : TV.flt === 'block' ? (r.ending || (r.ended && !(r.st && r.st.queued))) : TV.flt === 'jump' ? (r.jumpStale && r.grp !== 'client') : TV.flt === 'none' ? (!r.st && !r.external) : true;
   });
-  var dot = { red: '#ef4444', amber: '#f59e0b', green: '#22c55e', none: '#475569' };
-  var chip = function (k, n, label, col) {
+  var dot = { red: '#ef4444', amber: '#f59e0b', watch: 'transparent', green: '#22c55e', none: '#475569' };
+  var ring = { watch: 'box-shadow:inset 0 0 0 2px #eab308;' };
+  var whyCol = { red: '#f87171', amber: '#fbbf24', watch: '#d6c26b' };
+  var chip = function (k, n, label, col, sub) {
     var on = TV.flt === k;
     return '<button onclick="tvSetFilter(\'' + k + '\')" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border-radius:10px;cursor:pointer;min-width:120px;text-align:left;'
       + 'background:' + (on ? col + '22' : 'var(--bg3)') + ';border:1px solid ' + (on ? col : 'var(--border2)') + ';">'
       + '<span style="font-family:\'Bebas Neue\',sans-serif;font-size:26px;line-height:1;color:' + (n ? col : 'var(--text3)') + ';">' + n + '</span>'
-      + '<span style="font-size:11px;color:var(--text2);font-weight:600;">' + label + '</span></button>';
+      + '<span style="font-size:11px;color:var(--text2);font-weight:600;">' + label + '</span>' + (sub ? '<span style="font-size:10px;color:var(--text3);">' + sub + '</span>' : '') + '</button>';
   };
   var th = function (k, label, title) {
     var on = TV.sort === k;
     return '<th' + (k ? ' onclick="tvSetSort(\'' + k + '\')"' : '') + ' title="' + tvEsc(title || '') + '" style="text-align:left;padding:8px 10px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:' + (on ? '#fff' : 'var(--text3)') + ';font-weight:700;white-space:nowrap;' + (k ? 'cursor:pointer;' : '') + 'border-bottom:1px solid var(--border2);">' + label + (on ? (TV.dir > 0 ? ' ↑' : ' ↓') : '') + '</th>';
   };
-  var td = 'padding:9px 8px;border-bottom:1px solid var(--border);font-size:12px;vertical-align:middle;';
+  var td = 'padding:8px 7px;border-bottom:1px solid var(--border);font-size:12px;vertical-align:middle;';
   var dim = '<span style="color:var(--text3);">—</span>';
   var body = rows.map(function (r) {
     var st = r.st, p = (PLAYERS[r.name] || {});
-    var prog = !st ? '<span style="color:var(--text3);">No program</span>'
-      : '<div style="color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;" title="' + tvEsc(st.row.name || '') + '">' + tvEsc(st.row.name || '') + '</div>'
+    var prog = !st ? (r.external
+        ? '<span style="color:var(--text2);">Own trainer</span><div style="font-size:10px;"><a href="#" onclick="event.stopPropagation();tvSetExternal(\'' + tvJsq(r.name) + '\',false);return false;" style="color:var(--text3);">undo</a></div>'
+        : '<span style="color:var(--text3);">No program</span><div style="font-size:10px;"><a href="#" title="He trains with his own trainer — not a gap in your programming" onclick="event.stopPropagation();tvSetExternal(\'' + tvJsq(r.name) + '\',true);return false;" style="color:#60a5fa;">own trainer?</a></div>')
+      : '<div style="color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:165px;" title="' + tvEsc(st.row.name || '') + '">' + tvEsc(tvProgName(st.row.name, r.name)) + '</div>'
         + '<div style="font-size:10px;color:var(--text3);">' + (st.curWeek === 0 ? 'Starts ' + tvFmt(st.span.start) : 'Wk ' + Math.min(st.curWeek, st.span.weeks) + '/' + st.span.weeks) + '</div>';
     var week = st && st.wkSched ? '<b style="color:' + (st.wkDone >= st.wkSched ? '#4ade80' : st.wkDone ? '#fff' : (r.started ? '#f59e0b' : 'var(--text3)')) + ';">' + st.wkDone + '/' + st.wkSched + '</b>'
-      + (st.missed ? '<div style="font-size:10px;color:#f59e0b;">' + st.missed + ' missed · 14d</div>' : '') : dim;
-    var logged = !st ? dim : (st.lastT ? '<span style="color:' + (r.notLogging ? '#f59e0b' : 'var(--text2)') + ';">' + tvAgo(st.lastT) + '</span>' : '<span style="color:' + (r.notLogging ? '#f59e0b' : 'var(--text3)') + ';">never</span>')
-      + (r.notLogging ? ' <button onclick="event.stopPropagation();tvNudge(\'' + tvJsq(r.name) + '\')" title="Text him a reminder with his link" style="margin-left:4px;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);color:#4ade80;">📲 Nudge</button>' : '');
+      + (st.missed && !r.never ? '<div style="font-size:10px;color:#f59e0b;">' + st.missed + ' missed · 14d</div>' : '') : dim;
+    var nudgeBtn = r.notLogging || r.never ? '<div><button onclick="event.stopPropagation();tvNudge(\'' + tvJsq(r.name) + '\')" title="' + (r.never ? 'Text him his link and how to log' : 'Text him a reminder with his link') + '" style="margin-top:3px;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);color:#4ade80;">📲 Nudge</button></div>' : '';
+    var logCol = r.never || (r.notLogging && r.gap >= 7) ? '#f59e0b' : r.notLogging ? '#eab308' : 'var(--text2)';
+    var logged = !st ? dim : (r.fin.last ? '<span style="color:' + logCol + ';" title="Last finished session (sets checked without Finish don\'t count)">' + tvAgo(r.fin.last) + '</span>' : '<span style="color:' + (r.never ? '#f59e0b' : 'var(--text3)') + ';">never</span>')
+      + (r.inProgress ? '<div style="font-size:10px;color:var(--text3);" title="He checked sets ' + tvAgo(st.lastT) + ' but hasn\'t tapped Finish">started ' + tvAgo(st.lastT) + ', not finished</div>' : '')
+      + nudgeBtn;
     var pain = r.pain ? '<span style="color:#f87171;font-weight:700;" title="' + tvEsc(r.pain.txt + (r.pain.level ? ' · ' + r.pain.level + '/10' : '') + (r.pain.ramp ? ' · baseball ramp' : '')) + '">🚩 ' + tvEsc(r.pain.txt.split(',')[0]) + '</span><div style="font-size:10px;color:var(--text3);">' + tvFmt(r.pain.date) + '</div>' : dim;
-    var load = r.w0 || r.w1 ? '<b style="color:#fff;">' + r.w0.toLocaleString() + '</b>'
+    var load = !r.w0 && r.w1 ? '<span style="color:var(--text3);">none</span><div style="font-size:10px;color:var(--text3);">prev ' + r.w1.toLocaleString() + '</div>'
+      : r.w0 || r.w1 ? '<b style="color:#fff;">' + r.w0.toLocaleString() + '</b>'
       + (r.loadChg != null ? ' <span style="font-size:10px;font-weight:700;color:' + (Math.abs(r.loadChg) > 0.2 ? '#f59e0b' : 'var(--text3)') + ';">' + (r.loadChg > 0 ? '+' : '') + Math.round(r.loadChg * 100) + '%</span>' : '')
-      + '<div style="font-size:10px;color:var(--text3);">prev ' + r.w1.toLocaleString() + '</div>' : dim;
-    var jump = r.jump ? '<b style="color:' + (r.jumpStale ? 'var(--text3)' : '#fff') + ';">' + r.jump.v.toFixed(1) + '</b>'
-      + (r.jump.vsNorm != null && !r.jumpStale ? ' <span title="vs his 90-day norm · colour only when bigger than his noise band (±' + (r.jump.band != null ? r.jump.band.toFixed(1) : '5') + '%)" style="font-size:10px;font-weight:700;color:' + (r.jump.vsNorm < -(r.jump.band != null ? r.jump.band : 5) ? '#f87171' : r.jump.vsNorm > (r.jump.band != null ? r.jump.band : 3) ? '#4ade80' : 'var(--text3)') + ';">' + (r.jump.vsNorm > 0 ? '+' : '') + r.jump.vsNorm.toFixed(1) + '%</span>' : '')
-      + '<div style="font-size:10px;color:' + (r.jumpStale && !off ? '#f59e0b' : 'var(--text3)') + ';">cm · ' + tvFmt(r.jump.date) + (r.jumpStale && !off ? ' · due' : '') + '</div>' : (r.grp === 'client' ? dim : '<span style="color:' + (off ? 'var(--text3)' : '#f59e0b') + ';font-size:11px;">no test</span>');
+      + '<div style="font-size:10px;color:var(--text3);">prev ' + r.w1.toLocaleString() + (r.loadChg == null && r.w1 && (r.n0 < 2 || r.n1 < 2) ? ' · too few logs for %' : '') + '</div>' : dim;
+    // Change vs HIS 90-day norm leads; coloured only beyond his noise band (max of typical error, SWC)
+    var chg = function (vs, band, defBand) {
+      if (vs == null) return '';
+      var b = band != null ? band : defBand, col = vs < -b ? '#f87171' : vs > b ? '#4ade80' : 'var(--text3)';
+      return '<span title="vs his 90-day norm · coloured only beyond his noise band (±' + b.toFixed(1) + '%)" style="font-size:10px;font-weight:700;color:' + col + ';">' + (vs > 0 ? '+' : '') + vs.toFixed(1) + '%</span>';
+    };
+    var jump = r.jump ? '<b style="color:' + (r.jumpStale ? 'var(--text3)' : '#fff') + ';">' + r.jump.v.toFixed(1) + '</b><span style="font-size:10px;color:var(--text3);"> cm</span> ' + chg(r.jump.vsNorm, r.jump.band, 5)
+      + (r.jump.rsi ? '<div style="font-size:10px;color:var(--text3);">RSI-mod ' + r.jump.rsi.v.toFixed(2) + ' ' + chg(r.jump.rsi.vsNorm, r.jump.rsi.band, 3) + '</div>' : '')
+      + '<div style="font-size:10px;color:' + (r.jumpStale && !off ? '#f59e0b' : 'var(--text3)') + ';">' + tvFmt(r.jump.date) + (r.jumpStale && !off ? ' · due' : '') + '</div>' : (r.grp === 'client' ? dim : '<span style="color:' + (off ? 'var(--text3)' : '#f59e0b') + ';font-size:11px;">no test</span>');
     var block = !st ? dim : (r.ending || r.ended
       ? '<span style="color:#f59e0b;font-weight:700;">' + (r.ended ? 'Ended ' : 'Ends ') + tvFmt(st.span.end) + '</span><div style="font-size:10px;color:var(--text3);">' + (st.queued ? 'next queued ✓' : 'nothing next') + '</div>'
       : '<span style="color:var(--text2);">' + tvFmt(st.span.end) + '</span><div style="font-size:10px;color:var(--text3);">' + (st.queued ? 'next queued ✓' : st.daysLeft + 'd left') + '</div>')
@@ -206,11 +290,11 @@ function renderTeamView(keepFocus) {
     var extra = !off ? '<td style="' + td + '">' + (r.as ? '<b style="color:' + (typeof acwrColor === 'function' ? acwrColor(r.as.acwr) : '#fff') + ';">' + r.as.acwr.toFixed(2) + '</b><div style="font-size:10px;color:var(--text3);">strain ' + Math.round(r.as.strain).toLocaleString() + '</div>' : dim) + '</td>' : '';
     var rampTd = TV_HAS_RAMP ? '<td style="' + td + '">' + (r.ramp ? (r.ramp.due ? '<b style="color:#fff;">' + r.ramp.logged + '/' + r.ramp.due + '</b><span style="font-size:10px;color:var(--text3);"> days</span>' + (r.ramp.vol != null ? '<div style="font-size:10px;color:' + (r.ramp.vol >= 0.9 ? '#4ade80' : r.ramp.vol >= 0.6 ? '#f59e0b' : '#f87171') + ';">' + Math.round(r.ramp.vol * 100) + '% of plan</div>' : '') : '<span style="font-size:11px;color:var(--text3);">' + r.ramp.workDays + ' days planned</span>') : dim) + '</td>' : '';
     return '<tr onclick="tvOpen(\'' + tvJsq(r.name) + '\')" style="cursor:pointer;" onmouseover="this.style.background=\'rgba(255,255,255,.03)\'" onmouseout="this.style.background=\'\'">'
-      + '<td style="' + td + 'white-space:nowrap;"><span title="' + tvEsc(r.why.join(' · ') || 'All good') + '" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + dot[r.lvl] + ';margin-right:8px;vertical-align:middle;"></span>'
+      + '<td style="' + td + 'white-space:nowrap;"><span title="' + tvEsc(r.why.join(' · ') || 'All good') + '" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + dot[r.lvl] + ';' + (ring[r.lvl] || '') + 'margin-right:8px;vertical-align:middle;"></span>'
       + '<b style="color:#fff;">' + tvEsc(r.name) + '</b><div style="font-size:10px;color:var(--text3);margin-left:18px;">' + tvEsc(typeof posLabel === 'function' ? posLabel(p) : (p.pos || '')) + '</div>'
-      + (r.why.length ? '<div style="font-size:10px;color:' + (r.lvl === 'red' ? '#f87171' : r.lvl === 'amber' ? '#fbbf24' : 'var(--text3)') + ';margin-left:18px;max-width:200px;white-space:normal;">' + tvEsc(r.why[0]) + (r.why.length > 1 ? ' +' + (r.why.length - 1) : '') + '</div>' : '') + '</td>'
+      + (r.why.length ? '<div style="font-size:10px;color:' + (whyCol[r.lvl] || 'var(--text3)') + ';margin-left:18px;max-width:200px;white-space:normal;">' + tvEsc(r.why[0]) + (r.why.length > 1 ? ' +' + (r.why.length - 1) : '') + '</div>' : '') + '</td>'
       + '<td style="' + td + '">' + prog + '</td><td style="' + td + 'text-align:center;">' + week + '</td><td style="' + td + 'white-space:nowrap;">' + logged + '</td>'
-      + '<td style="' + td + '">' + pain + '</td><td style="' + td + '">' + load + '</td><td style="' + td + '">' + jump + '</td>' + rampTd + extra + '<td style="' + td + 'min-width:128px;white-space:nowrap;">' + block + '</td></tr>';
+      + (showPain ? '<td style="' + td + '">' + pain + '</td>' : '') + '<td style="' + td + '">' + load + '</td><td style="' + td + '">' + jump + '</td>' + rampTd + extra + '<td style="' + td + 'min-width:104px;white-space:nowrap;">' + block + '</td></tr>';
   }).join('');
   var grpBtn = function (g, l) { return '<button onclick="tvSetGrp(\'' + g + '\')" style="padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ' + (TV.grp === g ? 'var(--blue)' : 'var(--border2)') + ';background:' + (TV.grp === g ? 'rgba(59,130,246,.18)' : 'transparent') + ';color:' + (TV.grp === g ? '#fff' : 'var(--text2)') + ';">' + l + '</button>'; };
   var dateTxt = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -221,15 +305,23 @@ function renderTeamView(keepFocus) {
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' + grpBtn('all', 'All') + grpBtn('position', 'Position players') + grpBtn('pitcher', 'Pitchers') + grpBtn('client', 'Clients')
     + '<input id="tv-q" placeholder="Search" value="' + tvEsc(TV.q) + '" oninput="tvSearch(this.value)" style="margin-left:6px;padding:6px 10px;border-radius:7px;border:1px solid var(--border2);background:var(--bg3);color:#fff;font-size:12px;width:140px;"></div></div>'
     + '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">'
-    + chip('pain', counts.pain, 'Pain · last 14 days', '#ef4444') + chip('log', counts.log, 'Not logging 3+ days', '#f59e0b') + chip('block', counts.block, 'Block ending · nothing next', '#f59e0b')
-    + chip('jump', counts.jump, off ? 'No jump test 30+ days · off-season, FYI' : 'Jump test due (30+ days)', off ? '#94a3b8' : '#60a5fa') + chip('none', counts.none, 'No program', '#94a3b8') + '</div>'
+    + chip('pain', counts.pain, 'Pain · last 14 days', '#ef4444', counts.reporting + ' of ' + all.filter(function (r) { return r.st; }).length + ' logging')
+    + chip('never', counts.never, 'Never logged', '#f59e0b', 'link not set up')
+    + chip('log', counts.log, 'Stopped logging 3+ days', '#f59e0b')
+    + chip('block', counts.block, 'Block ending · nothing next', '#f59e0b')
+    + chip('jump', counts.jump, off ? 'No jump test 30+ days' : 'Jump test due (30+ days)', off ? '#94a3b8' : '#60a5fa', off ? 'off-season, FYI' : '')
+    + chip('none', counts.none, 'No program', '#94a3b8', counts.ext ? counts.ext + ' with own trainer' : '') + '</div>'
     + (TV.flt ? '<div style="font-size:11px;color:var(--text3);margin:-6px 0 10px;">Filtered — <a href="#" onclick="tvSetFilter(TV.flt);return false;" style="color:#60a5fa;">show everyone</a></div>' : '')
     + '<div class="card" style="padding:0;overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr>'
     + th('status', 'Athlete', 'Sort by status: red, amber, green, no program') + th('', 'Program') + th('week', 'This week', 'Sessions finished / scheduled this week') + th('logged', 'Last logged')
-    + th('', 'Pain 14d') + th('load', 'Load 7d (AU)', 'Session RPE × minutes this week vs last week, in arbitrary units (AU); amber when it moves more than 20%') + th('jump', 'CMJ latest test', 'Jump height (cm) at his most recent CMJ session (see Data → Methods for how a session is summarised), vs his 90-day norm; coloured only when bigger than his noise band. Year in Review shows season averages.')
+    + (showPain ? th('', 'Pain 14d') : '') + th('load', 'Load 7d (AU)', 'Session RPE × minutes this week vs last week, in arbitrary units (AU); amber when it moves more than 20%') + th('jump', 'CMJ vs norm', 'Most recent CMJ session: jump height and RSI-mod, each as % change vs his own 90-day norm. Coloured only when the change is bigger than his noise band (see Data → Methods). Year in Review shows season averages.')
     + (TV_HAS_RAMP ? th('', 'Ramp wk', 'Baseball ramp days logged / due this week, volume vs plan') : '') + (!off ? th('', 'ACWR') : '') + th('block', 'Block')
     + '</tr></thead><tbody>' + (body || '<tr><td colspan="10" style="padding:30px;text-align:center;color:var(--text3);font-size:13px;">No athletes match.</td></tr>') + '</tbody></table></div>'
-    + '<div style="font-size:11px;color:var(--text3);margin-top:10px;">Click an athlete to open him. Dot: red = pain in the last 7 days or a red check-in' + (off ? '' : ' / red in-season status') + '; amber = not logging, 2+ missed, load ±20%, or block ending with nothing next.</div>';
+    + '<div style="font-size:11px;color:var(--text3);margin-top:10px;line-height:1.6;">Click an athlete to open him. '
+    + '<span style="color:#ef4444;">●</span> act today: pain in the last 7 days or a red check-in' + (off ? '' : ' / red in-season status')
+    + ' · <span style="color:#f59e0b;">●</span> act this week: never logged, no finished session in 7+ days, or block ending with nothing next'
+    + ' · <span style="display:inline-block;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 2px #eab308;"></span> watch: 3–6 days quiet, 2+ missed, a session started but not finished, or load ±20% (needs 2+ logs each week). '
+    + '"Last logged" = last finished session.</div>';
   if (hadFocus) { var q2 = document.getElementById('tv-q'); if (q2) { q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) {} } }
 }
 // Ramp column only while a ramp is loaded and running this week (or about to)

@@ -439,7 +439,9 @@ async function syncToSupabase(manual) {
 
   const problems = skipped.length + failed.length + conflicts.length;
   showStatus((problems ? '⚠️ ' : '✅ ') + 'Synced ' + count + ' key' + (count===1?'':'s') + ' to cloud' + (problems ? (' — ' + problems + ' NOT synced') : ''), problems ? 'warn' : 'success');
-  if (problems) {
+  if (problems && window._syncAuto) {
+    // Background retry: no pop-up — the sidebar indicator stays amber with the details on hover
+  } else if (problems) {
     let msg = '⚠️ Synced ' + count + ' key(s), but some data was NOT backed up:\n';
     if (failed.length)    msg += '\nFailed to save:\n' + failed.join('\n') + '\n';
     if (skipped.length)   msg += '\nToo large:\n' + skipped.join('\n') + '\n';
@@ -478,6 +480,22 @@ function updateSyncIndicator() {
   }
 }
 setInterval(function(){ try { updateSyncIndicator(); } catch(e) {} }, 60000);
+// Auto-sync: anything left unsynced (a save whose sync didn't fire, or a failed one) is pushed
+// quietly in the background — at most once every 30 s, backing off to 5 min after a failed try.
+var _syncAutoNext = 0;
+setInterval(function () {
+  try {
+    if (typeof _syncBooting !== 'undefined' && _syncBooting) return;
+    if (_syncRunning || Date.now() < _syncAutoNext || !getSupaClient() || !syncUnsyncedKeys().length) return;
+    _syncAutoNext = Date.now() + 30000;
+    window._syncAuto = true;
+    Promise.resolve(syncToSupabase(false)).catch(function (e) { console.warn('[auto-sync]', e); }).then(function () {
+      window._syncAuto = false;
+      if (syncUnsyncedKeys().length) _syncAutoNext = Date.now() + 5 * 60000;
+      updateSyncIndicator();
+    });
+  } catch (e) { window._syncAuto = false; }
+}, 15000);
 
 // Flags nothing reads any more (old template seeding). Removed here and from the cloud, once.
 var SYNC_DEAD_KEYS = ['cubs_sc_templates_v5', 'cubs_sc_templates_v6', 'cubs_sc_templates_seeded_v1',

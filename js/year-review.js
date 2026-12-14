@@ -238,12 +238,26 @@ function yrShape(name, ys) {
 function yrNote(name, y) {
   return Hooks.run('yr:noteHTML', yrNoteCore.apply(this, arguments), name, y);
 }
+// Long notes open as a preview (about 8 lines) with "Show full note"; print always shows all of it
+function yrNoteText(text) {
+  var t = String(text || ''), long = t.length > 420 || t.split('\n').length > 9;
+  var body = '<div class="yr-note-txt" style="font-size:13px;color:#e2e8f0;line-height:1.65;white-space:pre-wrap;' + (long ? 'max-height:13.2em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent);' : '') + '">' + yrEsc(t) + '</div>';
+  if (!long) return body;
+  return '<style>@media print{.yr-note-txt{max-height:none!important;-webkit-mask-image:none!important;mask-image:none!important}.yr-note-more{display:none!important}}</style>' + body
+    + '<button class="yr-note-more yr-noprint" onclick="yrNoteToggle(this)" style="margin-top:6px;padding:0;border:none;background:none;color:#93c5fd;font-size:12px;font-weight:700;cursor:pointer;">Show full note ▾</button>';
+}
+function yrNoteToggle(btn) {
+  var d = btn.previousElementSibling, open = d.style.maxHeight === 'none', fade = 'linear-gradient(#000 70%,transparent)';
+  d.style.maxHeight = open ? '13.2em' : 'none';
+  d.style.webkitMaskImage = d.style.maskImage = open ? fade : 'none';
+  btn.textContent = open ? 'Show full note ▾' : 'Show less ▴';
+}
 function yrNoteCore(name, y) {
   var st = yrStore(), rec = (st[name] && st[name][y]) || {}, pub = rec.pub, dr = rec.draft || pub || { text: '', targets: [] };
   var YR_MAXT = 10, tg = (dr.targets || []).slice(0, YR_MAXT); while (tg.length < YR_MAXT) tg.push({});
   var shown = Math.max(3, Math.min(YR_MAXT, (dr.targets || []).length + 1));   // filled rows + one empty, at least 3
   var pubHTML = pub && (pub.text || (pub.targets || []).some(function (t) { return t.goal; }))
-    ? '<div style="font-size:13px;color:#e2e8f0;line-height:1.65;white-space:pre-wrap;">' + yrEsc(pub.text) + '</div>'
+    ? yrNoteText(pub.text)
       + ((pub.targets || []).filter(function (t) { return t.goal; }).length ? '<div style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">' + pub.targets.filter(function (t) { return t.goal; }).map(function (t) { return '<div style="padding:10px 12px;border-radius:9px;background:rgba(250,204,21,.07);border:1px solid rgba(250,204,21,.25);"><div style="font-size:12px;font-weight:700;color:#fff;">🎯 ' + yrEsc(t.goal) + '</div><div style="font-size:11px;color:#fde68a;margin-top:2px;">' + yrEsc(t.target || '') + (t.by ? ' · by ' + yrEsc(t.by) : '') + '</div></div>'; }).join('') + '</div>' : '')
       + '<div style="font-size:9.5px;color:var(--text3);margin-top:10px;">Published ' + new Date(pub.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '</div>'
     : '<div style="font-size:12px;color:var(--text3);">No note published for ' + y + ' yet.</div>';

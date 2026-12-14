@@ -286,7 +286,7 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
     try { as = getAthleteStatus(n); } catch (e) {}
     var c = n ? athComp(n, iso(addDays(new Date(), -6)), todayIso()) : { pct: null }, fl = n && !p.inactive ? flagCount(n) : 0;
     var sub = [n ? posLabel(p) : 'Pick an athlete'];
-    if (c.pct != null) sub.push('<span style="color:' + pctCol(c.pct) + ';" title="Program sessions logged, last 7 days">' + c.pct + '% 7d</span>');
+    if (c.pct != null) sub.push('<span style="color:' + pctCol(c.pct) + ';" title="Program sessions finished / due in the last 7 days">' + c.done + '/' + c.due + ' sessions 7d</span>');
     if (fl) sub.push('<span style="color:#f59e0b;" title="Active player flags">' + fl + ' flag' + (fl === 1 ? '' : 's') + '</span>');
     document.getElementById('mw-pick-btn').innerHTML = '<div class="player-avatar">' + esc(initials(n || '?')) + '</div>'
       + '<div style="flex:1;min-width:0;"><div class="mw-pick-name">' + esc(n || 'Select athlete') + '</div><div class="mw-pick-sub">' + sub.join(' · ') + '</div></div>'
