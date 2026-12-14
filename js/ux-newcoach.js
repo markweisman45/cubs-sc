@@ -3,6 +3,7 @@
 //      Calendar, HE Runs, 1RM) are moved inside it, so they only show on the Athlete page
 //      instead of leaking onto Team, Inbox, Plan, etc.
 //   2. Annual Plan row labels get plain-language tooltips for the short codes.
+//   3. Athlete Profile header gets an Annual Plan tab that opens Plan → Annual Plan on that athlete.
 (function () {
   function ncFixDashPanes() {
     var pd = document.getElementById('page-dashboard');
@@ -42,5 +43,35 @@
         return '<td class="lbl"' + attrs + ' title="' + escHtml(tip) + '" style="cursor:help;">' + label;
       });
     }, 'new-coach · plan row tooltips');
+  }
+
+  // 3. Athlete Profile → his Annual Plan: a tab in the athlete header that opens Plan → Annual Plan on him
+  function ncOpenAnnual(name) {
+    name = name || (typeof currentPlayer !== 'undefined' ? currentPlayer : '');
+    if (typeof planOpen === 'function') planOpen('program');
+    var b = document.getElementById('ptab-annual');
+    if (typeof switchProgTab === 'function') switchProgTab('annual', b);
+    var sel = document.getElementById('annual-athlete');
+    if (sel && name && sel.value !== name && [].some.call(sel.options, function (o) { return o.value === name; })) {
+      sel.value = name; if (typeof renderAnnualPlan === 'function') renderAnnualPlan();
+    }
+  }
+  window.ncOpenAnnual = ncOpenAnnual;
+  function ncAddAnnualTab() {
+    var mw = document.getElementById('mwTabs');
+    if (!mw || document.getElementById('nc-annual-tab')) return;
+    var btn = document.createElement('button');
+    btn.className = 'nc-annual-tab'; btn.id = 'nc-annual-tab';
+    btn.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:none;background:transparent;color:#f59e0b;font-family:\'DM Sans\',sans-serif;font-size:12.5px;font-weight:600;cursor:pointer;border-radius:8px;';
+    btn.onmouseover = function () { btn.style.background = 'var(--bg3)'; }; btn.onmouseout = function () { btn.style.background = 'transparent'; };
+    btn.title = 'Open this athlete\u2019s Annual Plan';
+    btn.textContent = '🗓 Annual Plan ↗';
+    btn.onclick = function () { ncOpenAnnual(); };
+    mw.appendChild(btn);
+  }
+  window.ncAddAnnualTab = ncAddAnnualTab;
+  if (typeof Hooks !== 'undefined') {
+    Hooks.on('nav:tab', function (page) { if (page === 'dashboard') ncAddAnnualTab(); }, 'new-coach · annual plan tab');
+    Hooks.on('dash:tab', ncAddAnnualTab, 'new-coach · annual plan tab');
   }
 })();
