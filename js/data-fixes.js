@@ -11,7 +11,8 @@
 var DATA_FIX = {
   noJumps: ['Dansby Swanson', 'Ian Happ'],
   dropTests: [
-    { name: 'Miguel Amaya', d: '2026-07-21', t: 'CMJ', why: '56.5 cm logged as CMJ — arm-swing level; his CMJ average is ~39.5 cm' }
+    { name: 'Miguel Amaya', d: '2026-07-21', t: 'CMJ', why: '56.5 cm logged as CMJ — arm-swing level; his CMJ average is ~39.5 cm' },
+    { name: 'Pedro Ramirez', d: '2026-11-10', why: 'Wrong athlete on the plate — 158 lb after 196 lb in September (Mark, Dec 14)' }
   ],
   dropRuns: [
     { name: 'Ian Happ', d: '2025-04-01', s: 31.19, why: 'FB HR chase in LF — 31.19 is 1.2 ft/s over his next-best run (29.98)' }

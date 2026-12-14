@@ -97,6 +97,7 @@ const NOW = '2026-12-16T15:00:00';
     await dcRun(); const txt = JSON.stringify(DC.last); return /2026-11-10: body weight 196 → 158 lb in 53 days/.test(txt) || txt.slice(0, 300);
   });
   ok('Data Check flags a 10%+ weight change within 90 days', dc === true, dc);
+  ok('Pedro Ramirez Nov 10 test dropped everywhere (wrong athlete)', await p.evaluate(() => { const D = dfFixVald({ players: { 'Pedro Ramirez': [{ d: '2026-09-18', t: 'CMJ', v: { jh: 40 } }, { d: '2026-11-10', t: 'CMJ', v: { jh: 30 } }, { d: '2026-11-10', t: 'ABCMJ', v: { jh: 33 } }] } }); return D.players['Pedro Ramirez'].length === 1 && D.players['Pedro Ramirez'][0].d === '2026-09-18'; }));
   const dt = await p.evaluate(() => { srSetDate('pc', '2027-02-11'); return { d: srDates(), txt: /57 days/.test(document.getElementById('page-spring').innerText) }; });
   ok('report date edits + countdown', dt.d.pc === '2027-02-11' && dt.d.est === false && dt.txt, dt);
   // suggested targets when none published (needs VA/JP only for suggestion; at least renders)
