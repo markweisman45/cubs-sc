@@ -86,6 +86,17 @@ const NOW = '2026-12-16T15:00:00';
   const det = await p.evaluate(() => document.getElementById('page-spring').innerText);
   ok('detail rows', /off-season avg/i.test(det) && /54\.0/.test(det) && /Dec 1/.test(det) && /0\.11 m\/s to go/.test(det) && /In-season check/.test(det), det.slice(det.indexOf('GOAL'), det.indexOf('GOAL') + 700));
   await shot('spring');
+  // Athlete page KPIs agree with Spring Readiness: goal "Now" = off-season avg; body weight = latest, dated
+  const ap = await p.evaluate(() => { const P = apProfile('Nico Hoerner'); return { goals: P.goals.map(g => g.goal + '=' + (g.now || g.status || '')), bw: P.kpis.find(q => q.k === 'bw') }; });
+  ok('phone goals: Now = Spring Readiness value', ap.goals.includes('CMJ jump height=54.0 cm') && ap.goals.includes('Peak power / BM=69.0 W/kg') && ap.goals.includes('Body weight=203 lb'), ap.goals);
+  ok('phone body weight = latest weigh-in, dated', ap.bw && ap.bw.v === 203 && /Weighed Dec 1/.test(ap.bw.ctx), ap.bw);
+  // Data Check: 10%+ weight change within 90 days flags the test (wrong athlete on the plate?)
+  const dc = await p.evaluate(async () => {
+    const n = 'Pedro Ramirez'; JP.data.players[n] = [{ d: '2026-09-18', t: 'CMJ', v: { jh: 40, ppbm: 60, bw: 196 } }, { d: '2026-11-10', t: 'CMJ', v: { jh: 39, ppbm: 59, bw: 158 } }];
+    if (!PLAYERS[n]) return 'not on test roster';
+    await dcRun(); const txt = JSON.stringify(DC.last); return /2026-11-10: body weight 196 → 158 lb in 53 days/.test(txt) || txt.slice(0, 300);
+  });
+  ok('Data Check flags a 10%+ weight change within 90 days', dc === true, dc);
   const dt = await p.evaluate(() => { srSetDate('pc', '2027-02-11'); return { d: srDates(), txt: /57 days/.test(document.getElementById('page-spring').innerText) }; });
   ok('report date edits + countdown', dt.d.pc === '2027-02-11' && dt.d.est === false && dt.txt, dt);
   // suggested targets when none published (needs VA/JP only for suggestion; at least renders)
