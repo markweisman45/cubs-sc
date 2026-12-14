@@ -321,7 +321,8 @@ function importAllData(input){
   reader.readAsText(file);
 }
 function hardReset(){
-  if(!confirm('HARD RESET: Delete ALL local data?'))return;
+  var typed = prompt('Reset this browser: deletes every dashboard key stored in THIS browser (the cloud copy is kept and reloads on sign-in).\n\nType RESET to continue.');
+  if (String(typed || '').trim().toUpperCase() !== 'RESET') return;
   Object.keys(localStorage).forEach(function(k){if(k.startsWith('cubs_sc'))localStorage.removeItem(k);});
   localStorage.removeItem(SYNC_META_KEY);
   location.reload();

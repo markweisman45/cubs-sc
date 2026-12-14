@@ -689,7 +689,7 @@ body.offseason #acwrRecs { display: none; }
     <button class="nav-btn in-season-only" onclick="switchTab('brief', this)" data-ico="brief">Daily Brief</button>
     <button class="nav-btn" onclick="switchTab('inbox', this)" data-ico="inbox">Inbox<span id="inbox-badge" style="display:none;"></span></button>
     <div class="mw-nav-label">Athlete</div>
-    <button class="nav-btn" onclick="switchTab('dashboard', this)" data-ico="dash">Dashboard</button>
+    <button class="nav-btn" onclick="switchTab('dashboard', this)" data-ico="dash" title="One athlete: Year in Review, testing, load and his programs">Athlete Profile</button>
     <div class="mw-nav-label">Plan</div>
     <button class="nav-btn" id="nav-plan" onclick="planOpen()" data-ico="bar">Plan</button>
     <div class="mw-nav-label">Team</div>
@@ -707,7 +707,7 @@ body.offseason #acwrRecs { display: none; }
       <button onclick="exportAllData()" class="mw-bk">Download Backup</button>
       <button onclick="document.getElementById('restoreInput').click()" class="mw-bk">Restore Backup</button>
       <input type="file" id="restoreInput" accept=".json" style="display:none" onchange="importAllData(this)">
-      <button onclick="hardReset()" class="mw-bk mw-bk-danger">Hard Reset</button>
+      <button onclick="hardReset()" title="Wipes this browser's copy only — cloud data stays" style="margin-top:14px;background:none;border:none;padding:2px 0;color:var(--text3);font-size:10px;text-decoration:underline;cursor:pointer;text-align:left;">Reset this browser…</button>
     </div>
   </details>
 </aside>
@@ -2812,7 +2812,7 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/app/16-data-import.js?v=af22dbd5"></script>
 <script src="js/app/17-print-pitchers-storage.js?v=fbf07436"></script>
 <script src="js/app/18-calendar-teams.js?v=702cb0c6"></script>
-<script src="js/app/19-start-ai.js?v=340de488"></script>
+<script src="js/app/19-start-ai.js?v=8979b694"></script>
 <script src="js/app/20-links-editor-export.js?v=338e8d37"></script>
 <script src="js/app/21-rtp-workload.js?v=b6f88695"></script>
 
@@ -2882,7 +2882,7 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/program-edit.js?v=d3495ffe"></script>
 <script src="js/program-history.js?v=4e29050b"></script>
 <script src="js/annual-link.js?v=6fb13996"></script>
-<script src="js/annual-plan.js?v=e31aecdb"></script>
+<script src="js/annual-plan.js?v=75d46dbf"></script>
 <script src="js/annual-groups.js?v=6eb4866f"></script>
 <script src="js/live-links.js?v=028c5f71"></script>
 <script src="js/program-calendar.js?v=aef9c8c2"></script>
@@ -2915,9 +2915,10 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/references.js?v=79276b84"></script>
 <script src="js/annual-speed.js?v=9f70a95b"></script>
 <script src="js/plan-timeline.js?v=9f8a377a"></script>
-<script src="js/team-view.js?v=ca046f39"></script>
+<script src="js/team-view.js?v=0fbfc9c6"></script>
 <script src="js/plan-tabs.js?v=b4351f99"></script>
 <script src="js/spring-readiness.js?v=a6181c7c"></script>
 <script src="js/block-review.js?v=94557cdc"></script>
+<script src="js/ux-newcoach.js?v=e2c8525d"></script>
 </body>
 </html>
