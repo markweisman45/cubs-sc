@@ -53,6 +53,15 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
   });
   ok('plan row labels have tooltips (not in print)', tips.n >= 3 && !tips.print, tips);
 
+  // 6. Athlete Profile → Annual Plan on the same athlete
+  const ann = await p.evaluate(async () => {
+    selectPlayer('Michael Busch'); enterApp('dashboard');
+    const tab = document.getElementById('nc-annual-tab'); if (!tab) return { tab: false };
+    tab.click(); await new Promise(r => setTimeout(r, 400));
+    return { tab: true, page: currentPage, annualShown: getComputedStyle(document.getElementById('prog-tab-annual')).display !== 'none', who: document.getElementById('annual-athlete').value };
+  });
+  ok('Athlete Profile opens his Annual Plan', ann.tab && ann.page === 'program' && ann.annualShown && ann.who === 'Michael Busch', ann);
+
   ok('coach no errors', c.errors.length === e0, c.errors.slice(e0));
   console.log(JSON.stringify(R, null, 1));
   console.log(Object.values(R).every(v => v === 'PASS') ? 'ALL PASSED' : 'SOME FAILED');
