@@ -93,16 +93,18 @@ function ofStats(athlete) {
     });
   });
   if (curWeek == null) curWeek = t < cur.s.start ? 0 : pb.weekData.length;
-  var lastT = 0, pain = 0, ready = null;
+  // lastT = any activity on his link (a single set checked counts); lastDone = last FINISHED session
+  var lastT = 0, lastDone = 0, pain = 0, ready = null;
   Object.keys(log).forEach(function (k) {
     var v = log[k]; if (!v) return;
     if (v.t && v.t > lastT) lastT = v.t;
+    if (k.indexOf('day:') === 0 && v.done) { var dt = v.t || (v.date ? ofParse(v.date).getTime() : 0); if (dt > lastDone) lastDone = dt; }
     if (k.indexOf('day:') === 0 && v.pain && (v.date || '') >= since) pain++;
     if (k.indexOf('ready:') === 0 && !v.skipped && (!ready || (v.t || 0) > (ready.t || 0))) ready = v;
   });
   var live = ofRowsFor(athlete).filter(function (x) { var s = ofSpan(x); return s && s.end >= t; });
   var tests = ofTests(athlete);
-  return { athlete: athlete, row: r, span: cur.s, curWeek: curWeek, wkSched: wkSched, wkDone: wkDone, missed: missed, pain: pain, ready: ready, lastT: lastT,
+  return { athlete: athlete, row: r, span: cur.s, curWeek: curWeek, wkSched: wkSched, wkDone: wkDone, missed: missed, pain: pain, ready: ready, lastT: lastT, lastDone: lastDone,
     dupes: live.length > 1 ? live : null, queued: ofQueuedAfter(athlete, cur), daysLeft: Math.round((ofParse(cur.s.end) - ofParse(t)) / 864e5),
     t10: ofLatest(tests, 't10'), t30: ofLatest(tests, 't30'), bw: ofLatest(tests, 'bw'), nTests: tests.length };
 }
