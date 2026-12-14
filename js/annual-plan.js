@@ -207,7 +207,8 @@ function apGridHTMLCore(M, opts) {
   h += row('Block Phase', map(function (w) {
     var c = w.cfg, click = w.b ? "annualEditBlock('" + w.b.id + "')" : "annualAddBlockAt('" + w.iso + "')";
     if (!c) return td(w, P ? '' : '<span class="dim">+</span>', '', click);
-    return td(w, w.isDeload ? 'DL' : (c.short || ''), 'background:' + c.color + (w.isDeload ? '44' : '26') + ';color:' + (P ? '#111' : c.color) + ';font-weight:700;box-shadow:inset 0 -2px 0 ' + c.color + ';', click);
+    var bTip = (w.isDeload ? 'Deload week (DL) inside ' : '') + (c.label || c.short || '') + (w.b && w.b.name && w.b.name !== c.label ? ' · ' + w.b.name : '') + (P ? '' : ' — click to edit');
+    return td(w, w.isDeload ? 'DL' : (c.short || ''), 'background:' + c.color + (w.isDeload ? '44' : '26') + ';color:' + (P ? '#111' : c.color) + ';font-weight:700;box-shadow:inset 0 -2px 0 ' + c.color + ';', click).replace('<td ', '<td title="' + apEsc(bTip) + '" ');
   }));
   if (show('liveProgram')) h += row('📡 Live Program', map(function (w) {
     if (!w.live) return td(w, '');
@@ -225,7 +226,9 @@ function apGridHTMLCore(M, opts) {
     return '<td class="c' + (w.isToday ? ' today' : '') + '" title="' + apEsc(liveOn ? 'Live: ' + (w.b.linkedProgramName || '') : stale ? 'Linked program was deleted — click to relink' : w.b.linkedProgramId ? 'Linked: ' + (w.b.linkedProgramName || '') : 'No program linked — click to link') + '" onclick="annualLinkProgramModal(\'' + w.b.id + '\')" style="cursor:pointer;">' + ico + '</td>';
   }));
   if (coach && show('method')) h += row('Method', map(function (w) {
-    return td(w, w.b ? ({ linear: 'Lin', wave: 'Wave', dup: 'DUP', block: 'Blk' }[w.b.progression || 'linear'] || w.b.progression) : '', 'color:var(--ap-dim);');
+    var pg = w.b ? (w.b.progression || 'linear') : '';
+    var pTip = { linear: 'Linear — load goes up each week', wave: 'Wave — load rises and drops in waves', dup: 'Daily undulating — load changes day to day', block: 'Block — one focus per block' }[pg] || pg;
+    return td(w, w.b ? ({ linear: 'Lin', wave: 'Wave', dup: 'DUP', block: 'Blk' }[pg] || pg) : '', 'color:var(--ap-dim);').replace('<td ', pTip ? '<td title="' + apEsc(pTip) + '" ' : '<td ');
   }));
   if (coach && show('repsIntensity')) {
     if (!P) h += row('Sets × Reps', map(function (w) {
