@@ -9,7 +9,7 @@
 //           Pitcher has sprint or hitting data under his name
 //           Same test data filed under two names
 //   yellow  Data under a name that isn't on the roster (likely a name mismatch)
-//           Body weight jumps 15+ lb between tests ≤ 21 days apart (wrong athlete on the plate?)
+//           Body weight jumps 15+ lb between tests ≤ 21 days apart, or 10%+ within 90 days (wrong athlete on the plate?)
 //           CMJ height or peak power/BM jumps 20%+ between tests ≤ 30 days apart
 //           Position player with no Savant match (pitchers and private clients skipped)
 //   info    No VALD jumps on file
@@ -99,8 +99,9 @@ async function dcRun() {
     var hits = [], hitDates = {};
     for (var i = 1; i < T.length; i++) {
       var a = T[i - 1], b = T[i], days = (new Date(b.d) - new Date(a.d)) / 864e5;
-      if (a.v.bw && b.v.bw && days <= 21 && Math.abs(b.v.bw - a.v.bw) >= 15) hitDates[b.d] = 1;
-      if (a.v.bw && b.v.bw && days <= 21 && Math.abs(b.v.bw - a.v.bw) >= 15) hits.push(b.d + ': body weight ' + Math.round(a.v.bw) + ' → ' + Math.round(b.v.bw) + ' lb in ' + Math.round(days) + ' days');
+      // Weight: 15+ lb within 3 weeks, or 10%+ within 90 days (a pro doesn't lose or gain that between tests)
+      var bwOdd = a.v.bw && b.v.bw && ((days <= 21 && Math.abs(b.v.bw - a.v.bw) >= 15) || (days <= 90 && Math.abs(b.v.bw - a.v.bw) / a.v.bw >= 0.10));
+      if (bwOdd) { hitDates[b.d] = 1; hits.push(b.d + ': body weight ' + Math.round(a.v.bw) + ' → ' + Math.round(b.v.bw) + ' lb in ' + Math.round(days) + ' days'); }
       ['jh', 'ppbm'].forEach(function (k) {
         if (a.v[k] && b.v[k] && days <= 30 && Math.abs(b.v[k] - a.v[k]) / a.v[k] >= 0.2) hitDates[b.d] = 1;
         if (a.v[k] && b.v[k] && days <= 30 && Math.abs(b.v[k] - a.v[k]) / a.v[k] >= 0.2) hits.push(b.d + ': ' + (k === 'jh' ? 'jump height ' + a.v.jh.toFixed(1) + ' → ' + b.v.jh.toFixed(1) + ' cm' : 'peak power/BM ' + a.v.ppbm.toFixed(1) + ' → ' + b.v.ppbm.toFixed(1)) + ' in ' + Math.round(days) + ' days');

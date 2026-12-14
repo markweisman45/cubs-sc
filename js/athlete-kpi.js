@@ -21,16 +21,23 @@ function apProfile(name) {
     kpis.push({ k: k, label: s.m.label, v: +(+s.cur).toFixed(s.m.dec), unit: s.m.unit, dec: s.m.dec, ctx: ctx, pct: ctx ? s.pct : null });
   });
   kpis.sort(function (a, b) { var i = AP_ORDER.indexOf(a.k), j = AP_ORDER.indexOf(b.k); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
-  // At-home tests he logged on his page (latest wins; body weight replaces the VALD spring number)
+  // At-home tests he logged on his page (latest wins)
   var pit = apIsPitcher(name);
   if (pit) kpis = kpis.filter(function (q) { return AP_PIT_KEYS.indexOf(q.k) >= 0; });
+  var hbw = null;
   if (typeof ofTests === 'function') {
-    var T = ofTests(name), t10 = ofLatest(T, 't10'), t30 = ofLatest(T, 't30'), hbw = ofLatest(T, 'bw');
+    var T = ofTests(name), t10 = ofLatest(T, 't10'), t30 = ofLatest(T, 't30'); hbw = ofLatest(T, 'bw');
     if (pit) { t10 = null; t30 = null; }
     if (t10) kpis.push({ k: 'home10', label: '10-yd (home)', v: +t10.v.toFixed(2), unit: 's', dec: 2, ctx: 'Logged ' + ofFmt(t10.date), pct: null });
     if (t30) kpis.push({ k: 'home30', label: '30-yd (home)', v: +t30.v.toFixed(2), unit: 's', dec: 2, ctx: 'Logged ' + ofFmt(t30.date), pct: null });
-    if (hbw) { var bwk = kpis.find(function (q) { return q.k === 'bw'; }); var nb = { k: 'bw', label: 'Body weight', v: Math.round(hbw.v), unit: 'lb', dec: 0, ctx: 'Logged ' + ofFmt(hbw.date), pct: null }; if (bwk) Object.assign(bwk, nb); else kpis.push(nb); }
   }
+  // Body weight = his LATEST weigh-in (VALD or home, whichever is newer), dated — the same number
+  // Spring Readiness and Team use. (The spring weight is only the baseline for the goal.)
+  var vbw = null;
+  ((typeof JP !== 'undefined' && JP.data && JP.data.players && JP.data.players[name]) || []).forEach(function (t) { if (t.v && t.v.bw > 0 && (!vbw || t.d > vbw.date)) vbw = { v: t.v.bw, date: t.d }; });
+  var lbw = hbw && (!vbw || hbw.date >= vbw.date) ? { v: hbw.v, date: hbw.date, how: 'Logged ' } : vbw ? { v: vbw.v, date: vbw.date, how: 'Weighed ' } : null;
+  var bwk = kpis.find(function (q) { return q.k === 'bw'; });
+  if (lbw) { var nb = { k: 'bw', label: 'Body weight', v: Math.round(lbw.v), unit: 'lb', dec: 0, ctx: lbw.how + ofFmt(lbw.date), pct: null }; if (bwk) Object.assign(bwk, nb); else kpis.push(nb); }
   // Strength: tested / estimated 1RMs on file
   var rm = (typeof ATHLETE_1RM !== 'undefined' && ATHLETE_1RM[name]) || {};
   Object.keys(rm).forEach(function (lift) { var v = +rm[lift]; if (v > 0 && kpis.length < 12) kpis.push({ k: 'rm:' + lift, label: lift + ' 1RM', v: v, unit: 'lb', dec: 0, ctx: '' }); });
@@ -39,9 +46,20 @@ function apProfile(name) {
   try {
     var st = yrStore(), pub = ((st[name] || {})[cy] || {}).pub;
     var sprintGoal = /sprint|speed|\b(10|30)-?yd/i;
+    // "Now" for a goal = the number Spring Readiness scores it on (off-season average since the season
+    // ended; body weight = latest), so his page and the Spring Readiness board always agree.
+    var SRL = []; try { SRL = typeof srTargets === 'function' ? (srTargets(name).list || []) : []; } catch (e) { SRL = []; }
     ((pub && pub.targets) || []).filter(function (t) { return t && t.goal && !(pit && sprintGoal.test(t.goal)); }).forEach(function (t) {
-      var match = kpis.find(function (q) { return q.label.toLowerCase() === String(t.goal).toLowerCase().trim(); });
-      goals.push({ goal: t.goal, target: t.target || '', by: t.by || '', now: match ? (+match.v).toFixed(match.dec || 0) + (match.unit && match.unit !== '%' ? ' ' + match.unit : '') : '' });
+      var sr = SRL.find(function (x) { return String(x.goal).trim() === String(t.goal).trim(); });
+      var g = { goal: t.goal, target: t.target || '', by: t.by || '', now: '' };
+      if (sr && sr.m && sr.status !== 'season') {
+        if (sr.v != null) g.now = (+sr.v).toFixed(sr.m.dec || 0) + (sr.m.unit && sr.m.unit !== '%' ? ' ' + sr.m.unit : '');
+        else g.status = 'test';
+      } else {
+        var match = kpis.find(function (q) { return q.label.toLowerCase() === String(t.goal).toLowerCase().trim(); });
+        if (match) g.now = (+match.v).toFixed(match.dec || 0) + (match.unit && match.unit !== '%' ? ' ' + match.unit : '');
+      }
+      goals.push(g);
     });
   } catch (e) {}
   if (!kpis.length && !goals.length) return null;
