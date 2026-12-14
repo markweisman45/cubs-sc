@@ -83,6 +83,29 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   const after = JSON.stringify((db.T.athlete_programs.find(r => r.id === nicoRow.id) || {}).completion_log || {});
   ok('preview taps never save', before === after);
 
+  // E. End-of-day auto-log: the nightly job wrote day:0-3 (auto, autoFill) after he checked one set Thu
+  {
+    const row = db.T.athlete_programs.find(r => r.id === nicoRow.id);
+    let L = row.completion_log || {}; if (typeof L === 'string') L = JSON.parse(L);
+    L['0-3-1-0-0'] = { done: true, t: new Date('2026-12-10T18:00:00').getTime(), weight: '225', actual_reps: '5' };
+    L['day:0-3'] = { done: true, auto: true, autoFill: true, date: '2026-12-17', t: new Date('2026-12-17T18:00:00').getTime(), week: 1, day: 'Thu', dayLabel: 'Thu', rpe: null, min: null, pain: null, note: '' };
+    row.completion_log = L;
+  }
+  await ap.goto(base + '/cubs-sc/program.html?id=' + encodeURIComponent(nicoRow.id)); await ap.waitForTimeout(3500);
+  await ap.evaluate(() => { selWeek(0); selDay(3); });
+  const au = await ap.evaluate(() => ({ banner: (document.querySelector('.done-banner') || {}).innerText || '', quick: !!document.querySelector('.quick-all'),
+    sets: Object.keys(LOG).filter(k => /^0-3-\d+-\d+-\d+$/.test(k) && LOG[k].done).length, autoSets: Object.keys(LOG).filter(k => /^0-3-/.test(k) && LOG[k].auto).length,
+    kept: LOG['0-3-1-0-0'].weight, fill: LOG['day:0-3'].autoFill }));
+  ok('auto-logged day: banner + every set filled, his own set kept', /Logged as written at end of day/.test(au.banner) && !au.quick && au.sets === 8 && au.autoSets === 7 && au.kept === '225' && au.fill === false, au);
+  await wait(2000);
+  let L2 = (db.T.athlete_programs.find(r => r.id === nicoRow.id) || {}).completion_log || {}; if (typeof L2 === 'string') L2 = JSON.parse(L2);
+  ok('auto-filled sets saved to the cloud', L2['day:0-3'] && L2['day:0-3'].autoFill === false && Object.keys(L2).filter(k => /^0-3-/.test(k) && L2[k].auto).length === 7, L2['day:0-3']);
+  await ap.evaluate(() => { openFinish(); setRPE(5); document.getElementById('f-min').value = '45'; F.pain = false; saveFinish(); }); await wait(1500);
+  let L3 = (db.T.athlete_programs.find(r => r.id === nicoRow.id) || {}).completion_log || {}; if (typeof L3 === 'string') L3 = JSON.parse(L3);
+  ok('rating it later keeps the training day, drops auto', L3['day:0-3'].rpe === 5 && L3['day:0-3'].min === 45 && !L3['day:0-3'].auto && L3['day:0-3'].date === '2026-12-17', L3['day:0-3']);
+  // tidy up so the block review below sees only Mon + Tue
+  { const row = db.T.athlete_programs.find(r => r.id === nicoRow.id); const L = typeof row.completion_log === 'string' ? JSON.parse(row.completion_log) : row.completion_log; Object.keys(L).filter(k => /^0-3-|^day:0-3$/.test(k)).forEach(k => delete L[k]); row.completion_log = L; }
+
   // D. Team view picks it up; block review
   const e0 = c.errors.length;
   const tv = await p.evaluate(async () => {

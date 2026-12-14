@@ -675,7 +675,7 @@ function programCheckins(row) {
     Object.keys(log).forEach(function(nk) {
       if (nk.indexOf('n:' + m[0] + '-' + m[1] + '-') === 0 && log[nk] && log[nk].text) exNotes.push(log[nk].text);
     });
-    out.push({ athlete: row.athlete, program: row.name, at: d.at || '', date: d.date || '', week: d.week, day: d.day, label: d.dayLabel, note: d.note, pain: d.pain, rpe: d.rpe || null, min: d.min || null, exNotes: exNotes });
+    out.push({ athlete: row.athlete, program: row.name, at: d.at || '', date: d.date || '', week: d.week, day: d.day, label: d.dayLabel, note: d.note, pain: d.pain, rpe: d.rpe || null, min: d.min || null, auto: !!d.auto, exNotes: exNotes });
   });
   return out;
 }
@@ -688,7 +688,8 @@ function checkinHTML(c) {
     + (c.rpe && c.min ? '<div style="color:#93c5fd;margin-top:2px;">RPE ' + c.rpe + ' × ' + c.min + ' min = ' + (c.rpe * c.min) + ' AU</div>' : '')
     + pain
     + notes.map(function(n){ return '<div style="color:var(--text2);margin-top:2px;">💬 ' + escHtml(n) + '</div>'; }).join('')
-    + (!pain && !notes.length ? '<div style="color:var(--green);margin-top:2px;">✓ Finished · no issues</div>' : '')
+    + (c.auto ? '<div style="color:#fbbf24;margin-top:2px;">⏱ Auto-logged at end of day — he checked off part of it, didn\'t tap Finish (no RPE)</div>'
+      : !pain && !notes.length ? '<div style="color:var(--green);margin-top:2px;">✓ Finished · no issues</div>' : '')
     + '</div>';
 }
 // Daily Brief: every athlete's check-ins from the last 7 days, pain first
