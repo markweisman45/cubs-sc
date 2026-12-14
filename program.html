@@ -850,6 +850,7 @@ async function refreshProgram(){
       PROG.weekData = pb.weekData; PROG.startDate = pb.startDate || null; PROG.messages = pb.messages || []; PROG.speed = pb.speedSummary || null; PROG.profile = pb.profile || null;
       PROG.note = pb.pushNote || row.notes || ''; if (PROG.note && /^[a-z_]+ · \d+ weeks · /.test(PROG.note)) PROG.note = '';
       PROG.name = row.name; PROG.ver = newVer; PROG.updatedAt = row.updated_at || null; PROG.lastChange = pb.lastChange || null; PROG.pb = pb;
+      try { applyAutoLogged(); } catch(e) { console.warn('[auto-logged]', e); }
       try { var slim = Object.assign({}, row); delete slim.completion_log; localStorage.setItem('cprog_' + PROG.id, JSON.stringify(slim)); localStorage.setItem(logKey(), JSON.stringify(LOG)); localStorage.setItem('clogv_' + PROG.id, String(PROG.ver)); } catch(e) {}
       SESS = null; TODAY = findToday();
       var found = false;
@@ -1120,7 +1121,9 @@ function renderSessionCore(){
   h += readinessHTML(wi, di);
   var dd = LOG['day:' + wi + '-' + di];
   if (!(dd && dd.done)) h += '<button class="quick-all" onclick="quickAll()"><span class="qa-i">✓</span><span><b>Did it all as written</b><span>Logs every set at the prescribed numbers — then rate the session. Change any set first if it was different.</span></span></button>';
-  if (dd && dd.done) h += '<div class="done-banner">✓ Session finished' + (dd.date ? ' · ' + esc(parseISO(dd.date) ? parseISO(dd.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : dd.date) : '') + (dd.pain ? ' · pain reported' : '') + '</div>';
+  if (dd && dd.done && dd.auto) h += '<div class="done-banner">✓ Logged as written at end of day' + (dd.date ? ' · ' + esc(parseISO(dd.date) ? parseISO(dd.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : dd.date) : '') + ' — you checked off part of it.'
+    + ' <a href="#" onclick="openFinish();return false;" style="color:inherit;font-weight:800;text-decoration:underline;">Add how hard &amp; how long</a></div>';
+  else if (dd && dd.done) h += '<div class="done-banner">✓ Session finished' + (dd.date ? ' · ' + esc(parseISO(dd.date) ? parseISO(dd.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : dd.date) : '') + (dd.pain ? ' · pain reported' : '') + '</div>';
   (day.blocks || []).forEach(function(block, bi){
     if (block.blockType === 'session-header') { h += '<div class="divider">' + esc(block.label || 'Session') + '</div>'; return; }
     var exs = namedExs(block);
@@ -1357,6 +1360,41 @@ function toggleArea(a){
   var i = F.areas.indexOf(a); if (i >= 0) F.areas.splice(i, 1); else F.areas.push(a);
   renderFinish();
 }
+// Every set of the day not yet checked → done at the prescribed numbers ("Did it all as written").
+// auto = filled by the end-of-day rule, not by him; those sets carry auto:true.
+function fillDayAsWritten(wi, di, auto){
+  var day = PROG.weekData[wi] && PROG.weekData[wi].days[di]; if (!day) return 0;
+  var n = 0;
+  (day.blocks || []).forEach(function(b, bi){
+    if (b.blockType === 'session-header') return;
+    namedExs(b).forEach(function(ex, ei){
+      if (ex.rtpSkip) return;
+      for (var s = 0; s < effSets(wi, di, b, ex); s++) {
+        var k = lk(wi, di, bi, ei, s), e = LOG[k] || (LOG[k] = {});
+        if (!e.done) {
+          e.done = true; e.t = Date.now(); if (auto) e.auto = true; n++;
+          var tl = targetLoadAt(wi, di, ex), tr = TC.isRunEx(b, ex) ? null : targetReps(ex, s);
+          var tw = tl || lastWeight(ex, wi, di, s);
+          if (!e.weight && tw && hasLoadField(b, ex, wi, di)) e.weight = String(tw);
+          if (!e.actual_reps && tr !== null) e.actual_reps = String(tr);
+        }
+      }
+    });
+  });
+  return n;
+}
+// The nightly job marks a started-but-unfinished day done (day:W-D with autoFill). The sets are
+// filled here, where the prescription is known, the next time his link opens.
+function applyAutoLogged(){
+  if (PREVIEW) return;
+  var any = false;
+  Object.keys(LOG).forEach(function(k){
+    var d = LOG[k]; if (k.indexOf('day:') !== 0 || !d || !d.done || !d.autoFill) return;
+    var p = k.slice(4).split('-'); fillDayAsWritten(+p[0], +p[1], true);
+    d.autoFill = false; d.t = d.t || Date.now(); any = true;
+  });
+  if (any) saveLog();
+}
 function saveFinish(){
   keepFinishInputs();
   var mins = Math.round(parseFloat(F.min) || 0);
@@ -1365,26 +1403,12 @@ function saveFinish(){
   if (F.pain === null) { alert('Let your coach know: did anything hurt today?'); return; }
   if (F.pain && !F.areas.length) { alert('Pick where it hurt.'); return; }
   var wi = S.week, di = S.day, day = PROG.weekData[wi].days[di];
-  if (F.markRest) {
-    (day.blocks || []).forEach(function(b, bi){
-      if (b.blockType === 'session-header') return;
-      namedExs(b).forEach(function(ex, ei){
-        if (ex.rtpSkip) return;
-        for (var s = 0; s < effSets(wi, di, b, ex); s++) {
-          var k = lk(wi, di, bi, ei, s), e = LOG[k] || (LOG[k] = {});
-          if (!e.done) {
-            e.done = true; e.t = Date.now();
-            var tl = targetLoadAt(wi, di, ex), tr = TC.isRunEx(b, ex) ? null : targetReps(ex, s);
-            var tw = tl || lastWeight(ex, wi, di, s);
-            if (!e.weight && tw && hasLoadField(b, ex, wi, di)) e.weight = String(tw);
-            if (!e.actual_reps && tr !== null) e.actual_reps = String(tr);
-          }
-        }
-      });
-    });
-  }
+  if (F.markRest) fillDayAsWritten(wi, di, false);
+  var prevDay = LOG['day:' + wi + '-' + di] || {};
   LOG['day:' + wi + '-' + di] = {
-    done: true, at: new Date().toISOString(), date: localISO(), t: Date.now(),
+    done: true, at: new Date().toISOString(),
+    // An auto-logged session he rates later keeps the day he trained
+    date: prevDay.auto && prevDay.date ? prevDay.date : localISO(), t: prevDay.auto && prevDay.t ? prevDay.t : Date.now(),
     week: wi + 1, day: day.day, dayLabel: day.label || '',
     note: (F.note || '').trim(),
     rpe: F.rpe, min: mins,
@@ -1438,6 +1462,7 @@ async function init(){
   PROG.profile = pb.profile || null;
   var localVer = +(localStorage.getItem('clogv_' + PROG.id) || 0);
   LOG = mergeLogs(TC.upgradeLog(loadLocalLog(), pb, localVer), cloudLog);
+  try { applyAutoLogged(); } catch(e) { console.warn('[auto-logged]', e); }
   if (!PREVIEW) try { localStorage.setItem(logKey(), JSON.stringify(LOG)); localStorage.setItem('clogv_' + PROG.id, String(PROG.ver)); } catch(e) {}
   if (PREVIEW) showPreviewBanner();
 

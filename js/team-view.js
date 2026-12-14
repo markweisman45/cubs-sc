@@ -86,16 +86,16 @@ function tvSetExternal(name, on) {
 }
 // Finished sessions (not single sets) across every program he's had
 function tvFinished(name) {
-  var n = 0, last = 0;
+  var n = 0, last = 0, lastAuto = false;
   (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) {
     if (r.athlete !== name) return;
     var log = r.log || {};
     Object.keys(log).forEach(function (k) {
       var d = log[k]; if (k.indexOf('day:') !== 0 || !d || !d.done) return;
-      n++; var t = d.t || (d.date ? new Date(d.date + 'T12:00:00').getTime() : 0); if (t > last) last = t;
+      n++; var t = d.t || (d.date ? new Date(d.date + 'T12:00:00').getTime() : 0); if (t > last) { last = t; lastAuto = !!d.auto; }
     });
   });
-  return { n: n, last: last };
+  return { n: n, last: last, lastAuto: lastAuto };
 }
 // Display name: drop a leading emoji and the athlete's own name (he's already in the row)
 function tvProgName(prog, athlete) {
@@ -155,7 +155,9 @@ function tvRow(name) {
   if (as && as.status === 'RED') { lvl = 'red'; why = why.concat(as.reasons || ['In-season status red']); }
   var amber = [], watch = [];
   if (never) amber.push('Never logged a session · started ' + tvFmt(st.span.start));
-  if (notLogging) (gap >= 7 ? amber : watch).push('No finished session in ' + gap + ' days');
+  if (notLogging) (gap >= 7 ? amber : watch).push(logAgo != null && logAgo > sinceStart
+    ? 'Nothing since this block started ' + tvFmt(st.span.start)
+    : 'No finished session in ' + gap + ' days');
   if (ending) amber.push('Block ends ' + tvFmt(st.span.end) + ' — nothing queued');
   if (inProgress) watch.push('Session started, not finished');
   if (st && st.missed >= 2 && !never) watch.push(st.missed + ' missed in 14 days');
@@ -265,7 +267,7 @@ function renderTeamView(keepFocus) {
       + (st.missed && !r.never ? '<div style="font-size:10px;color:#f59e0b;">' + st.missed + ' missed · 14d</div>' : '') : dim;
     var nudgeBtn = r.notLogging || r.never ? '<div><button onclick="event.stopPropagation();tvNudge(\'' + tvJsq(r.name) + '\')" title="' + (r.never ? 'Text him his link and how to log' : 'Text him a reminder with his link') + '" style="margin-top:3px;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);color:#4ade80;">📲 Nudge</button></div>' : '';
     var logCol = r.never || (r.notLogging && r.gap >= 7) ? '#f59e0b' : r.notLogging ? '#eab308' : 'var(--text2)';
-    var logged = !st ? dim : (r.fin.last ? '<span style="color:' + logCol + ';" title="Last finished session (sets checked without Finish don\'t count)">' + tvAgo(r.fin.last) + '</span>' : '<span style="color:' + (r.never ? '#f59e0b' : 'var(--text3)') + ';">never</span>')
+    var logged = !st ? dim : (r.fin.last ? '<span style="color:' + logCol + ';" title="Last finished session (sets checked without Finish don\'t count until the end-of-day auto-log)">' + tvAgo(r.fin.last) + '</span>' + (r.fin.lastAuto ? '<div style="font-size:10px;color:var(--text3);" title="He checked off part of it; the whole session was logged as written at end of day (no RPE)">auto-logged</div>' : '') : '<span style="color:' + (r.never ? '#f59e0b' : 'var(--text3)') + ';">never</span>')
       + (r.inProgress ? '<div style="font-size:10px;color:var(--text3);" title="He checked sets ' + tvAgo(st.lastT) + ' but hasn\'t tapped Finish">started ' + tvAgo(st.lastT) + ', not finished</div>' : '')
       + nudgeBtn;
     var pain = r.pain ? '<span style="color:#f87171;font-weight:700;" title="' + tvEsc(r.pain.txt + (r.pain.level ? ' · ' + r.pain.level + '/10' : '') + (r.pain.ramp ? ' · baseball ramp' : '')) + '">🚩 ' + tvEsc(r.pain.txt.split(',')[0]) + '</span><div style="font-size:10px;color:var(--text3);">' + tvFmt(r.pain.date) + '</div>' : dim;
@@ -285,8 +287,8 @@ function renderTeamView(keepFocus) {
     var block = !st ? dim : (r.ending || r.ended
       ? '<span style="color:#f59e0b;font-weight:700;">' + (r.ended ? 'Ended ' : 'Ends ') + tvFmt(st.span.end) + '</span><div style="font-size:10px;color:var(--text3);">' + (st.queued ? 'next queued ✓' : 'nothing next') + '</div>'
       : '<span style="color:var(--text2);">' + tvFmt(st.span.end) + '</span><div style="font-size:10px;color:var(--text3);">' + (st.queued ? 'next queued ✓' : st.daysLeft + 'd left') + '</div>')
-      + '<div style="margin-top:3px;"><button onclick="event.stopPropagation();brOpen(\'' + tvJsq(st.row.id) + '\')" style="padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.4);color:#60a5fa;">📊 Review</button>'
-      + (r.ending || r.ended ? ' <button onclick="event.stopPropagation();ofNextBlock(\'' + tvJsq(r.name) + '\')" style="padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);color:#f59e0b;">⏭ Next</button>' : '') + '</div>';
+      + '<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;"><button onclick="event.stopPropagation();brOpen(\'' + tvJsq(st.row.id) + '\')" style="padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.4);color:#60a5fa;">📊 Review</button>'
+      + (r.ending || r.ended ? '<button onclick="event.stopPropagation();ofNextBlock(\'' + tvJsq(r.name) + '\')" style="padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);color:#f59e0b;">⏭ Next</button>' : '') + '</div>';
     var extra = !off ? '<td style="' + td + '">' + (r.as ? '<b style="color:' + (typeof acwrColor === 'function' ? acwrColor(r.as.acwr) : '#fff') + ';">' + r.as.acwr.toFixed(2) + '</b><div style="font-size:10px;color:var(--text3);">strain ' + Math.round(r.as.strain).toLocaleString() + '</div>' : dim) + '</td>' : '';
     var rampTd = TV_HAS_RAMP ? '<td style="' + td + '">' + (r.ramp ? (r.ramp.due ? '<b style="color:#fff;">' + r.ramp.logged + '/' + r.ramp.due + '</b><span style="font-size:10px;color:var(--text3);"> days</span>' + (r.ramp.vol != null ? '<div style="font-size:10px;color:' + (r.ramp.vol >= 0.9 ? '#4ade80' : r.ramp.vol >= 0.6 ? '#f59e0b' : '#f87171') + ';">' + Math.round(r.ramp.vol * 100) + '% of plan</div>' : '') : '<span style="font-size:11px;color:var(--text3);">' + r.ramp.workDays + ' days planned</span>') : dim) + '</td>' : '';
     return '<tr onclick="tvOpen(\'' + tvJsq(r.name) + '\')" style="cursor:pointer;" onmouseover="this.style.background=\'rgba(255,255,255,.03)\'" onmouseout="this.style.background=\'\'">'
@@ -294,7 +296,7 @@ function renderTeamView(keepFocus) {
       + '<b style="color:#fff;">' + tvEsc(r.name) + '</b><div style="font-size:10px;color:var(--text3);margin-left:18px;">' + tvEsc(typeof posLabel === 'function' ? posLabel(p) : (p.pos || '')) + '</div>'
       + (r.why.length ? '<div style="font-size:10px;color:' + (whyCol[r.lvl] || 'var(--text3)') + ';margin-left:18px;max-width:200px;white-space:normal;">' + tvEsc(r.why[0]) + (r.why.length > 1 ? ' +' + (r.why.length - 1) : '') + '</div>' : '') + '</td>'
       + '<td style="' + td + '">' + prog + '</td><td style="' + td + 'text-align:center;">' + week + '</td><td style="' + td + 'white-space:nowrap;">' + logged + '</td>'
-      + (showPain ? '<td style="' + td + '">' + pain + '</td>' : '') + '<td style="' + td + '">' + load + '</td><td style="' + td + '">' + jump + '</td>' + rampTd + extra + '<td style="' + td + 'min-width:104px;white-space:nowrap;">' + block + '</td></tr>';
+      + (showPain ? '<td style="' + td + '">' + pain + '</td>' : '') + '<td style="' + td + '">' + load + '</td><td style="' + td + '">' + jump + '</td>' + rampTd + extra + '<td style="' + td + 'min-width:104px;max-width:120px;">' + block + '</td></tr>';
   }).join('');
   var grpBtn = function (g, l) { return '<button onclick="tvSetGrp(\'' + g + '\')" style="padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ' + (TV.grp === g ? 'var(--blue)' : 'var(--border2)') + ';background:' + (TV.grp === g ? 'rgba(59,130,246,.18)' : 'transparent') + ';color:' + (TV.grp === g ? '#fff' : 'var(--text2)') + ';">' + l + '</button>'; };
   var dateTxt = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
