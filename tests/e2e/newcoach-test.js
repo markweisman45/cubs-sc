@@ -62,6 +62,16 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
   });
   ok('Athlete Profile opens his Annual Plan', ann.tab && ann.page === 'program' && ann.annualShown && ann.who === 'Michael Busch', ann);
 
+  // 7. Unsaved Program Builder work comes back with no pop-up
+  dialogs = [];
+  const rs = await p.evaluate(async () => {
+    PB_STATE = { athlete: 'Nico Hoerner', phase: 'accumulation', weeks: 1, weekData: [] };
+    localStorage.setItem(PB_AUTOSAVE_KEY, JSON.stringify({ savedAt: Date.now(), state: { athlete: 'Nico Hoerner', phase: 'accumulation', weeks: 1, progression: 'linear', activeWeek: 0, weekData: [{ week: 1, label: 'W1', progMod: { sets: 1, reps: 1, load: 1 }, days: [] }] } }));
+    planOpen('program'); await new Promise(r => setTimeout(r, 300));
+    return { restored: PB_STATE.weekData.length === 1 };
+  });
+  ok('unsaved work restored without a pop-up', rs.restored && dialogs.length === 0, { rs, dialogs });
+
   ok('coach no errors', c.errors.length === e0, c.errors.slice(e0));
   console.log(JSON.stringify(R, null, 1));
   console.log(Object.values(R).every(v => v === 'PASS') ? 'ALL PASSED' : 'SOME FAILED');
