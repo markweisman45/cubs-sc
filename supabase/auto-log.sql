@@ -7,8 +7,8 @@
 -- set at the prescribed numbers (sets marked auto:true) the next time his link opens, because the
 -- prescription (sets per week, loads, reps) is worked out in program.html.
 --
--- Applies to sets checked on or after 2026-12-14 (the day the rule started) so older blocks keep
--- the compliance they had.
+-- Applies to every past day too: on 2026-12-14 Mark asked for all earlier started-but-unfinished
+-- sessions to be auto-logged (22 days backfilled by running the function once).
 
 create extension if not exists pg_cron;
 
@@ -22,7 +22,6 @@ declare
   r record; s record;
   newlog jsonb; changed boolean; n integer := 0;
   today date := (now() at time zone 'America/Chicago')::date;
-  rule_start bigint := (extract(epoch from timestamptz '2026-12-14 00:00 America/Chicago') * 1000)::bigint;
   w integer; d integer; dayobj jsonb; trained date;
 begin
   for r in select id, pb_state, completion_log from public.athlete_programs
@@ -35,7 +34,6 @@ begin
       group by 1
     loop
       if coalesce(newlog->('day:' || s.wd)->>'done', 'false') = 'true' then continue; end if;
-      if s.last_t < rule_start then continue; end if;
       trained := (to_timestamp(s.last_t / 1000.0) at time zone 'America/Chicago')::date;
       if trained >= today then continue; end if;   -- his day isn't over yet
       w := split_part(s.wd, '-', 1)::int; d := split_part(s.wd, '-', 2)::int;
