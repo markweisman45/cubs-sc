@@ -79,6 +79,15 @@ async function savantRoutes(ctx) {
       T('catch', "Nico Hoerner's diving grab"), T('hr', "Nico Hoerner's two-run home run (2)"), T('hr', "Big Somebody's home run"), dpClipOk('Nico Hoerner', { k: 'hr', title: "Nico Hoerner's homer", mp4: '' })].join();
   });
   ok('clip checks: K by batter title OK; his own at-bats are not catches; other players / no video never', okr === 'true,true,false,false,true,true,false,false', okr);
+  // an already-loaded clip that fails the check (or repeats another day's video) is replaced, not kept
+  const recheck = await p.evaluate(async () => {
+    const a = 'Pete Crow-Armstrong', t = isoDate(new Date()), plan = dpPlan(), d3 = dpAdd(t, 3), d4 = dpAdd(t, 4);
+    plan[a][d3].clip = { id: '00000000-0000-3000-8000-000000000099', k: 'catch', mp4: 'https://sporty-clips.mlb.com/z.mp4', title: 'Pete Crow-Armstrong lines out to center fielder', at: new Date().toISOString() };
+    plan[a][d4].clip = Object.assign({}, plan[a][t].clip, { id: '00000000-0000-3000-8000-000000000098' });   // same video as today under another id
+    dpPut(DP_PLAN, plan, 't'); await dpResolveDays(a, 7);
+    const P = dpPlan()[a], off = dpGet(DP_OFF)[a]; return { d3: P[d3].clip && P[d3].clip.title, d4id: P[d4].clip && P[d4].clip.id, today: P[t].clip.title, offBad: off['00000000-0000-3000-8000-000000000099'], offAlias: off['00000000-0000-3000-8000-000000000098'] };
+  });
+  ok('bad clip / same video under another id already on the schedule → dropped and replaced', recheck.d3 && !/lines out/.test(recheck.d3) && recheck.offBad === 1 && recheck.offAlias === 1 && recheck.d4id && recheck.d4id !== '00000000-0000-3000-8000-000000000098' && /two-run/.test(recheck.today), recheck);
 
   // 3. Push: clip on his link, text only once approved
   const pushed1 = await p.evaluate(async () => { await dpPush(); return true; });
