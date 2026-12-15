@@ -22,6 +22,16 @@
 }
 html,body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;min-height:100vh;overscroll-behavior-y:none;}
 body{padding-bottom:calc(150px + var(--safe-b));}
+.dp-ov{position:fixed;inset:0;z-index:600;background:rgba(3,5,10,.86);display:flex;align-items:flex-end;justify-content:center;padding:14px 12px calc(14px + var(--safe-b));animation:dpFade .25s ease;}
+.dp-card{width:100%;max-width:460px;background:linear-gradient(180deg,#121826,#0C1018);border:1px solid var(--border2);border-radius:18px;padding:16px 16px 14px;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:dpUp .3s ease;}
+.dp-k{font-size:10.5px;font-weight:800;letter-spacing:.14em;color:var(--amber-l);text-transform:uppercase;}
+.dp-h{font-family:'Bebas Neue',sans-serif;font-size:30px;letter-spacing:.03em;color:#fff;line-height:1;margin:2px 0 8px;}
+.dp-t{font-size:14.5px;line-height:1.55;color:var(--text);margin-bottom:12px;}
+.dp-v{width:100%;border-radius:12px;background:#000;display:block;max-height:46vh;}
+.dp-c{font-size:12.5px;color:var(--text2);margin-top:7px;}
+.dp-go{width:100%;margin-top:12px;padding:13px;border:none;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;font-size:15px;letter-spacing:.02em;}
+.dp-fab{position:fixed;right:12px;top:12px;z-index:320;border:1px solid var(--border2);background:rgba(18,24,38,.92);color:#fff;border-radius:20px;padding:6px 11px;font-size:12px;font-weight:700;}
+@keyframes dpFade{from{opacity:0}to{opacity:1}} @keyframes dpUp{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:310;display:flex;justify-content:center;padding:4px 12px calc(4px + var(--safe-b));background:rgba(6,8,16,0.98);border-top:1px solid var(--border);}
 .tabbar button{flex:1;max-width:220px;background:none;border:none;color:var(--text3);font-size:11px;font-weight:700;letter-spacing:.04em;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;cursor:pointer;}
 .tabbar button .ti{font-size:20px;line-height:1.1;filter:grayscale(1);opacity:.7;}
@@ -1395,6 +1405,28 @@ function applyAutoLogged(){
   });
   if (any) saveLog();
 }
+// 🎬 Daily Play: the goal of the day + one highlight of him, every time the link opens (set up on the coach dashboard)
+function dpToday(){ var d = PROG && PROG.pb && PROG.pb.daily; return d && d.days ? d.days[localISO()] || null : null; }
+function dpShow(){
+  var x = dpToday(); if (!x || (!x.text && !(x.clip && x.clip.mp4))) return;
+  var old = document.getElementById('dp-ov'); if (old) old.remove();
+  var ico = { hr: '💣', xbh: '⚡', catch: '🧤', k: '🔥' }[x.clip && x.clip.k] || '🎬';
+  var first = String(PROG.athlete || '').split(' ')[0];
+  var ov = document.createElement('div'); ov.id = 'dp-ov'; ov.className = 'dp-ov';
+  ov.innerHTML = '<div class="dp-card">'
+    + '<div class="dp-k">' + esc(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })) + '</div>'
+    + '<div class="dp-h">' + (x.text ? 'Today\'s goal' : 'Today\'s play') + (first ? ', ' + esc(first) : '') + '</div>'
+    + (x.text ? '<div class="dp-t">' + esc(x.text) + '</div>' : '')
+    + (x.clip && x.clip.mp4 ? '<div id="dp-vw"><video class="dp-v" src="' + esc(x.clip.mp4) + '" autoplay muted playsinline controls preload="auto"></video>'
+      + '<div class="dp-c">' + ico + ' ' + esc(x.clip.title || '') + (x.clip.sub && x.clip.sub !== x.clip.title ? ' · ' + esc(x.clip.sub) : '') + ' <span style="color:var(--text3);">· tap 🔊 for sound</span></div></div>' : '')
+    + '<button class="dp-go" onclick="dpClose()">Let\'s work 💪</button></div>';
+  ov.onclick = function (e) { if (e.target === ov) dpClose(); };
+  document.body.appendChild(ov);
+  var v = ov.querySelector('video');
+  if (v) v.onerror = function () { var w = document.getElementById('dp-vw'); if (w) w.remove(); if (!x.text) dpClose(); };
+}
+function dpClose(){ var o = document.getElementById('dp-ov'); if (o) { var v = o.querySelector('video'); if (v) v.pause(); o.remove(); } dpFab(); }
+function dpFab(){ if (document.getElementById('dp-fab') || !dpToday()) return; var b = document.createElement('button'); b.id = 'dp-fab'; b.className = 'dp-fab'; b.textContent = '🎬 Today'; b.onclick = dpShow; document.body.appendChild(b); }
 function saveFinish(){
   keepFinishInputs();
   var mins = Math.round(parseFloat(F.min) || 0);
@@ -1485,6 +1517,7 @@ async function init(){
   renderAll();
   setSync(navigator.onLine ? '' : 'off');
   if (/[?&]print=1/.test(location.search)) setTimeout(printProgram, 400);   // opened from the dashboard's 🖨 PDF
+  else try { dpShow(); if (!document.getElementById('dp-ov')) dpFab(); } catch(e) { console.warn('[daily play]', e); }
 
   try {
     // Page through — Supabase caps each request at 1,000 rows

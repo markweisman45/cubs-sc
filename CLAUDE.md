@@ -83,6 +83,13 @@ ship them, and tell him in plain language what changed.
   slot (main A/B, support C/D/E) → one exercise / by phase / alternate each block (vs his last earlier program) / DB version.
   Applied on build (`mt:template`) and on send (`send:prepare` transform in `prepareForAthlete`, before loads); Program
   Check lists what a send will still change (`pb:checkRules`). New programs only — sent programs change only when re-sent.
+- 🎬 Daily Play (`js/daily-play.js`, sidebar under Today; athlete side `dpShow` in program.html): every time his link opens, the
+  goal of the day (2–3 sentences, drafted by `dpDraft` from that day's session) + one highlight of HIM from Baseball Savant
+  (HR / XBH / 3–5★ catch; strikeouts for pitchers). The dashboard reads Savant player pages + `sporty-videos` directly (CORS
+  OK); videos play from MLB's clip server, never copied (cleared with the club's video staff). A clip is used only if Savant's
+  title names him (`dpIsHim`). Only APPROVED text goes to the athlete; the clip shows either way. Pushed as `pb_state.daily`
+  (next 14 days) to his live/upcoming rows. Keys: `cubs_sc_dp_clips_v1`, `cubs_sc_dp_plan_v1`, `cubs_sc_dp_off_v1`. Clips refresh
+  weekly in the background (`dpAuto` after `programs:rowsLoaded`). Tests: `tests/e2e/daily-play-test.js` (mocked Savant).
 - 📚 References (`js/references.js`, sidebar): links to Mark's docs + dashboard pages; adds/hides in `cubs_sc_docs_v1`.
 
 ## Data and safety
