@@ -72,6 +72,13 @@ async function savantRoutes(ctx) {
   ok('clip not naming him dropped for good; best HR first, then catch, then double', plan.off[U(8)] === 1 && /two-run home run/.test(plan.today.clip.title) && plan.today.clip.mp4 === 'https://sporty-clips.mlb.com/' + U(1) + '.mp4'
     && /sliding catch/.test(plan.tomorrow.clip.title) && /RBI double/.test(plan.fri.clip.title), plan.clips);
   ok('no repeats until the pool runs out', new Set(plan.clips.slice(0, 4)).size === 4, plan.clips);
+  // Real-data rules (Dec 15 live check): strikeouts are often titled by the batter; his fielding page also lists balls he hit
+  const okr = await p.evaluate(() => {
+    const m = 'https://sporty-clips.mlb.com/x.mp4', T = (k, title) => dpClipOk(k === 'k' ? 'Ryan Rolison' : 'Nico Hoerner', { k, title, mp4: m });
+    return [T('k', 'Taylor Ward strikes out swinging.'), T('k', 'Jonah Heim called out on strikes.'), T('catch', 'Nico Hoerner lines out to center fielder TJ Friedl.'), T('catch', "Nico Hoerner's RBI forceout"),
+      T('catch', "Nico Hoerner's diving grab"), T('hr', "Nico Hoerner's two-run home run (2)"), T('hr', "Big Somebody's home run"), dpClipOk('Nico Hoerner', { k: 'hr', title: "Nico Hoerner's homer", mp4: '' })].join();
+  });
+  ok('clip checks: K by batter title OK; his own at-bats are not catches; other players / no video never', okr === 'true,true,false,false,true,true,false,false', okr);
 
   // 3. Push: clip on his link, text only once approved
   const pushed1 = await p.evaluate(async () => { await dpPush(); return true; });

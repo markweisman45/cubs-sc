@@ -186,16 +186,27 @@ function dpEnsure(name) {
 // doesn't name him is never shown to him
 function dpNorm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 function dpIsHim(name, title) { var last = dpNorm(name).split(/\s+/).pop().replace(/[^a-z-]/g, ''); return !!last && dpNorm(title).indexOf(last) >= 0; }
+// Is this clip right for him?  Strikeouts come from HIS pitching page, and Savant often titles them by the batter
+// ("Taylor Ward strikes out swinging.") — a strikeout title is enough. A catch must name him AND be a catch
+// (his fielding page also lists balls HE hit: "Nico Hoerner lines out to center…"). Hits must name him.
+function dpClipOk(name, c) {
+  var t = (c && c.title) || ''; if (!c || !c.mp4) return false;
+  if (c.k === 'k') return /strikes? out|struck out|called out on strikes|\bK's\b|strikeout|punch(es)? out|fans /i.test(t) || dpIsHim(name, t);
+  if (c.k === 'catch') return dpIsHim(name, t) && /catch|grab|robs?|robbed|diving|dives|leaping|leaps|snag|snow-?cone|takes away|track(s|ed)? down|run(s)? down/i.test(t) && !/lines out|flies out|pops out|grounds out|forceout|force out|double play/i.test(t);
+  return dpIsHim(name, t) && !/lines out|flies out|pops out|grounds out|forceout|strikes out/i.test(t);
+}
 async function dpResolveDays(name, n) {
   var t = dpISO(new Date()), changed = false;
   for (var i = 0; i < (n || DP_SHOW); i++) {
     var d = dpAdd(t, i);
     for (var tries = 0; tries < 6; tries++) {
       var plan = dpPlan(), e = (plan[name] || {})[d];
-      if (!e || !e.clip || (e.clip.mp4 && e.clip.at && Date.now() - new Date(e.clip.at).getTime() < 3 * 864e5)) break;
-      var r = null; try { r = await dpResolve(e.clip); } catch (x) { __errLog.caught(x, 'daily play · clip ' + name); break; }
+      if (!e || !e.clip) break;
+      var fresh = e.clip.mp4 && e.clip.at && Date.now() - new Date(e.clip.at).getTime() < 3 * 864e5;
+      var r = e.clip;
+      if (!fresh) { try { r = await dpResolve(e.clip); } catch (x) { __errLog.caught(x, 'daily play · clip ' + name); break; } }
       plan = dpPlan(); e = plan[name][d];
-      if (r.mp4 && dpIsHim(name, r.title)) { e.clip = r; dpPut(DP_PLAN, plan, 'Daily Play · clips'); changed = true; break; }
+      if (dpClipOk(name, r)) { if (!fresh) { e.clip = r; dpPut(DP_PLAN, plan, 'Daily Play · clips'); changed = true; } break; }
       // not him / no video → never again; this day and the later not-yet-loaded days move up one
       var off = dpGet(DP_OFF); off[name] = off[name] || {}; off[name][e.clip.id] = 1; dpPut(DP_OFF, off, 'Daily Play · clip not him');
       Object.keys(plan[name]).forEach(function (d2) { var e2 = plan[name][d2]; if (d2 >= d && e2 && e2.clip && !e2.clip.mp4) delete e2.clip; });
@@ -238,7 +249,15 @@ async function dpPush(only) {
   return sent;
 }
 // Background: weekly clip refresh, drafts for 14 days, videos for 7, push
+function dpUndropKs() {
+  var off = dpGet(DP_OFF), pool = dpGet(DP_CLIPS), n = 0;
+  Object.keys(off).forEach(function (a) { var ks = {}; (((pool[a] || {}).clips) || []).forEach(function (c) { if (c.k === 'k') ks[c.id] = 1; });
+    Object.keys(off[a]).forEach(function (id) { if (off[a][id] === 1 && ks[id]) { delete off[a][id]; n++; } }); });
+  if (n) dpPut(DP_OFF, off, 'Daily Play · restore strikeouts');
+  return n;
+}
 async function dpAuto() {
+  if (!dpGet(DP_OFF)._ksRestored) { dpUndropKs(); var o = dpGet(DP_OFF); o._ksRestored = 1; dpPut(DP_OFF, o, 'Daily Play'); }
   var names = dpAthletes(), pool = dpGet(DP_CLIPS);
   for (var i = 0; i < names.length; i++) {
     var n = names[i]; if (dpClient(n)) { dpEnsure(n); continue; }
@@ -342,7 +361,7 @@ function dpApproveAll() {
 }
 async function dpSwap(a, remove) {
   var plan = dpPlan(), e = (plan[a] || {})[DP_UI.day]; if (!e || !e.clip) return;
-  if (remove) { var off = dpGet(DP_OFF); off[a] = off[a] || {}; off[a][e.clip.id] = 1; dpPut(DP_OFF, off, 'Daily Play · removed clip'); }
+  if (remove) { var off = dpGet(DP_OFF); off[a] = off[a] || {}; off[a][e.clip.id] = 2; dpPut(DP_OFF, off, 'Daily Play · removed clip'); }   // 2 = removed by Mark, 1 = dropped automatically
   var used = {}; Object.keys(plan[a]).forEach(function (d) { if (plan[a][d].clip) used[plan[a][d].clip.id] = d; });
   var cur = e.clip.id, cands = dpOrder(a).filter(function (c) { return c.id !== cur; });
   var next = cands.find(function (c) { return !used[c.id]; }) || cands.sort(function (x, y) { return (used[x.id] || '') < (used[y.id] || '') ? -1 : 1; })[0] || null;   // all used → the one shown longest ago
