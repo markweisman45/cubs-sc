@@ -206,10 +206,14 @@ async function dpResolveDays(name, n) {
       var r = e.clip;
       if (!fresh) { try { r = await dpResolve(e.clip); } catch (x) { __errLog.caught(x, 'daily play · clip ' + name); break; } }
       plan = dpPlan(); e = plan[name][d];
-      if (dpClipOk(name, r)) { if (!fresh) { e.clip = r; dpPut(DP_PLAN, plan, 'Daily Play · clips'); changed = true; } break; }
+      // same video already on another day (Savant reuses one highlight for several pitches) = not OK either
+      // (a different play id with the same video = an alias → dropped; the same play again = a pool too short to avoid repeats → fine)
+      var dupe = Object.keys(plan[name]).some(function (d2) { var c2 = plan[name][d2] && plan[name][d2].clip; return d2 < d && d2 >= t && c2 && c2.mp4 && c2.id !== r.id && (c2.mp4 === r.mp4 || (c2.title && c2.title === r.title)); });
+      if (dpClipOk(name, r) && !dupe) { if (!fresh) { e.clip = r; dpPut(DP_PLAN, plan, 'Daily Play · clips'); changed = true; } break; }
       // not him / no video → never again; this day and the later not-yet-loaded days move up one
       var off = dpGet(DP_OFF); off[name] = off[name] || {}; off[name][e.clip.id] = 1; dpPut(DP_OFF, off, 'Daily Play · clip not him');
-      Object.keys(plan[name]).forEach(function (d2) { var e2 = plan[name][d2]; if (d2 >= d && e2 && e2.clip && !e2.clip.mp4) delete e2.clip; });
+      delete e.clip;   // this day gets the next one in line
+      Object.keys(plan[name]).forEach(function (d2) { var e2 = plan[name][d2]; if (d2 > d && e2 && e2.clip && !e2.clip.mp4) delete e2.clip; });
       dpPut(DP_PLAN, plan, 'Daily Play · clips'); dpEnsure(name); changed = true;
     }
   }
