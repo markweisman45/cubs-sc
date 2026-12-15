@@ -731,7 +731,15 @@ function applyRTPLimits(st, athlete) {
 // ── Per-athlete preparation at send ─────────────────────────────────────────
 // Adds liftKey + tested 1RM (so the athlete page can auto-adjust loads),
 // swaps for home equipment, applies RTP limits. Returns { st, notes }.
+// Hooks.run('send:prepare', {st, notes}, player, opts) changes his copy first (e.g. js/athlete-rules.js)
 function prepareForAthlete(pbState, player, opts) {
+  opts = opts || {};
+  var pre = Hooks.run('send:prepare', { st: pbState, notes: [] }, player, opts) || { st: pbState, notes: [] };
+  var r = prepareForAthleteCore(pre.st, player, opts);
+  r.notes = (pre.notes || []).concat(r.notes);
+  return r;
+}
+function prepareForAthleteCore(pbState, player, opts) {
   opts = opts || {};
   var st = pbComputeLoadsForAthlete(pbState, player);
   if (opts.startDate) st.startDate = opts.startDate;   // so a dated (trip) equipment profile only swaps the days it covers
@@ -811,7 +819,7 @@ var HEAVY_LB_CATS = /squat|deadlift|hamstring|olympic/i;
 function pbCheckRules(state) {
   var out = pbCheckRulesCore(state);
   if (typeof siPbAdvice === 'function') { try { out = out.concat(siPbAdvice(state)); } catch (e) { console.error('[speed advice]', e); } }
-  return out;
+  return Hooks.run('pb:checkRules', out, state);
 }
 function pbCheckRulesCore(state) {
   var out = [];
