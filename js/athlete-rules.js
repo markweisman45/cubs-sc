@@ -22,21 +22,23 @@
 // ═══════════════════════════════════════════════════════════════════════════
 var AR_KEY = 'cubs_sc_athlete_rules_v1';
 var AR_PHASES = [['accumulation', 'Accumulation'], ['intensification', 'Intensification'], ['realization', 'Realization'], ['french', 'French Contrast Peak'], ['inseason', 'In-season']];
-var AR_NO_LOAD = /belt|goblet|\bdb\b|dumbbell|\bkb\b|kettlebell|jump|\biso\b|pulses|p\/r|leg press|hack|sissy|landmine|zercher|band|air squat|bodyweight/i;
+var AR_NO_LOAD = /belt|goblet|\bdb\b|dumbbell|\bkb\b|kettlebell|jump|\biso\b|pulses|p\/r|leg press|hack|sissy|landmine|zercher|band|air squat|bodyweight|rhythmic|cossack|pistol|skater|deep squat|overcoming|single leg|\bsl\b/i;   // bodyweight drills & mobility aren't barbell squats
 var AR_CLASSES = {
   'bb-squat': { label: 'Barbell squats (back, front, box, safety bar)', test: function (n, c) { return /squat/i.test(n) && arGroup(n, c) === 'squat' && !AR_NO_LOAD.test(n); } },
   'squat-belt': { label: 'Barbell squats + belt squat', test: function (n, c) { return AR_CLASSES['bb-squat'].test(n, c) || /^belt squat$/i.test(n); } },
+  'main-lb': { label: 'Main lower-body barbell lift (squats, barbell lunges / split squats)', test: function (n, c) { return AR_CLASSES['bb-squat'].test(n, c) || /^(bb|barbell)\b.*(lunge|split squat)|\(bb\)/i.test(n) && !/lateral|jump/i.test(n); } },
   'bar-on-back': { label: 'Bar on back or front rack (squats, lunges, split squats, step-ups, good mornings)', test: function (n, c) {
     return AR_CLASSES['bb-squat'].test(n, c) || /^(bb|barbell|safety bar|ssb|fr)\b.*(lunge|split|step)|\((bb|fr)\)|good morning/i.test(n) && !/zercher|cable|\bdb\b|goblet/i.test(n); } },
   'bb-bench': { label: 'Barbell bench (flat, close-grip, incline, Swiss bar)', test: function (n) { return /bench press/i.test(n) && !/\bdb\b|dumbbell|band|overcoming|plyo|jump|\biso\b/i.test(n); } },
-  'floor-dl': { label: 'Straight-bar deadlifts from the floor', test: function (n) { return /deadlift/i.test(n) && !/trap bar|romanian|rdl|\bsl\b|single|suitcase|\bkb\b|\bdb\b|elevated|block|rack|zercher|jump|\biso\b/i.test(n); } },
+  // staggered / B-stance / kickstand pulls are single-leg-bias accessories, not the main deadlift
+  'floor-dl': { label: 'Straight-bar deadlifts from the floor', test: function (n) { return /deadlift/i.test(n) && !/trap bar|romanian|rdl|\bsl\b|\bss\b|single|staggered|stance|kickstand|offset|suitcase|\bkb\b|\bdb\b|elevated|block|rack|zercher|jump|\biso\b|overcoming/i.test(n); } },
   'trap-dl': { label: 'Trap bar deadlifts from the floor', test: function (n) { return /trap bar deadlift/i.test(n) && !/elevated|\bsl\b|single|jump/i.test(n); } },
   'any-floor-dl': { label: 'Any deadlift from the floor (straight or trap bar)', test: function (n, c) { return AR_CLASSES['floor-dl'].test(n, c) || AR_CLASSES['trap-dl'].test(n, c); } },
   'prone-curl': { label: 'Prone (lying) leg curl machine', test: function (n) { return /(lying|prone) leg curl/i.test(n); } }
 };
 var AR_DBV = {   // bar on back / front rack → his version without the bar
   'Bb Split Squat': 'Db Split Squat', 'RFE Split Squat (BB)': 'RFE Split Squat (DB)', 'RFE Split Squat (FR)': 'RFE Split Squat (DB)',
-  'Bb Step-Up': 'Db Step-Up', 'Bb Lateral Lunge': 'Goblet Lateral Lunge', 'FR Lateral Lunge': 'Goblet Lateral Lunge',
+  'Bb Step-Up': 'Db Step-Up', 'BB Lunge (reverse)': 'Db Lunge (reverse)', 'Bb Lunge (reverse)': 'Db Lunge (reverse)', 'Bb Reverse Lunge': 'Db Lunge (reverse)', 'Bb Lateral Lunge': 'Goblet Lateral Lunge', 'FR Lateral Lunge': 'Goblet Lateral Lunge',
   'Bb Good Morning': 'Bb RDL', 'Seated Good Morning': 'Bb RDL'
 };
 var AR_NEW_EX = [   // [category, name, 1RM link] — added to the library the first time a rule uses them
@@ -65,7 +67,7 @@ var AR_SEED = {
     { what: 'bb-bench', slot: 'any', use: { db: 1 }, why: AR_DB_BENCH }
   ],
   'Ryan Rolison': [
-    { what: 'bb-squat', slot: 'main', use: { alt: ['Safety Bar Reverse Lunge', 'Safety Bar Split Squat'] }, why: 'Main lower-body lift: safety bar reverse lunge / split squat, alternating each block' },
+    { what: 'main-lb', slot: 'main', use: { alt: ['Safety Bar Reverse Lunge', 'Safety Bar Split Squat'] }, why: 'Main lower-body lift: safety bar reverse lunge / split squat, alternating each block' },
     { what: 'bb-bench', slot: 'any', use: { db: 1 }, why: AR_DB_BENCH }
   ],
   'Colin Rea': [

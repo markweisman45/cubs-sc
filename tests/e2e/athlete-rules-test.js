@@ -71,6 +71,17 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8899);
   });
   ok('Rolison: reverse lunge first block, split squat after a reverse-lunge block', alt.ro1 === 'Safety Bar Reverse Lunge' && alt.ro2 === 'Safety Bar Split Squat' && alt.notes.some(n => /last block: Safety Bar Reverse Lunge/.test(n)), alt);
   ok('Rea: belt squat after a back-squat block; RDL instead of floor deadlift', alt.rea === 'Belt Squat' && alt.reaDL === 'Bb RDL' && alt.resend === 'Back Squat', alt);
+  // From the Dec 15 preview on real programs: drills aren't squats, staggered-stance pulls aren't the main deadlift,
+  // and Rolison's barbell reverse lunge is his main lower-body lift
+  const real = await p.evaluate(() => {
+    const d = T.day([{ type: 'lift', name: 'BB Lunge (reverse)', pair: 'A' }, { type: 'lift', name: 'Romanian Rhythmic Squats', pair: 'E' }, { type: 'lift', name: 'SS BB Deadlift', pair: 'B' }, { type: 'lift', name: 'Squat Overcoming ISO', pair: 'A' }]);
+    const busch = JSON.parse(JSON.stringify(d)), pca = JSON.parse(JSON.stringify(d));
+    arApply(d, 'Ryan Rolison', {}); arApply(busch, 'Michael Busch', {}); arApply(pca, 'Pete Crow-Armstrong', {});
+    const nm = x => x.weekData[0].days[0].blocks[0].exercises.map(e => e.name).join();
+    return { ro: nm(d), busch: nm(busch), pca: nm(pca) };
+  });
+  ok('Rolison: BB reverse lunge → safety bar version', real.ro.split(',')[0] === 'Safety Bar Reverse Lunge', real);
+  ok('drills / staggered-stance pulls / isos left alone; Busch\'s BB reverse lunge → DB', real.busch === 'Db Lunge (reverse),Romanian Rhythmic Squats,SS BB Deadlift,Squat Overcoming ISO' && real.pca === 'BB Lunge (reverse),Romanian Rhythmic Squats,SS BB Deadlift,Squat Overcoming ISO', real);
 
   // 5. Send: his copy changed, the saved program untouched, swaps listed under his name
   const send = await p.evaluate(() => {
