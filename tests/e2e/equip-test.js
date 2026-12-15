@@ -10,6 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // a program with barbell lifts for Nico
   await p.evaluate(async ({ from, to }) => {
     const nav = [...document.querySelectorAll('.nav-btn')].find(x => /Program Builder/.test(x.textContent)); switchTab('program', nav);
+    if (typeof arSetRules === 'function') arSetRules('Nico Hoerner', []);   // this suite tests equipment swaps only (athlete rules: athlete-rules-test.js)
     EQUIP['Nico Hoerner'] = { list: ['db', 'kb', 'bench', 'cable', 'bands', 'pullup', 'machines', 'field'], note: 'Hotel gyms', from, to, updated: new Date().toISOString() }; saveEquip();
     PB_STATE = { athlete: 'Nico Hoerner', phase: 'accumulation', weeks: 2, progression: 'linear', activeWeek: 0, weekData: [0, 1].map(w => ({ week: w + 1, label: 'W' + (w + 1), progMod: { sets: 1, reps: 1, load: 1 },
       days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(dn => ({ day: dn, type: dn === 'Sat' || dn === 'Sun' ? 'off' : 'lift', label: dn, blocks: dn === 'Sat' || dn === 'Sun' ? [] : [{ blockType: 'lift', label: 'A', exercises: [{ type: 'lift', name: 'Box Squat', cat: 'Squat Variations', pair: 'A1', sets: '4', reps: '4', load: '75%' }, { type: 'lift', name: 'BB Pendlay Row', cat: 'UB Horizontal Pull', pair: 'A2', sets: '3', reps: '6', load: '70%' }] }] })) })) };

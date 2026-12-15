@@ -78,6 +78,11 @@ ship them, and tell him in plain language what changed.
   high-speed yd / PR weeks per week from the live or linked program, else the block template, else projected from
   the rules carrying the last week's volume on; > 10% jumps and back-to-back PRs outlined. 🏃 Total running adds
   the Baseball Ramp sheet's sprint yd (`rampWeekAgg`).
+- 🧍 Athlete rules (`js/athlete-rules.js`, My Rules → 🧍 Athlete rules): per-athlete likes / won't-do (`cubs_sc_athlete_rules_v1`,
+  seeded from `AR_SEED` — Hoerner, Busch, PCA, Rolison, Rea, Dec 15). A rule = movement class (`AR_CLASSES`) or exact exercise ×
+  slot (main A/B, support C/D/E) → one exercise / by phase / alternate each block (vs his last earlier program) / DB version.
+  Applied on build (`mt:template`) and on send (`send:prepare` transform in `prepareForAthlete`, before loads); Program
+  Check lists what a send will still change (`pb:checkRules`). New programs only — sent programs change only when re-sent.
 - 📚 References (`js/references.js`, sidebar): links to Mark's docs + dashboard pages; adds/hides in `cubs_sc_docs_v1`.
 
 ## Data and safety

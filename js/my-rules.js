@@ -793,9 +793,9 @@ function mrRenderRules() {
   var host = document.getElementById('mr-rules'); if (!host) return;
   var tab = MR.tab || 'rules';
   var t = function (k, l) { return '<span class="mr-tab" data-t="' + k + '" style="' + (tab === k ? MT_CHIP_ON : MT_CHIP) + '">' + l + '</span>'; };
-  host.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">' + t('rules', '📏 Rules') + t('pool', '🧢 My exercise pool') + t('methods', '🧪 Methods — how I use them') + t('check', '✓ Check the program')
+  host.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">' + t('rules', '📏 Rules') + t('pool', '🧢 My exercise pool') + t('methods', '🧪 Methods — how I use them') + t('check', '✓ Check the program') + t('athletes', '🧍 Athlete rules')
     + '<button onclick="mrOpenBuilder()" style="margin-left:auto;padding:6px 12px;background:#6366f1;border:none;border-radius:6px;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">🧩 Build from my rules</button></div>'
-    + '<div>' + (tab === 'pool' ? mrPoolTab() : tab === 'methods' ? mrMethodsTab() : tab === 'check' ? mrCheckTab() : mrRulesTab()) + '</div>';
+    + '<div>' + (tab === 'athletes' && typeof arTab === 'function' ? arTab() : tab === 'pool' ? mrPoolTab() : tab === 'methods' ? mrMethodsTab() : tab === 'check' ? mrCheckTab() : mrRulesTab()) + '</div>';
   host.querySelectorAll('.mr-tab').forEach(function (el) { el.onclick = function () { MR.tab = el.getAttribute('data-t'); mrRenderRules(); }; });
 }
 
