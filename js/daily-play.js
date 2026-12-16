@@ -302,6 +302,31 @@ function dpBadge() {
   Hooks.on('data:loaded', add, 'daily play · nav');
 })();
 
+// The day's session as he'll see it — right next to the goal so Mark can write it properly
+function dpSessionHTML(x) {
+  if (!x) return '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#0b0f1a;color:var(--text3);font-size:11.5px;">No program day — off day or outside his block.</div>';
+  var work = typeof TC !== 'undefined' && TC.dayHasWork ? TC.dayHasWork(x.day) : (x.day.blocks || []).length;
+  var ph = (x.pb.mrRules && x.pb.mrRules.phase) || x.pb.phase || '';
+  var wkN = (x.pb.weekData || []).indexOf(x.wk) + 1, wkT = (x.pb.weekData || []).length;
+  var head = '<div style="font-size:10.5px;color:var(--text3);margin-bottom:4px;">' + escHtml(x.row.name || '') + ' · Week ' + wkN + ' of ' + wkT
+    + (ph ? ' · ' + escHtml(String(ph).charAt(0).toUpperCase() + String(ph).slice(1)) : '') + (x.wk.isDeload ? ' · <b style="color:#93c5fd;">deload</b>' : '') + '</div>';
+  if (!work) return '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#0b0f1a;font-size:11.5px;">' + head + '<span style="color:var(--text2);">Rest / off day</span></div>';
+  var pc = { A: '#c4b5fd', B: '#5eead4', C: '#fde68a', D: '#f9a8d4', E: '#93c5fd', F: '#fca5a1' };
+  var blocks = (x.day.blocks || []).filter(function (b) { return b.blockType !== 'session-header' && (b.exercises || []).some(function (e) { return e && e.name; }); }).map(function (b) {
+    var rows = (b.exercises || []).filter(function (e) { return e && e.name && !e.rtpSkip; }).map(function (e) {
+      var L = String(e.pair || '').charAt(0).toUpperCase();
+      var dose = [e.sets && e.reps ? e.sets + '×' + e.reps : (e.sets ? e.sets + ' sets' : e.reps || ''), e.distance || '', e.pct ? e.pct + '%' : '', e.load || '', e.tempo ? 'tempo ' + e.tempo : ''].filter(Boolean).join(' · ');
+      return '<div style="display:flex;gap:6px;align-items:baseline;line-height:1.45;">'
+        + '<span style="min-width:22px;font-size:10px;font-weight:800;color:' + (pc[L] || 'var(--text3)') + ';">' + escHtml(e.pair || '') + '</span>'
+        + '<span style="color:#e2e8f0;">' + escHtml(e.name) + '</span>'
+        + (dose ? '<span style="color:var(--text3);margin-left:auto;white-space:nowrap;padding-left:8px;">' + escHtml(dose) + '</span>' : '') + '</div>';
+    }).join('');
+    return '<div style="margin-top:5px;"><div style="font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#a5b4fc;">' + escHtml(b.label || b.blockType || '') + '</div>' + rows + '</div>';
+  }).join('');
+  return '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#0b0f1a;border:1px solid rgba(255,255,255,.06);font-size:11.5px;">' + head
+    + '<div style="font-size:12px;font-weight:700;color:#fff;">' + escHtml(x.day.label || x.day.day || '') + '</div>' + blocks + '</div>';
+}
+
 // ── 🎬 Daily Play page ──────────────────────────────────────────────────────
 function dpOpen(day) {
   var old = document.getElementById('dp-modal'); if (old) old.remove();
@@ -330,7 +355,8 @@ function dpRender() {
     return '<div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;padding:12px;border-radius:12px;background:#121826;border:1px solid ' + (e.ok ? 'rgba(74,222,128,.35)' : 'rgba(255,255,255,.08)') + ';margin-bottom:10px;">'
       + '<div><div style="display:flex;align-items:baseline;gap:8px;"><b style="color:#fff;font-size:14px;">' + escHtml(a) + '</b><span style="font-size:11px;color:var(--text3);">' + escHtml(x ? (x.day.label || x.day.day || '') : 'no session') + '</span>'
       + (e.ok ? '<span style="margin-left:auto;font-size:11px;font-weight:800;color:#4ade80;">✓ Approved</span>' : '<span style="margin-left:auto;font-size:11px;font-weight:800;color:#fbbf24;">Draft — not on his link yet</span>') + '</div>'
-      + '<textarea id="dp-tx-' + escHtml(a.replace(/\W/g, '')) + '" rows="3" style="width:100%;margin-top:6px;box-sizing:border-box;background:#0b0f1a;border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#e2e8f0;font-size:12.5px;line-height:1.5;padding:8px;resize:vertical;">' + escHtml(e.text || '') + '</textarea>'
+      + dpSessionHTML(x)
+      + '<textarea id="dp-tx-' + escHtml(a.replace(/\W/g, '')) + '" rows="3" style="width:100%;margin-top:6px;box-sizing:border-box;background:#0b0f1a;border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#e2e8f0;font-family:inherit;font-size:12.5px;line-height:1.5;padding:8px;resize:vertical;">' + escHtml(e.text || '') + '</textarea>'
       + '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">'
       + '<button onclick="dpApprove(\'' + jsq(a) + '\')" style="padding:5px 12px;border:none;border-radius:6px;background:#16a34a;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">' + (e.ok ? 'Save' : '✓ Approve') + '</button>'
       + (e.ok ? '<button onclick="dpUnapprove(\'' + jsq(a) + '\')" style="padding:5px 10px;border:1px solid rgba(255,255,255,.15);border-radius:6px;background:transparent;color:#cbd5e1;font-size:11.5px;cursor:pointer;">Take off his link</button>' : '')

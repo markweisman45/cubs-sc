@@ -102,10 +102,13 @@ async function savantRoutes(ctx) {
     document.getElementById('dp-tx-PeteCrowArmstrong').value = 'Fliers at 95% today — then snatch grip pulls. Be fast.';
     dpApprove('Pete Crow-Armstrong'); await new Promise(r => setTimeout(r, 1500));
     const e = dpPlan()['Pete Crow-Armstrong'][isoDate(new Date())];
-    return { nav: !!btn, badge, hasDraft: /Draft — not on his link yet/.test(txt), hasVideo: !!document.querySelector('#dp-modal video'), ok: e.ok, edited: e.edited, text: e.text };
+    return { nav: !!btn, badge, hasDraft: /Draft — not on his link yet/.test(txt), hasVideo: !!document.querySelector('#dp-modal video'), ok: e.ok, edited: e.edited, text: e.text,
+      session: /Daily Play Test · Week 1 of 2 · Accumulation/.test(txt) && /Lift 2 · Lower · Max velocity/.test(txt) && /Fliers/.test(txt) && /3×1 · 20yd · 95%/.test(txt) && /Snatch Grip Deadlift/.test(txt) && /3×8/.test(txt) };
   });
+  await L.shot(p, 'daily-play', 'page');
   ok('sidebar 🎬 Daily Play with pending count', ui.nav && +ui.badge >= 1, ui);
   ok('page shows draft + his clip; approve saves the edit', ui.hasDraft && ui.hasVideo && ui.ok && ui.edited && /Be fast/.test(ui.text), ui);
+  ok('page shows that day\'s session: week/phase, day, speed + lift with doses (his rule swaps included)', ui.session, ui);
   pb = JSON.parse(row().pb_state); today = pb.daily.days['2026-12-16'];
   ok('approved goal on his link', today.text === 'Fliers at 95% today — then snatch grip pulls. Be fast.', today);
   const redraft = await p.evaluate(() => { dpEnsure('Pete Crow-Armstrong'); return dpPlan()['Pete Crow-Armstrong'][isoDate(new Date())].text; });
