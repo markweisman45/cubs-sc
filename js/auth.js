@@ -69,9 +69,11 @@ function authBadge() {
   var b = document.getElementById('auth-badge'); if (b) b.remove();
   if (!AUTH.session) return;
   b = document.createElement('div'); b.id = 'auth-badge';
-  b.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:9000;font-size:10px;color:#64748b;background:rgba(2,6,23,.6);border:1px solid rgba(255,255,255,.06);border-radius:6px;padding:3px 7px;';
   b.innerHTML = '🔒 ' + (AUTH.session.user && AUTH.session.user.email ? AUTH.session.user.email.replace(/(.{2}).*(@.*)/, '$1…$2') : 'signed in') + ' · <a href="#" style="color:#93c5fd;" onclick="authSignOut();return false;">Sign out</a>';
-  document.body.appendChild(b);
+  // In the sidebar's own footer (it scrolls with the sidebar) — fixed on top of the window it covered Data Check on short / narrow screens
+  var sb = document.querySelector('.sidebar');
+  if (sb) { b.style.cssText = 'margin:6px 12px 10px;font-size:10px;color:#64748b;flex-shrink:0;'; sb.appendChild(b); }
+  else { b.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:9000;font-size:10px;color:#64748b;background:rgba(2,6,23,.6);border:1px solid rgba(255,255,255,.06);border-radius:6px;padding:3px 7px;'; document.body.appendChild(b); }
 }
 async function authSignOut() { if (!confirm('Sign out of the dashboard on this device?')) return; await authDb().auth.signOut(); try { sessionStorage.removeItem('auth_skip'); } catch (e) {} location.reload(); }
 

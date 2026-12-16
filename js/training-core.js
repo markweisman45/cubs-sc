@@ -115,26 +115,58 @@ var TC = (function () {
   // ── Strength: estimated 1RM from logged sets ──
   function epley(w, r) { w = num(w); r = num(r); if (!(w > 0) || !(r > 0) || r > 12) return null; return r === 1 ? w : w * (1 + r / 30); }
   function liftId(ex) { return ex.liftKey || ex.name; }
-  // Best e1RM per lift per session, oldest → newest
+  // Cue corrections: a library cue that was wrong for the exercise, fixed wherever athletes see it (saved
+  // programs keep their text). Key = exercise name → { wrong cue (lower-case) → right cue }.
+  var CUE_FIX = {
+    'pails / rails hip er/ir phase 1': { 'drive the floor away as you breathe out': 'PAILs: press into the floor and build to ~50% effort for 10 sec. RAILs: actively pull deeper into the range for 10 sec. Pelvis stays still.' },
+    'pails / rails hip er/ir phase 2': { 'push the floor away as you breathe out': 'PAILs: press into the floor and build to ~50% effort for 10 sec. RAILs: actively pull deeper into the range for 10 sec. Pelvis stays still.' }
+  };
+  function cueFor(ex) {
+    var n = String((ex && ex.notes) || ''), f = CUE_FIX[String((ex && ex.name) || '').toLowerCase()];
+    return f && f[n.trim().toLowerCase()] ? f[n.trim().toLowerCase()] : n;
+  }
+  // Real strength lifts only — a "1RM" for a throw, jump, isometric, band / rehab drill means nothing
+  var NOT_1RM = /throw|toss|slam|chop|jump|hop|bound|plyo|\biso\b|isometric|overcoming|yielding|plank|rotation|\bER\b|\bIR\b|band|carry|pulse|pails|rails|stretch|mobility|sled|calf|tib|razor|nordic|copenhagen|dead ?bug|bird ?dog|pallof|crawl|march|skip|sprint|\brun\b|bw\b|bodyweight/i;
+  function isStrengthLift(ex, block) {
+    if (!ex || !ex.name || ex.type === 'speed' || NOT_1RM.test(ex.name)) return false;
+    if (block && /^(speed|prep|mobility|esd|session-header)$/.test(block.blockType || '')) return false;
+    return pctOf(ex) !== null || !!ex.liftKey;
+  }
+  function isDeloadWeek(wk) { return !!(wk && (wk.isDeload === true || wk.isDeload === 'true' || /deload/i.test(String(wk.label || '') + ' ' + String(wk.name || '')))); }
+  // Weight the program asked for on this set (lbs), if it can be known
+  function prescribedLbs(ex) {
+    var pct = pctOf(ex), base = num(ex.base1RM);
+    if (pct !== null && base) return mround(pct / 100 * base, 5);
+    if (num(ex.calcWeight)) return num(ex.calcWeight);
+    var fixed = String(ex.load || '').match(/^(\d+(?:\.\d+)?)\s*(lb|lbs)?$/i);
+    return fixed ? parseFloat(fixed[1]) : null;
+  }
+  // Best e1RM per lift per session, oldest → newest. Each session says whether it can tell us anything
+  // about his 1RM (Mark, Dec 16): never a deload week, and only when he lifted ≥10% off the prescribed
+  // weight — at the prescribed weight he did what was written ("on purpose"), so the 1RM stands.
   function liftSessions(pb, log) {
     var out = {};
     (pb.weekData || []).forEach(function (wk, wi) {
+      var deload = isDeloadWeek(wk);
       (wk.days || []).forEach(function (day, di) {
         (day.blocks || []).forEach(function (b, bi) {
           if (b.blockType === 'session-header') return;
           namedExs(b).forEach(function (ex, ei) {
-            if (pctOf(ex) === null && !ex.liftKey) return;
-            var best = null, sets = [];
+            if (!isStrengthLift(ex, b)) return;
+            var best = null, bestW = null, sets = [];
             for (var s = 0; s < setCount(ex); s++) {
               var e = log[lk(wi, di, bi, ei, s)];
-              if (!e || !e.done) continue;
+              if (!e || !e.done || e.auto) continue;   // auto-filled sets = the prescription, not what he did
               var v = epley(e.weight, e.actual_reps);
               sets.push({ w: num(e.weight), r: num(e.actual_reps), target: targetReps(ex, s) });
-              if (v && (!best || v > best)) best = v;
+              if (v && (!best || v > best)) { best = v; bestW = num(e.weight); }
             }
             if (!best) return;
+            var presc = prescribedLbs(ex), off = presc && bestW ? (bestW - presc) / presc : null;
             var id = liftId(ex);
-            (out[id] = out[id] || []).push({ wi: wi, di: di, e1rm: best, name: ex.name, base: num(ex.base1RM), sets: sets });
+            (out[id] = out[id] || []).push({ wi: wi, di: di, e1rm: best, name: ex.name, base: num(ex.base1RM), sets: sets,
+              deload: deload, presc: presc, lifted: bestW, off: off,
+              informative: !deload && (presc ? Math.abs(off) >= 0.10 : true) });
           });
         });
       });
@@ -142,19 +174,18 @@ var TC = (function () {
     return out;
   }
   function beforeDay(a, wi, di) { return a.wi < wi || (a.wi === wi && a.di < di); }
-  // Working 1RM for a lift as of a given day: latest logged session before it
-  // (avg with the one before, to smooth a single great/bad day). With a tested
-  // 1RM, stays within 92–110% of it; without one, logs alone set it.
+  // Working 1RM for a lift as of a given day. With a tested 1RM on file, that IS the working 1RM —
+  // loads never drift lift to lift on their own; a change comes only when Mark saves a new 1RM (Inbox
+  // suggests one when he lifted well off the prescription outside a deload). Without a tested 1RM,
+  // the latest informative logged sessions set it (avg of the last two).
   function working1RM(pb, log, ex, wi, di, sessionsCache) {
-    var sess = (sessionsCache || liftSessions(pb, log))[liftId(ex)] || [];
-    var prior = sess.filter(function (s) { return beforeDay(s, wi, di); });
     var base = num(ex.base1RM);
-    if (ex.loadBase === 'bw') return base ? { oneRM: base, base: base, source: 'test' } : null;   // % of body weight: don't drift with logs
-    if (!prior.length) return base ? { oneRM: base, base: base, source: 'test' } : null;
+    if (base) return { oneRM: base, base: base, source: 'test' };
+    var sess = (sessionsCache || liftSessions(pb, log))[liftId(ex)] || [];
+    var prior = sess.filter(function (s) { return beforeDay(s, wi, di) && s.informative; });
+    if (!prior.length) return null;
     var last = prior.slice(-2).map(function (s) { return s.e1rm; });
-    var est = last.reduce(function (a, v) { return a + v; }, 0) / last.length;
-    if (base) est = Math.min(Math.max(est, base * 0.92), base * 1.10);
-    return { oneRM: est, base: base, source: 'log', sessions: prior.length };
+    return { oneRM: last.reduce(function (a, v) { return a + v; }, 0) / last.length, base: null, source: 'log', sessions: prior.length };
   }
   // Target lbs for an exercise on a day (before readiness adjustment)
   function autoLoad(pb, log, ex, wi, di, sessionsCache) {
@@ -408,7 +439,7 @@ var TC = (function () {
     DAYS: DAYS, num: num, lk: lk, namedExs: namedExs, localISO: localISO, parseISO: parseISO, mround: mround,
     pctOf: pctOf, targetReps: targetReps, setCount: setCount, repDistanceFt: repDistanceFt, repsPerSet: repsPerSet,
     isRunEx: isRunEx, isHighEffort: isHighEffort, dayDate: dayDate, dayHasWork: dayHasWork,
-    epley: epley, liftId: liftId, liftSessions: liftSessions, working1RM: working1RM, autoLoad: autoLoad, sessionMisses: sessionMisses,
+    cueFor: cueFor, epley: epley, liftId: liftId, liftSessions: liftSessions, isStrengthLift: isStrengthLift, isDeloadWeek: isDeloadWeek, prescribedLbs: prescribedLbs, working1RM: working1RM, autoLoad: autoLoad, sessionMisses: sessionMisses,
     readiness: readiness, readinessAdjust: readinessAdjust, bestJump: bestJump,
     dayLoad: dayLoad, plannedDayLoad: plannedDayLoad,
     newUid: newUid, ensureUids: ensureUids, buildRemap: buildRemap, applyRemap: applyRemap, upgradeLog: upgradeLog, rxText: rxText,

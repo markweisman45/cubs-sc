@@ -82,6 +82,8 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   await ap.evaluate(() => { document.querySelector('.blk-done').click(); quickAll(); setRPE(7); document.getElementById('f-min').value = '40'; F.pain = false; saveFinish(); }); await wait(2000);
   const after = JSON.stringify((db.T.athlete_programs.find(r => r.id === nicoRow.id) || {}).completion_log || {});
   ok('preview taps never save', before === after);
+  { let L0 = (db.T.athlete_programs.find(r => r.id === nicoRow.id) || {}).completion_log || {}; if (typeof L0 === 'string') L0 = JSON.parse(L0);
+    ok('his link marks "opened" once a day (not from the coach preview)', Object.keys(L0).filter(k => /^open:2026-12-16$/.test(k)).length === 1 && L0['open:2026-12-16'].t > 0, Object.keys(L0).filter(k => /^open:/.test(k))); }
 
   // E. End-of-day auto-log: the nightly job wrote day:0-3 (auto, autoFill) after he checked one set Thu
   {
@@ -140,6 +142,22 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   ok('load % hidden with < 2 logs in either week', rv.nicoChg === null, rv);
   ok('a checked set without Finish = "started, not finished", not a log', rv.b2.inProg && rv.b2.fin === 0 && rv.b2.never, rv.b2);
   ok('auto-filled or un-checked sets are not "started, not finished"', rv.autoNotStarted, rv);
+  // Dec 16 review: pain handled → not red; Sent to AT; opened today; missed sessions summarised per week; no 1RM items from sessions done as written
+  const rv2 = await p.evaluate(async () => {
+    const before = tvRow('Nico Hoerner'), item = inboxItems().find(i => i.type === 'pain' && i.athlete === 'Nico Hoerner');
+    try { navigator.clipboard.writeText = async () => {}; } catch (e) {}
+    await phSend(item.id);
+    const after = tvRow('Nico Hoerner');
+    const busch = inboxItems().filter(i => i.athlete === 'Michael Busch' && i.type === 'missed');
+    const nicoStr = inboxItems().filter(i => i.athlete === 'Nico Hoerner' && i.type === 'strength');
+    renderTeamView(); const cell = [...document.querySelectorAll('#page-team tbody tr')].find(t => t.textContent.indexOf('Nico Hoerner') >= 0).innerText;
+    return { before: before.lvl, after: after.lvl, why: after.why.join(' | '), handoff: !!phStore()[item.id], done: !!INBOX_DONE[item.id], btn: phButton(item),
+      buschMissed: busch.map(i => i.title), nicoStr: nicoStr.map(i => i.title), opened: /opened today/.test(cell), cell: cell.slice(0, 300) };
+  });
+  ok('pain: red until handled → 🩺 Sent to AT marks it handled, AT notified shown', rv2.before === 'red' && rv2.after !== 'red' && /🩺 AT notified/.test(rv2.why) && rv2.handoff && rv2.done && /AT notified/.test(rv2.btn), rv2);
+  ok('Team shows 👀 opened today', rv2.opened, rv2.cell);
+  ok('missed sessions: one item per program week, not per session', rv2.buschMissed.length >= 1 && rv2.buschMissed.every(t => /^⏸ Missed \d+ sessions? — Week \d$/.test(t)) && rv2.buschMissed.length <= 3, rv2.buschMissed);
+  ok('no 1RM suggestions from sessions done as written', rv2.nicoStr.length === 0, rv2.nicoStr);
   ok('program name drops the athlete\'s own name', /^Team Test\b/.test(rv.nameCell) && !/Nico/.test(rv.nameCell), rv.nameCell);
   ok('own trainer: out of "No program", counted on the tile', rv.extOk && /1 with own trainer/.test(rv.extChip || ''), rv);
   const filt = await p.evaluate(() => { tvSetFilter('pain'); const n = document.querySelectorAll('#page-team tbody tr').length; tvSetFilter('pain'); return n; });

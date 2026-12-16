@@ -92,6 +92,7 @@
 .mw-pick-btn .player-avatar{ background:var(--mw-accent-soft); color:var(--mw-accent-2); border:1px solid var(--mw-accent-line); width:32px; height:32px; font-family:'Bebas Neue',sans-serif; font-size:15px; letter-spacing:.5px; }
 .mw-pick-name{ font-family:'Bebas Neue',sans-serif; font-size:19px; letter-spacing:.6px; line-height:1; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .mw-pick-sub{ font-size:10px; color:var(--text3); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media (max-width:1100px){ .mw-pick-name{ white-space:normal; font-size:17px; line-height:1.05; } .mw-pick-sub{ white-space:normal; } }   /* narrow window: wrap, don't cut the name off */
 .mw-pick-panel{ position:fixed; z-index:8000; width:300px; max-height:70vh; display:none; flex-direction:column; background:#12151c; border:1px solid rgba(255,255,255,.1); border-radius:12px; box-shadow:0 18px 50px rgba(0,0,0,.55); overflow:hidden; }
 .mw-pick-panel.open{ display:flex; }
 .mw-pick-search{ display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--border); color:var(--text3); }

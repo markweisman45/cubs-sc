@@ -180,3 +180,43 @@ test('Comparable speed runs: GB to 1st, XBH, steals, 1st→3rd only', () => {
   assert.ok(!sci.sciComparableRun({ pos: 'Batter', context: 'LD 1B' }));
   assert.ok(!sci.sciComparableRun({ pos: 'Runner 2B', context: 'Did not advance' }));
 });
+
+// Mark, Dec 16: a 1RM never changes lift to lift on its own; a deload or a session at the prescribed
+// weight says nothing about it. Only a real strength lift, outside a deload, lifted ≥10% off the prescription.
+test('1RM rules: tested 1RM holds; deload / on-prescription sessions are not informative', () => {
+  const ex = { name: 'DB Bench Press', liftKey: 'DB Bench Press', load: '70%', sets: '3', reps: '7', base1RM: '110' };
+  const day = (e) => ({ day: 'Wed', blocks: [{ blockType: 'lift', exercises: [e] }] });
+  const pb = { weekData: [
+    { days: [day(ex)] },                                                        // W1: did it as written (75 × 7)
+    { isDeload: true, days: [day(Object.assign({}, ex, { load: '49%', reps: '8' }))] },   // W2 deload: 50 × 8 (Rea's real case)
+    { days: [day(Object.assign({}, ex, { load: '75%', reps: '5' }))] },             // W3: went much heavier: 105 × 5 vs 85 prescribed
+    { days: [day(ex)] }
+  ] };
+  const log = {
+    '0-0-0-0-0': { done: true, weight: '75', actual_reps: '7' }, '0-0-0-0-1': { done: true, weight: '75', actual_reps: '7' },
+    '1-0-0-0-0': { done: true, weight: '50', actual_reps: '8' },
+    '2-0-0-0-0': { done: true, weight: '105', actual_reps: '5' }
+  };
+  const ss = tc.liftSessions(pb, log)['DB Bench Press'];
+  assert.strictEqual(ss.length, 3);
+  assert.strictEqual(JSON.stringify(ss.map(s => s.informative)), '[false,false,true]', 'as written → no; deload → no; 105 vs 85 (+24%) → yes');
+  assert.strictEqual(ss[1].deload, true);
+  assert.strictEqual(ss[2].presc, 85);
+  // loads stay on the tested 1RM whatever he logged
+  const w = tc.working1RM(pb, log, pb.weekData[3].days[0].blocks[0].exercises[0], 3, 0);
+  assert.strictEqual(w.oneRM, 110); assert.strictEqual(w.source, 'test');
+  assert.strictEqual(tc.autoLoad(pb, log, pb.weekData[3].days[0].blocks[0].exercises[0], 3, 0).lbs, 75, '70% of 110 → 75');
+});
+
+test('1RM rules: only real strength lifts; auto-filled sets ignored', () => {
+  ['Approach MB Soccer Toss', 'Trap Bar Counter Movement Jump', 'Dumbbell Elbow on Knee External Rotation', 'Overcoming Bench Press (pins)', 'Nordic Curl', 'Band Bench Press']
+    .forEach(n => assert.strictEqual(tc.isStrengthLift({ name: n, load: '70%' }, { blockType: 'lift' }), false, n));
+  ['Back Squat', 'Trap Bar Deadlift', 'DB Bench Press', 'Neutral-grip Pulldown'].forEach(n => assert.strictEqual(tc.isStrengthLift({ name: n, load: '70%' }, { blockType: 'lift' }), true, n));
+  const pb = { weekData: [{ days: [{ day: 'Mon', blocks: [{ blockType: 'lift', exercises: [{ name: 'Back Squat', load: '70%', sets: '2', reps: '5', base1RM: '300' }] }] }] }] };
+  assert.strictEqual(tc.liftSessions(pb, { '0-0-0-0-0': { done: true, auto: true, weight: '210', actual_reps: '5' } })['Back Squat'], undefined, 'auto-filled = the prescription, not what he did');
+});
+
+test('Cue corrections: PAILs/RAILs no longer shows the generic breathing cue', () => {
+  assert.match(tc.cueFor({ name: 'PAILs / RAILs Hip ER/IR Phase 2', notes: 'Push the floor away as you breathe out' }), /^PAILs: press into the floor/);
+  assert.strictEqual(tc.cueFor({ name: 'Back Squat', notes: 'Push the floor away as you breathe out' }), 'Push the floor away as you breathe out', 'other exercises keep their cue');
+});
