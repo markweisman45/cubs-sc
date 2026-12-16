@@ -918,6 +918,10 @@ function inboxItemsCore() {
         if (v.pain) push('pain', k, 1, v.date, '🚩 Pain ' + (v.pain.level ? v.pain.level + '/10 ' : '') + '— ' + (v.pain.areas || []).join(', '), lbl + (v.pain.note ? ' · "' + v.pain.note + '"' : ''));
         if (v.note) push('note', k + ':note', 4, v.date, '💬 Session note', lbl + ' · "' + v.note + '"');
       }
+      if (k.indexOf('msg:') === 0 && v.text) {   // "✉️ Message coach" from his link — anytime, not tied to a session
+        var mc = { pain: '🩹 Something hurts', schedule: '📅 Schedule', load: '🏋️ Weights / session', other: '✉️ Message' }[v.cat] || '✉️ Message';
+        push('msg', k, v.cat === 'pain' ? 1 : 2, v.date, mc, '"' + v.text + '"');
+      }
       if (k.indexOf('ready:') === 0 && v.level === 'red') push('ready', k, 2, v.date, '🔴 Low readiness check-in', (v.why || []).join(' · ') + ' — session was auto-trimmed');
       if (k.indexOf('n:') === 0 && v.text) {
         var p = k.slice(2).split('-').map(Number);
@@ -993,7 +997,7 @@ function renderInboxCore() {
   var el = document.getElementById('inbox-body'); if (!el) return;
   var all = inboxItems();
   var list = all.filter(function (i) { return INBOX_FILTER === 'all' ? true : INBOX_FILTER === 'done' ? INBOX_DONE[i.id] : !INBOX_DONE[i.id]; });
-  var colors = { pain: '#f87171', ready: '#f87171', missed: '#fbbf24', reps: '#fbbf24', strength: '#60a5fa', note: '#cbd5e1', speed: '#f59e0b', block: '#f59e0b', test: '#4ade80', ramp: '#f59e0b' };
+  var colors = { msg: '#a5b4fc', pain: '#f87171', ready: '#f87171', missed: '#fbbf24', reps: '#fbbf24', strength: '#60a5fa', note: '#cbd5e1', speed: '#f59e0b', block: '#f59e0b', test: '#4ade80', ramp: '#f59e0b' };
   document.getElementById('inbox-counts').textContent = all.filter(function (i) { return !INBOX_DONE[i.id]; }).length + ' open · ' + PROGRAM_ROWS.length + ' programs';
   el.innerHTML = list.length ? list.map(function (i) {
     return '<div class="card" style="padding:12px 14px;margin-bottom:8px;border-left:3px solid ' + colors[i.type] + ';' + (INBOX_DONE[i.id] ? 'opacity:.55;' : '') + '">'
@@ -1025,6 +1029,7 @@ function inboxAccept1RM(id) {
   if (!confirm('Save ' + i.lift + ' 1RM = ' + i.est + ' lbs for ' + i.athlete + '?')) return;
   ATHLETE_1RM[i.athlete] = ATHLETE_1RM[i.athlete] || {};
   ATHLETE_1RM[i.athlete][i.lift] = i.est;
+  if (typeof dtRmMark === 'function') dtRmMark(i.athlete, i.lift, 'est');   // from a lift, not a test
   if (typeof persist1RM === 'function') persist1RM();
   INBOX_DONE[id] = Date.now(); saveInboxDone(); renderInbox();
   showStatus('✅ ' + i.athlete + ' · ' + i.lift + ' 1RM saved as ' + i.est + ' lbs');

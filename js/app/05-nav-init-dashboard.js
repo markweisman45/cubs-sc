@@ -6,7 +6,7 @@
 var currentDashTab = "review";   // Year in Review is the player landing tab
 
 // Home = the Team view (the old tile menu is gone; the sidebar has every page)
-function showLandingScreen() { enterApp('team'); }
+function showLandingScreen() { enterApp(document.getElementById('nav-today') ? 'today' : 'team'); }
 
 var PLAN_SUBS = ['program', 'programs', 'calendar', 'timeline'];
 function enterApp(page) {
@@ -562,7 +562,7 @@ function loadWellness() {
 
 
 
-let currentPlayer = "Nico Hoerner";let currentPage = "team";
+let currentPlayer = "Nico Hoerner";let currentPage = "today";
 let charts = {};
 
 // ══════════════════════════════════════════════

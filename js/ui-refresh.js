@@ -42,6 +42,7 @@
     pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
     jump: '<path d="M12 21V8M7 13l5-5 5 5"/><path d="M5 3h14"/>',
     flag: '<path d="M4 22V4a1 1 0 0 1 1-1h12l-2 4 2 4H5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     play: '<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>',
     book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'
   };
@@ -72,6 +73,8 @@
 .nav-btn .mw-i{ opacity:.75; }
 .nav-btn.active{ background:var(--mw-accent-soft) !important; color:#fff !important; box-shadow:inset 2px 0 0 var(--mw-accent); }
 .nav-btn.active .mw-i{ color:var(--mw-accent); opacity:1; }
+.mw-nav-more > summary::-webkit-details-marker{ display:none; }
+.mw-nav-more[open] > summary{ color:var(--text2); }
 .mw-backup{ margin:auto 12px 0; border-top:1px solid var(--border); padding-top:10px; }
 .mw-backup summary{ list-style:none; cursor:pointer; padding:6px 10px; border-radius:8px; display:flex; flex-direction:column; gap:2px; }
 .mw-backup summary::-webkit-details-marker{ display:none; }

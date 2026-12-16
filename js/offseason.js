@@ -99,7 +99,7 @@ function ofStats(athlete) {
     var v = log[k]; if (!v) return;
     // activity = something HE did: a check-in, a finished day, or a set he checked (not unchecked edits, not sets the end-of-day auto-log filled)
     var isSet = /^\d+-\d+-\d+-\d+-\d+$/.test(k);
-    if (v.t && v.t > lastT && k.indexOf('open:') !== 0 && !(isSet && (!v.done || v.auto))) lastT = v.t;   // opening the link isn't training
+    if (v.t && v.t > lastT && k.indexOf('open:') !== 0 && k.indexOf('msg:') !== 0 && !(isSet && (!v.done || v.auto))) lastT = v.t;   // opening the link isn't training
     if (k.indexOf('day:') === 0 && v.done) { var dt = v.t || (v.date ? ofParse(v.date).getTime() : 0); if (dt > lastDone) lastDone = dt; }
     if (k.indexOf('day:') === 0 && v.pain && (v.date || '') >= since) pain++;
     if (k.indexOf('ready:') === 0 && !v.skipped && (!ready || (v.t || 0) > (ready.t || 0))) ready = v;

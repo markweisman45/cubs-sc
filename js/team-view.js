@@ -48,6 +48,19 @@ function tvSrpeByDay(name) {
   });
   return by;
 }
+// Finished sessions with NO session load (auto-logged or no RPE / minutes) — this week (0) and last week (1)
+function tvNoRpe(name) {
+  var t = tvISO(), out = [0, 0];
+  (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) {
+    if (r.athlete !== name) return;
+    Object.keys(r.log || {}).forEach(function (k) {
+      var d = r.log[k]; if (k.indexOf('day:') !== 0 || !d || !d.done || !d.date) return;
+      if (parseFloat(d.rpe) > 0 && parseFloat(d.min) > 0) return;
+      var ago = tvDays(d.date, t); if (ago >= 0 && ago < 7) out[0]++; else if (ago >= 7 && ago < 14) out[1]++;
+    });
+  });
+  return out;
+}
 // Latest pain report in the last 14 days (program logs + ramp logs)
 function tvPain(name) {
   var since = tvAdd(tvISO(), -14), best = null;
@@ -144,7 +157,9 @@ function tvRow(name) {
   var ending = !!(st && !st.queued && st.daysLeft >= 0 && st.daysLeft <= 7);
   var ended = !!(st && st.daysLeft < 0);
   // % change only when both weeks have at least 2 logged sessions — one or two logs is noise
-  var loadChg = w0 > 0 && w1 > 0 && n0 >= 2 && n1 >= 2 ? (w0 - w1) / w1 : null;
+  // …and only when every finished session in both weeks has RPE × minutes — otherwise the total is partial
+  var noRpe = tvNoRpe(name), partial = !!(noRpe[0] || noRpe[1]);
+  var loadChg = w0 > 0 && w1 > 0 && n0 >= 2 && n1 >= 2 && !partial ? (w0 - w1) / w1 : null;
   var external = !st && !!tvExternal()[name];
   var jumpStale = !jump || tvDays(jump.date, t) > 30;
   var ramp = null;
@@ -184,7 +199,7 @@ function tvRow(name) {
   }
   return { name: name, grp: tvGroupOf(name), st: st, live: live, started: started, w0: Math.round(w0), w1: Math.round(w1), n0: n0, n1: n1, loadChg: loadChg, pain: pain, jump: jump, jumpStale: jumpStale,
     notLogging: notLogging, never: never, inProgress: inProgress, fin: fin, logAgo: logAgo, actAgo: actAgo, gap: gap, external: external,
-    ending: ending, ended: ended, ramp: ramp, as: as, lvl: lvl, why: why };
+    ending: ending, ended: ended, ramp: ramp, noRpe: noRpe, partial: partial, as: as, lvl: lvl, why: why };
 }
 
 var TV_ORDER = { red: 0, amber: 1, watch: 2, green: 3, none: 4 };
@@ -289,7 +304,9 @@ function renderTeamView(keepFocus) {
     var load = !r.w0 && r.w1 ? '<span style="color:var(--text3);">none</span><div style="font-size:10px;color:var(--text3);">prev ' + r.w1.toLocaleString() + '</div>'
       : r.w0 || r.w1 ? '<b style="color:#fff;">' + r.w0.toLocaleString() + '</b>'
       + (r.loadChg != null ? ' <span style="font-size:10px;font-weight:700;color:' + (Math.abs(r.loadChg) > 0.2 ? '#f59e0b' : 'var(--text3)') + ';">' + (r.loadChg > 0 ? '+' : '') + Math.round(r.loadChg * 100) + '%</span>' : '')
-      + '<div style="font-size:10px;color:var(--text3);">prev ' + r.w1.toLocaleString() + (r.loadChg == null && r.w1 && (r.n0 < 2 || r.n1 < 2) ? ' · too few logs for %' : '') + '</div>' : dim;
+      + '<div style="font-size:10px;color:var(--text3);">prev ' + r.w1.toLocaleString() + (r.loadChg == null && r.w1 && !r.partial && (r.n0 < 2 || r.n1 < 2) ? ' · too few logs for %' : '') + '</div>' : dim;
+    // Data trust: sessions done without RPE × minutes add no load, so the total reads low
+    if (r.partial) load = (load === dim ? '' : load) + '<div style="font-size:10px;color:#d6c26b;" title="Finished sessions with no RPE × minutes (auto-logged as written, or he skipped it) add 0 AU, so this total is low and % change is hidden. This week ' + r.noRpe[0] + ' · last week ' + r.noRpe[1] + '.">⚠ partial · ' + (r.noRpe[0] + r.noRpe[1]) + ' w/o RPE</div>';
     // Change vs HIS 90-day norm leads; coloured only beyond his noise band (max of typical error, SWC)
     var chg = function (vs, band, defBand) {
       if (vs == null) return '';
@@ -355,7 +372,7 @@ Hooks.on('season:toggled', function () { if (typeof currentPage !== 'undefined' 
 Hooks.on('data:loaded', function () { if (typeof currentPage !== 'undefined' && currentPage === 'team') renderTeamView(); }, 'team view · cloud data');
 // Open on the Team view
 (function () {
-  function start() { if (typeof currentPage === 'undefined' || currentPage === 'team') { try { enterApp('team'); } catch (e) { console.error('[team view]', e); } } }
+  function start() { if (typeof currentPage === 'undefined' || currentPage === 'team' || currentPage === 'today') { try { enterApp(document.getElementById('nav-today') ? 'today' : 'team'); } catch (e) { console.error('[team view]', e); } } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 0); }); else setTimeout(start, 0);
   setTimeout(function () { if (typeof currentPage !== 'undefined' && currentPage === 'team') renderTeamView(); }, 4000);   // ramp logs land a few seconds in
 })();
