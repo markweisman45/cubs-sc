@@ -97,7 +97,9 @@ function ofStats(athlete) {
   var lastT = 0, lastDone = 0, pain = 0, ready = null;
   Object.keys(log).forEach(function (k) {
     var v = log[k]; if (!v) return;
-    if (v.t && v.t > lastT) lastT = v.t;
+    // activity = something HE did: a check-in, a finished day, or a set he checked (not unchecked edits, not sets the end-of-day auto-log filled)
+    var isSet = /^\d+-\d+-\d+-\d+-\d+$/.test(k);
+    if (v.t && v.t > lastT && !(isSet && (!v.done || v.auto))) lastT = v.t;
     if (k.indexOf('day:') === 0 && v.done) { var dt = v.t || (v.date ? ofParse(v.date).getTime() : 0); if (dt > lastDone) lastDone = dt; }
     if (k.indexOf('day:') === 0 && v.pain && (v.date || '') >= since) pain++;
     if (k.indexOf('ready:') === 0 && !v.skipped && (!ready || (v.t || 0) > (ready.t || 0))) ready = v;
