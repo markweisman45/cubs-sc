@@ -905,6 +905,7 @@ function renderHeroCore(){
     + '<span class="chip">' + doneDays + ' / ' + totalDays + ' sessions done</span></div>'
     + (d.note ? '<div class="coach-note"><b>Coach:</b> ' + esc(d.note) + '</div>' : '')
     + coachMsgsHTML()
+    + askCoachHTML()
     + nextUpHTML()
     + changeBannerHTML()
     + '</div>';
@@ -1078,6 +1079,29 @@ function saveReady(){
   LOG['ready:' + S.week + '-' + S.day] = { sleep: RQ.sleep, sore: RQ.sore, energy: RQ.energy, jump: RQ.jump || null, level: res.level, points: res.points, why: res.why, date: localISO(), t: Date.now() };
   RQ = null; SESS = null; saveLog(); renderSession();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+// ── ✉️ Message coach — anytime, not tied to a session (pain, schedule, weights, anything) ──
+// Saved as LOG['msg:<ms>'] = { cat, text, date, t } → the coach's Inbox (and Today). His reply comes back in "From Coach".
+var ASK = null;   // null = closed · { cat, text, sent }
+var ASK_CATS = [['pain', '🩹 Something hurts'], ['schedule', '📅 Schedule'], ['load', '🏋️ Weights / session'], ['other', '💬 Other']];
+function askCoachHTML(){
+  if (!ASK) return '<div style="margin-top:10px;"><button class="link" onclick="ASK={cat:null,text:\'\'};renderHero();" style="font-size:13px;font-weight:700;">✉️ Message coach</button></div>';
+  if (ASK.sent) return '<div class="coach-note" style="margin-top:10px;border-color:rgba(74,222,128,0.3);background:rgba(74,222,128,0.07);color:#bbf7d0;"><b>Sent ✓</b> Your coach will see it' + (ASK.cat === 'pain' ? '. If it\'s sharp, swelling or getting worse, tell the trainer today too.' : '.') + ' <button class="link" onclick="ASK=null;renderHero();">OK</button></div>';
+  return '<div class="ready-card" style="margin:10px 0 0;"><div class="rc-t">Message coach <span>he sees it in his inbox</span></div>'
+    + '<div class="opts" style="margin-top:10px;">' + ASK_CATS.map(function(c){ return '<button class="opt' + (ASK.cat === c[0] ? ' on' : '') + '" onclick="ASK.cat=\'' + c[0] + '\';renderHero();">' + c[1] + '</button>'; }).join('') + '</div>'
+    + '<textarea id="ask-text" oninput="ASK.text=this.value" placeholder="' + ({ pain: 'Where, how bad, when it started…', schedule: 'e.g. Can\'t train Tuesday — traveling', load: 'e.g. Bench felt too light at 85', other: 'Anything your coach should know' })[ASK.cat || 'other'] + '" style="width:100%;min-height:70px;margin-top:10px;border-radius:12px;border:1px solid var(--border2);background:var(--surface2);color:#fff;font-size:14px;padding:10px;">' + esc(ASK.text || '') + '</textarea>'
+    + '<div class="actions" style="margin-top:10px;"><button class="btn-ghost" onclick="ASK=null;renderHero();">Cancel</button><button class="btn-main" onclick="askSend()">Send</button></div></div>';
+}
+function askSend(){
+  var el = document.getElementById('ask-text'); if (el) ASK.text = el.value;
+  var text = String(ASK.text || '').trim();
+  if (!ASK.cat) { alert('Pick what it\'s about.'); return; }
+  if (!text) { alert('Write a short message.'); return; }
+  if (PREVIEW) { alert('Coach preview — nothing is sent.'); ASK = null; renderHero(); return; }
+  var t = Date.now();
+  LOG['msg:' + t] = { cat: ASK.cat, text: text.slice(0, 600), date: localISO(), t: t };
+  saveLog();
+  ASK = { cat: ASK.cat, sent: true }; renderHero();
 }
 // ── Messages from the coach ──
 // Home-page "From Coach" card: every message and inbox reply, newest first, NEW until he's seen it

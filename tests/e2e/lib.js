@@ -98,6 +98,7 @@ function makeDB(seed) {
       if (ex) { ex.log = a.log; ex.updated_at = now; } else rows.push({ athlete: who, day: a.day, log: a.log, updated_at: now });
       return JSON.stringify({ data: { updated_at: now }, error: null });
     }
+    if (name === 'coach_health') return JSON.stringify({ data: api.health || { autolog: { at: new Date(Date.now() - 9 * 36e5).toISOString(), status: 'succeeded' }, backup: { at: new Date(Date.now() - 3 * 864e5).toISOString(), n: 2 }, db_mb: 27 }, error: null });
     return JSON.stringify({ data: null, error: { code: 'PGRST202', message: 'function not found' } });
   }
   return { T, run, log, api };

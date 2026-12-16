@@ -14,14 +14,16 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   p.on('dialog', d => d.accept());
   await L.boot(p, base, 3500);
 
-  // A. Home is the Team view; Daily Brief hidden off-season
+  // A. Home is ☀️ Today; Team is one click away; Daily Brief hidden off-season
+  ok('home = Today', await p.evaluate(() => currentPage === 'today' && document.getElementById('page-today').classList.contains('active') && /Today/.test((document.querySelector('.nav-btn.active') || {}).textContent)));
+  await p.evaluate(() => enterApp('team')); await wait(400);
   const home = await p.evaluate(() => ({
     page: currentPage, teamShown: document.getElementById('page-team').classList.contains('active'),
     dashHidden: !document.getElementById('page-dashboard').classList.contains('active'),
     activeNav: (document.querySelector('.nav-btn.active') || {}).textContent, briefVisible: (() => { const b = document.querySelector('.nav-btn[onclick*="\'brief\'"]'); return b && getComputedStyle(b).display !== 'none'; })(),
     landing: !!document.getElementById('landing-screen'), rows: document.querySelectorAll('#page-team tbody tr').length
   }));
-  ok('home = Team view', home.page === 'team' && home.teamShown && home.dashHidden && /Team/.test(home.activeNav) && !home.landing && home.rows > 3, home);
+  ok('Team view one click away', home.page === 'team' && home.teamShown && home.dashHidden && /Team/.test(home.activeNav) && !home.landing && home.rows > 3, home);
   ok('Daily Brief hidden off-season', home.briefVisible === false, home);
   const redirect = await p.evaluate(() => { switchTab('brief', document.querySelector('.nav-btn[onclick*="\'brief\'"]')); return currentPage; });
   ok('Daily Brief link goes to Team off-season', redirect === 'team', redirect);
@@ -193,7 +195,7 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   ok('in-season: Daily Brief + ACWR column; back off-season leaves Brief', ins.vis && ins.hasAcwr && ins.pg === 'brief' && ins.back === 'team', ins);
   // Old landing callers still work
   const logo = await p.evaluate(() => { showLandingScreen(); return currentPage; });
-  ok('logo / showLandingScreen → Team', logo === 'team', logo);
+  ok('logo / showLandingScreen → Today', logo === 'today', logo);
   ok('coach no errors', c.errors.length === e0, c.errors.slice(e0));
   console.log(JSON.stringify(R, null, 1));
   console.log(Object.values(R).every(v => v === 'PASS') ? 'ALL PASSED' : 'SOME FAILED');

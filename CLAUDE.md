@@ -90,6 +90,18 @@ ship them, and tell him in plain language what changed.
   title names him (`dpIsHim`). Only APPROVED text goes to the athlete; the clip shows either way. Pushed as `pb_state.daily`
   (next 14 days) to his live/upcoming rows. Keys: `cubs_sc_dp_clips_v1`, `cubs_sc_dp_plan_v1`, `cubs_sc_dp_off_v1`. Clips refresh
   weekly in the background (`dpAuto` after `programs:rowsLoaded`). Tests: `tests/e2e/daily-play-test.js` (mocked Savant).
+- ☀️ Today (`js/today.js`, `td…`): the landing page and first sidebar item. Needs you now (athlete messages, unhandled pain,
+  red check-ins, red rows) · This week (amber rows) · Going out (Daily Play approvals, blocks starting, block-ending items) ·
+  Training today · Can I trust the numbers? · System (`coach_health()` RPC). Every line carries its action. Sidebar is
+  Today / Athletes / Programs / More ▸ (Data Import, Data Check, Methods, References moved there — not removed).
+  **Daily Play stays under Today** — athletes love it; never remove it. Tests: `tests/e2e/today-test.js`.
+- ✉️ Message coach (program.html `askCoachHTML`): anytime note from his link → `LOG['msg:<ms>'] = { cat, text, date, t }`
+  (cat pain / schedule / load / other) → Inbox type `msg` (pain = pri 1) and Today. Replies use the normal Inbox reply.
+- Data trust (`js/data-trust.js`, `dt…`): 1RM dates in `cubs_sc_1rm_dates_v1` (src test / est; 1RMs already on file on
+  2026-12-16 are `known:false` "on file since"), retest due after 12 weeks; newest VALD session date; Team marks session
+  load "partial" when finished sessions lack RPE × minutes (and hides the % change).
+- Cloud backup (`supabase/backups-health.sql`): pg_cron `weekly-backup` Sundays 08:10 UTC → `public.cubs_sc_backups`
+  (newest 6 kept; only old backup rows are removed). Restore by hand with Mark's OK.
 - 📚 References (`js/references.js`, sidebar): links to Mark's docs + dashboard pages; adds/hides in `cubs_sc_docs_v1`.
 
 ## Data and safety
