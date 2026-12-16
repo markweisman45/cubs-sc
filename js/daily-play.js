@@ -164,13 +164,20 @@ function dpDraft(name, iso) {
 
 // ── Plan: a goal + a clip for each of the next 14 days ──────────────────────
 function dpPlan() { return dpGet(DP_PLAN); }
+// A clip only on a training day — recovery / off / mobility days get the goal alone (Mark: don't waste a video)
+function dpClipDay(name, iso) {
+  var x = dpDayAt(name, iso); if (!x) return false;
+  var work = typeof TC !== 'undefined' && TC.dayHasWork ? TC.dayHasWork(x.day) : (x.day.blocks || []).length > 0;
+  return !!work && !/recover|mobility|\boff\b|\brest\b/i.test([x.day.label, x.day.title, x.day.name, x.day.type].join(' '));
+}
 function dpEnsure(name) {
   var plan = dpPlan(), P = plan[name] = plan[name] || {}, t = dpISO(new Date()), changed = false;
   var order = dpOrder(name), used = {};
-  Object.keys(P).forEach(function (d) { if (P[d] && P[d].clip) used[P[d].clip.id] = d; });
+  Object.keys(P).forEach(function (d) { if (P[d] && P[d].clip && (d < t || dpClipDay(name, d))) used[P[d].clip.id] = d; });
   for (var i = 0; i < DP_DAYS; i++) {
     var d = dpAdd(t, i), e = P[d] = P[d] || {};
     if (!e.ok && !e.edited) { var tx = dpDraft(name, d); if (e.text !== tx) { e.text = tx; changed = true; } }
+    if (!dpClipDay(name, d)) { if (e.clip) { delete e.clip; changed = true; } continue; }   // back in the pool
     if (!e.clip && order.length) {
       var next = order.find(function (c) { return !used[c.id]; });
       if (!next) next = order.slice().sort(function (a, b) { return (used[a.id] || '') < (used[b.id] || '') ? -1 : 1; })[0];   // all shown once → oldest first
@@ -352,7 +359,7 @@ function dpRender() {
     var e = (plan[a] || {})[day] || {}, P = pool[a], x = dpDayAt(a, day), c = e.clip;
     var cnt = P && P.clips ? (function () { var o = {}; P.clips.forEach(function (q) { o[q.k] = (o[q.k] || 0) + 1; }); return Object.keys(o).map(function (k) { return (DP_KIND[k] || {}).ico + ' ' + o[k]; }).join('  '); })() : (dpClient(a) ? 'private client — no game clips' : 'clips not loaded yet');
     var vid = c && c.mp4 ? '<video src="' + escHtml(c.mp4) + '" muted playsinline controls preload="metadata" style="width:100%;max-height:170px;border-radius:8px;background:#000;"></video>'
-      : c ? '<div style="height:90px;border-radius:8px;background:#0b0f1a;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:11px;">loading video…</div>' : '<div style="padding:12px;border-radius:8px;background:#0b0f1a;color:var(--text3);font-size:11px;text-align:center;">No clip — the goal shows on its own</div>';
+      : c ? '<div style="height:90px;border-radius:8px;background:#0b0f1a;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:11px;">loading video…</div>' : '<div style="padding:12px;border-radius:8px;background:#0b0f1a;color:var(--text3);font-size:11px;text-align:center;">' + (x && !dpClipDay(a, day) ? 'Recovery / off day — no clip, the goal shows on its own' : 'No clip — the goal shows on its own') + '</div>';
     return '<div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;padding:12px;border-radius:12px;background:#121826;border:1px solid ' + (e.ok ? 'rgba(74,222,128,.35)' : 'rgba(255,255,255,.08)') + ';margin-bottom:10px;">'
       + '<div><div style="display:flex;align-items:baseline;gap:8px;"><b style="color:#fff;font-size:14px;">' + escHtml(a) + '</b><span style="font-size:11px;color:var(--text3);">' + escHtml(x ? (x.day.label || x.day.day || '') : 'no session') + '</span>'
       + (e.ok ? '<span style="margin-left:auto;font-size:11px;font-weight:800;color:#4ade80;">✓ Approved</span>' : '<span style="margin-left:auto;font-size:11px;font-weight:800;color:#fbbf24;">Draft — not on his link yet</span>') + '</div>'
@@ -391,7 +398,7 @@ function dpApproveAll() {
   dpRender(); dpBadge(); dpSay('Updating links…'); dpPush().then(function () { dpSay('✓ ' + n + ' goals approved and on their links'); });
 }
 async function dpSwap(a, remove) {
-  var plan = dpPlan(), e = (plan[a] || {})[DP_UI.day]; if (!e || !e.clip) return;
+  var plan = dpPlan(), e = (plan[a] || {})[DP_UI.day]; if (!e || !e.clip || !dpClipDay(a, DP_UI.day)) return;
   if (remove) { var off = dpGet(DP_OFF); off[a] = off[a] || {}; off[a][e.clip.id] = 2; dpPut(DP_OFF, off, 'Daily Play · removed clip'); }   // 2 = removed by Mark, 1 = dropped automatically
   var used = {}; Object.keys(plan[a]).forEach(function (d) { if (plan[a][d].clip) used[plan[a][d].clip.id] = d; });
   var cur = e.clip.id, cands = dpOrder(a).filter(function (c) { return c.id !== cur; });

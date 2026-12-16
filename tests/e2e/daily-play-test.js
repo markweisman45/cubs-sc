@@ -64,14 +64,14 @@ async function savantRoutes(ctx) {
   const plan = await p.evaluate(async () => {
     dpEnsure('Pete Crow-Armstrong'); await dpResolveDays('Pete Crow-Armstrong', 7);
     const P = dpPlan()['Pete Crow-Armstrong'], t = isoDate(new Date());
-    return { days: Object.keys(P).length, today: P[t], tomorrow: P[dpAdd(t, 1)], fri: P[dpAdd(t, 2)], off: dpGet(DP_OFF)['Pete Crow-Armstrong'] || {}, sat: P[dpAdd(t, 3)].text, clips: [0, 1, 2, 3, 4, 5].map(i => (P[dpAdd(t, i)].clip || {}).title) };
+    return { days: Object.keys(P).length, today: P[t], tomorrow: P[dpAdd(t, 1)], fri: P[dpAdd(t, 2)], off: dpGet(DP_OFF)['Pete Crow-Armstrong'] || {}, sat: P[dpAdd(t, 3)].text, satClip: P[dpAdd(t, 3)].clip || null, sunClip: P[dpAdd(t, 4)].clip || null, clips: [0, 1, 2, 5].map(i => (P[dpAdd(t, i)].clip || {}).title) };
   });
   ok('14 days planned', plan.days === 14, plan.days);
   ok('today\'s draft: max-velocity + his main lift + why (2–3 sentences)', /^Max-velocity day/.test(plan.today.text) && /Snatch Grip Deadlift is the main lift/.test(plan.today.text) && /single into a double/.test(plan.today.text) && !plan.today.ok, plan.today.text);
   ok('off day draft = recovery', /^Recovery day/.test(plan.sat), plan.sat);
   ok('clip not naming him dropped for good; best HR first, then catch, then double', plan.off[U(8)] === 1 && /two-run home run/.test(plan.today.clip.title) && plan.today.clip.mp4 === 'https://sporty-clips.mlb.com/' + U(1) + '.mp4'
     && /sliding catch/.test(plan.tomorrow.clip.title) && /RBI double/.test(plan.fri.clip.title), plan.clips);
-  ok('no repeats until the pool runs out', new Set(plan.clips.slice(0, 4)).size === 4, plan.clips);
+  ok('no clip on off days (Sat/Sun) — not wasted; training days Wed/Thu/Fri/Mon get 4 different plays', !plan.satClip && !plan.sunClip && new Set(plan.clips).size === 4 && plan.clips.every(Boolean), plan.clips);
   // Real-data rules (Dec 15 live check): strikeouts are often titled by the batter; his fielding page also lists balls he hit
   const okr = await p.evaluate(() => {
     const m = 'https://sporty-clips.mlb.com/x.mp4', T = (k, title) => dpClipOk(k === 'k' ? 'Ryan Rolison' : 'Nico Hoerner', { k, title, mp4: m });
@@ -81,7 +81,7 @@ async function savantRoutes(ctx) {
   ok('clip checks: K by batter title OK; his own at-bats are not catches; other players / no video never', okr === 'true,true,false,false,true,true,false,false', okr);
   // an already-loaded clip that fails the check (or repeats another day's video) is replaced, not kept
   const recheck = await p.evaluate(async () => {
-    const a = 'Pete Crow-Armstrong', t = isoDate(new Date()), plan = dpPlan(), d3 = dpAdd(t, 3), d4 = dpAdd(t, 4);
+    const a = 'Pete Crow-Armstrong', t = isoDate(new Date()), plan = dpPlan(), d3 = dpAdd(t, 5), d4 = dpAdd(t, 6);   // Mon / Tue (training days)
     plan[a][d3].clip = { id: '00000000-0000-3000-8000-000000000099', k: 'catch', mp4: 'https://sporty-clips.mlb.com/z.mp4', title: 'Pete Crow-Armstrong lines out to center fielder', at: new Date().toISOString() };
     plan[a][d4].clip = Object.assign({}, plan[a][t].clip, { id: '00000000-0000-3000-8000-000000000098' });   // same video as today under another id
     dpPut(DP_PLAN, plan, 't'); await dpResolveDays(a, 7);
