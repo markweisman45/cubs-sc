@@ -307,6 +307,7 @@ function dpSessionHTML(x) {
   if (!x) return '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#0b0f1a;color:var(--text3);font-size:11.5px;">No program day — off day or outside his block.</div>';
   var work = typeof TC !== 'undefined' && TC.dayHasWork ? TC.dayHasWork(x.day) : (x.day.blocks || []).length;
   var ph = (x.pb.mrRules && x.pb.mrRules.phase) || x.pb.phase || '';
+  ph = { transmutation: 'intensification', french: 'French contrast peak', inseason: 'in-season' }[String(ph).toLowerCase()] || ph;   // builder's names → his
   var wkN = (x.pb.weekData || []).indexOf(x.wk) + 1, wkT = (x.pb.weekData || []).length;
   var head = '<div style="font-size:10.5px;color:var(--text3);margin-bottom:4px;">' + escHtml(x.row.name || '') + ' · Week ' + wkN + ' of ' + wkT
     + (ph ? ' · ' + escHtml(String(ph).charAt(0).toUpperCase() + String(ph).slice(1)) : '') + (x.wk.isDeload ? ' · <b style="color:#93c5fd;">deload</b>' : '') + '</div>';
@@ -315,7 +316,7 @@ function dpSessionHTML(x) {
   var blocks = (x.day.blocks || []).filter(function (b) { return b.blockType !== 'session-header' && (b.exercises || []).some(function (e) { return e && e.name; }); }).map(function (b) {
     var rows = (b.exercises || []).filter(function (e) { return e && e.name && !e.rtpSkip; }).map(function (e) {
       var L = String(e.pair || '').charAt(0).toUpperCase();
-      var dose = [e.sets && e.reps ? e.sets + '×' + e.reps : (e.sets ? e.sets + ' sets' : e.reps || ''), e.distance || '', e.pct ? e.pct + '%' : '', e.load || '', e.tempo ? 'tempo ' + e.tempo : ''].filter(Boolean).join(' · ');
+      var dose = [e.sets && e.reps ? e.sets + '×' + e.reps : (e.sets ? e.sets + ' sets' : e.reps || ''), e.distance || '', e.pct ? String(e.pct).replace(/%+$/, '') + '%' : '', e.load || '', e.tempo ? 'tempo ' + e.tempo : ''].filter(Boolean).join(' · ');
       return '<div style="display:flex;gap:6px;align-items:baseline;line-height:1.45;">'
         + '<span style="min-width:22px;font-size:10px;font-weight:800;color:' + (pc[L] || 'var(--text3)') + ';">' + escHtml(e.pair || '') + '</span>'
         + '<span style="color:#e2e8f0;">' + escHtml(e.name) + '</span>'

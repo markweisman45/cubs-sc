@@ -41,7 +41,7 @@ async function savantRoutes(ctx) {
   await p.evaluate(async () => {
     enterApp('dashboard');
     const day = dn => ({ day: dn, type: dn[0] === 'S' ? 'off' : 'lift', label: dn === 'Wed' ? 'Lift 2 · Lower · Max velocity' : dn === 'Mon' ? 'Lift 1 · Upper · Acceleration' : dn, blocks: dn[0] === 'S' ? [] : [
-      { blockType: 'speed', label: 'Speed', exercises: [{ type: 'speed', name: 'Fliers', pair: 'A', sets: '3', reps: '1', distance: '20yd', pct: '95', rest: '2:00' }] },
+      { blockType: 'speed', label: 'Speed', exercises: [{ type: 'speed', name: 'Fliers', pair: 'A', sets: '3', reps: '1', distance: '20yd', pct: '95%', rest: '2:00' }] },
       { blockType: 'lift', label: 'Lift', exercises: [{ type: 'lift', name: 'Trap Bar Deadlift', pair: 'B', sets: '3', reps: '8', load: '70%' }] }] });
     PB_STATE = { athlete: 'Pete Crow-Armstrong', phase: 'accumulation', weeks: 2, progression: 'linear', activeWeek: 0, weekData: [0, 1].map(w => ({ week: w + 1, label: 'W' + (w + 1), progMod: { sets: 1, reps: 1, load: 1 }, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day) })) };
     document.getElementById('pb-program-name').value = 'Daily Play Test';
@@ -103,7 +103,7 @@ async function savantRoutes(ctx) {
     dpApprove('Pete Crow-Armstrong'); await new Promise(r => setTimeout(r, 1500));
     const e = dpPlan()['Pete Crow-Armstrong'][isoDate(new Date())];
     return { nav: !!btn, badge, hasDraft: /Draft — not on his link yet/.test(txt), hasVideo: !!document.querySelector('#dp-modal video'), ok: e.ok, edited: e.edited, text: e.text,
-      session: /Daily Play Test · Week 1 of 2 · Accumulation/.test(txt) && /Lift 2 · Lower · Max velocity/.test(txt) && /Fliers/.test(txt) && /3×1 · 20yd · 95%/.test(txt) && /Snatch Grip Deadlift/.test(txt) && /3×8/.test(txt) };
+      session: /Daily Play Test · Week 1 of 2 · Accumulation/.test(txt) && /Lift 2 · Lower · Max velocity/.test(txt) && /Fliers/.test(txt) && /3×1 · 20yd · 95%(?!%)/.test(txt) && /Snatch Grip Deadlift/.test(txt) && /3×8/.test(txt) };
   });
   await L.shot(p, 'daily-play', 'page');
   ok('sidebar 🎬 Daily Play with pending count', ui.nav && +ui.badge >= 1, ui);
