@@ -11,7 +11,6 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   const clock = t => { const T = new Date(t).getTime(), _D = Date; let off = 0; class FD extends _D { constructor(...a) { if (!a.length) super(T + off); else super(...a); } static now() { return T + off; } } window.Date = FD; setInterval(() => { off += 50; }, 50); };
   const R = {}, ok = (k, cond, info) => { R[k] = cond ? 'PASS' : 'FAIL ' + JSON.stringify(info === undefined ? '' : info).slice(0, 500); };
   const c = await L.device(b, db, base); await c.ctx.addInitScript(clock, NOW); const p = c.page;
-  p.on('dialog', d => d.accept());
   await L.boot(p, base, 3500);
 
   // A. Landing + sidebar
