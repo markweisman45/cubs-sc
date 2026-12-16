@@ -30,7 +30,7 @@ body{padding-bottom:calc(150px + var(--safe-b));}
 .dp-v{width:100%;border-radius:12px;background:#000;display:block;max-height:46vh;}
 .dp-c{font-size:12.5px;color:var(--text2);margin-top:7px;}
 .dp-go{width:100%;margin-top:12px;padding:13px;border:none;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;font-size:15px;letter-spacing:.02em;}
-.dp-fab{position:fixed;right:12px;top:12px;z-index:320;border:1px solid var(--border2);background:rgba(18,24,38,.92);color:#fff;border-radius:20px;padding:6px 11px;font-size:12px;font-weight:700;}
+.dp-fab{position:fixed;right:12px;top:calc(64px + env(safe-area-inset-top,0px));z-index:320;border:1px solid var(--border2);background:rgba(18,24,38,.92);color:#fff;border-radius:20px;padding:6px 11px;font-size:12px;font-weight:700;}
 @keyframes dpFade{from{opacity:0}to{opacity:1}} @keyframes dpUp{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:310;display:flex;justify-content:center;padding:4px 12px calc(4px + var(--safe-b));background:rgba(6,8,16,0.98);border-top:1px solid var(--border);}
 .tabbar button{flex:1;max-width:220px;background:none;border:none;color:var(--text3);font-size:11px;font-weight:700;letter-spacing:.04em;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;cursor:pointer;}
@@ -1372,7 +1372,7 @@ function toggleArea(a){
 }
 // Every set of the day not yet checked → done at the prescribed numbers ("Did it all as written").
 // auto = filled by the end-of-day rule, not by him; those sets carry auto:true.
-function fillDayAsWritten(wi, di, auto){
+function fillDayAsWritten(wi, di, auto, tAt){
   var day = PROG.weekData[wi] && PROG.weekData[wi].days[di]; if (!day) return 0;
   var n = 0;
   (day.blocks || []).forEach(function(b, bi){
@@ -1382,7 +1382,7 @@ function fillDayAsWritten(wi, di, auto){
       for (var s = 0; s < effSets(wi, di, b, ex); s++) {
         var k = lk(wi, di, bi, ei, s), e = LOG[k] || (LOG[k] = {});
         if (!e.done) {
-          e.done = true; e.t = Date.now(); if (auto) e.auto = true; n++;
+          e.done = true; e.t = auto && tAt ? tAt : Date.now(); if (auto) e.auto = true; n++;   // auto-filled sets keep the time he trained, not when the link opened
           var tl = targetLoadAt(wi, di, ex), tr = TC.isRunEx(b, ex) ? null : targetReps(ex, s);
           var tw = tl || lastWeight(ex, wi, di, s);
           if (!e.weight && tw && hasLoadField(b, ex, wi, di)) e.weight = String(tw);
@@ -1400,7 +1400,7 @@ function applyAutoLogged(){
   var any = false;
   Object.keys(LOG).forEach(function(k){
     var d = LOG[k]; if (k.indexOf('day:') !== 0 || !d || !d.done || !d.autoFill) return;
-    var p = k.slice(4).split('-'); fillDayAsWritten(+p[0], +p[1], true);
+    var p = k.slice(4).split('-'); fillDayAsWritten(+p[0], +p[1], true, d.t);
     d.autoFill = false; d.t = d.t || Date.now(); any = true;
   });
   if (any) saveLog();

@@ -125,17 +125,21 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
     // A set checked on his link without Finish: shows as started, not as a log
     const row = PROGRAM_ROWS.find(r => r.athlete === 'Michael Busch'); row.log = row.log || {}; row.log['2-2-1-0-0'] = { done: true, t: Date.now() };
     const b2 = tvRow('Michael Busch'); delete row.log['2-2-1-0-0'];
+    // sets the end-of-day auto-log filled (auto:true) or sets he un-checked aren't "started"
+    row.log['2-2-1-0-1'] = { done: true, auto: true, t: Date.now() }; row.log['2-2-1-0-2'] = { done: false, t: Date.now() };
+    const b3 = tvRow('Michael Busch'); delete row.log['2-2-1-0-1']; delete row.log['2-2-1-0-2'];
     const noProg = tvRoster().find(n => !ofStats(n) && tvGroupOf(n) !== 'client');
     const before = tvRows().filter(r => !r.st && !r.external).length;
     tvSetExternal(noProg, true); const ext = tvRow(noProg); const after = tvRows().filter(r => !r.st && !r.external).length;
     const extChip = [...document.querySelectorAll('#page-team button[onclick^="tvSetFilter"]')].map(b => b.innerText.replace(/\s+/g, ' ')).find(x => /No program/.test(x));
     tvSetExternal(noProg, false);
     return { nicoLvl: nico.lvl, nicoChg: nico.loadChg, buschLvl: busch.lvl, buschNever: busch.never, buschLog: busch.notLogging, b2: { inProg: b2.inProgress, fin: b2.fin.n, never: b2.never },
-      nameCell, extOk: ext.external && after === before - 1, extChip, sync: typeof syncUnsyncedKeys === 'function' };
+      nameCell, extOk: ext.external && after === before - 1, extChip, sync: typeof syncUnsyncedKeys === 'function', autoNotStarted: !b3.inProgress };
   });
   ok('tiers: pain = red, never logged = amber (not "stopped logging")', rv.nicoLvl === 'red' && rv.buschLvl === 'amber' && rv.buschNever && !rv.buschLog, rv);
   ok('load % hidden with < 2 logs in either week', rv.nicoChg === null, rv);
   ok('a checked set without Finish = "started, not finished", not a log', rv.b2.inProg && rv.b2.fin === 0 && rv.b2.never, rv.b2);
+  ok('auto-filled or un-checked sets are not "started, not finished"', rv.autoNotStarted, rv);
   ok('program name drops the athlete\'s own name', /^Team Test\b/.test(rv.nameCell) && !/Nico/.test(rv.nameCell), rv.nameCell);
   ok('own trainer: out of "No program", counted on the tile', rv.extOk && /1 with own trainer/.test(rv.extChip || ''), rv);
   const filt = await p.evaluate(() => { tvSetFilter('pain'); const n = document.querySelectorAll('#page-team tbody tr').length; tvSetFilter('pain'); return n; });
