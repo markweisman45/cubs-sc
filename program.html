@@ -8,7 +8,7 @@
 <script src="js/error-log.js?v=4d9d9897"></script>
 <script src="js/app/00-hooks.js?v=2b916044"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-<script src="js/training-core.js?v=0ae70b3e"></script>
+<script src="js/training-core.js?v=4a05e2b7"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -471,7 +471,7 @@ function effSets(wi, di, block, ex){
   return n;
 }
 // Timed sprints: speed-block runs up to 60 yd get a seconds box
-function isTimedSprint(block, ex){ var ft = TC.repDistanceFt(ex); return TC.isRunEx(block, ex) && ft > 0 && ft <= 180 && TC.isHighEffort(block, ex); }
+function isTimedSprint(block, ex){ var ft = TC.repDistanceFt(ex); return TC.isRunEx(block, ex) && ft > 0 && ft <= 180 && TC.isHighEffort(block, ex) && !/bound|hop|jump|skip|carioca|shuffle|crawl|dribble|march|lunge|plyo/i.test(ex.name || ''); }   // bounds / hops are reps, not a sprint time
 function bestTime(name){
   var best = null, target = String(name).toLowerCase();
   PROG.weekData.forEach(function(wk, wi){ (wk.days||[]).forEach(function(day, di){ (day.blocks||[]).forEach(function(b, bi){ namedExs(b).forEach(function(ex, ei){
@@ -992,7 +992,8 @@ function exHTML(wi, di, bi, ei, block, ex, tag){
   h += chipsHTML(ex, li) + '</div>';
   if (vurl) h += '<div class="vid" onclick="window.open(\'' + esc(vurl).replace(/'/g, '%27') + '\',\'_blank\')">' + (vid ? '<img src="https://img.youtube.com/vi/' + vid + '/mqdefault.jpg" loading="lazy" alt="">' : '') + '</div>';
   h += '</div>';
-  if (ex.notes && ex.notes !== ex.name) h += '<div class="ex-note">' + esc(ex.notes) + '</div>';
+  var cue = TC.cueFor ? TC.cueFor(ex) : ex.notes;
+  if (cue && cue !== ex.name) h += '<div class="ex-note">' + esc(cue) + '</div>';
   if (ex.rtpNote) h += '<div class="ex-note" style="border-left-color:var(--amber-l);">' + esc(ex.rtpNote) + '</div>';
   if (timed) { var bt0 = bestTime(ex.name); if (bt0) h += '<div class="ex-last">Best time: <b>' + bt0.toFixed(2) + 's</b></div>'; }
   var last = lastTime(ex.name, wi, di);
@@ -1018,7 +1019,7 @@ function exHTML(wi, di, bi, ei, block, ex, tag){
     h += '<div class="set' + (simple ? ' simple' : '') + (e.done ? ' done' : '') + '" id="set' + k + '">';
     h += '<div class="set-n">' + (s + 1) + '</div>';
     if (simple && timed) {
-      h += '<div class="fld"><input data-f="time" type="number" step="0.01" inputmode="decimal" placeholder="' + esc([ex.distance || ex.reps].filter(Boolean).join('') || 'time') + '" value="' + esc(e.time || '') + '" oninput="setVal(\'' + k + '\',\'time\',this.value)"><span class="u">sec</span></div>';
+      h += '<div class="fld"><input data-f="time" type="number" step="0.01" inputmode="decimal" placeholder="' + esc('time' + ([ex.distance || ex.reps].filter(Boolean).length ? ' for ' + [ex.distance || ex.reps].join('') : '')) + '" value="' + esc(e.time || '') + '" oninput="setVal(\'' + k + '\',\'time\',this.value)"><span class="u">sec</span></div>';
     } else if (simple) {
       h += '<div class="set-rx">' + esc([ex.reps, ex.distance].filter(Boolean).join(' · ') || 'Set ' + (s + 1)) + '</div>';
     } else {
@@ -1495,6 +1496,8 @@ async function init(){
   var localVer = +(localStorage.getItem('clogv_' + PROG.id) || 0);
   LOG = mergeLogs(TC.upgradeLog(loadLocalLog(), pb, localVer), cloudLog);
   try { applyAutoLogged(); } catch(e) { console.warn('[auto-logged]', e); }
+  // "Opened today" for the coach's Team view — once a day, never from the coach's preview
+  if (!PREVIEW && PROG && PROG.id && !LOG['open:' + localISO()]) { LOG['open:' + localISO()] = { t: Date.now() }; try { saveLog(); } catch(e) { console.warn('[open mark]', e); } }
   if (!PREVIEW) try { localStorage.setItem(logKey(), JSON.stringify(LOG)); localStorage.setItem('clogv_' + PROG.id, String(PROG.ver)); } catch(e) {}
   if (PREVIEW) showPreviewBanner();
 

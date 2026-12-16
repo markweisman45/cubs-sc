@@ -931,28 +931,46 @@ function inboxItemsCore() {
         push('reps', 'miss:' + wd[0] + '-' + wd[1] + ':' + m.name, 3, loggedDayDate(row, wd[0], wd[1]), '↓ Missed reps — ' + m.name, m.missed + ' of ' + m.logged + ' sets under target · W' + (wd[0] + 1) + ' ' + ((pb.weekData[wd[0]].days[wd[1]] || {}).day || ''));
       });
     });
-    // Missed sessions (scheduled, in the past, nothing logged)
+    // Missed sessions (scheduled, in the past, nothing logged) — ONE summary per program week, not one per session.
+    // A week whose sessions were all dismissed one by one before (old per-session items) stays dismissed.
     if (pb.startDate) {
-      pb.weekData.forEach(function (wk, wi) { (wk.days || []).forEach(function (day, di) {
-        if (!TC.dayHasWork(day)) return;
-        var d = TC.dayDate(pb, wi, di); if (!d) return;
-        var iso = TC.localISO(d); if (iso >= today || iso < sinceISO) return;
-        var any = Object.keys(log).some(function (k) { return k.indexOf(wi + '-' + di + '-') === 0 && log[k] && log[k].done; });
-        if (!any && !(log['day:' + wi + '-' + di] || {}).done) push('missed', 'missed:' + wi + '-' + di, 3, iso, '⏸ Missed session', (day.label || day.day) + ' · W' + (wi + 1) + ' ' + day.day);
-      }); });
+      var doneMap = typeof INBOX_DONE !== 'undefined' ? INBOX_DONE : {};
+      pb.weekData.forEach(function (wk, wi) {
+        var miss = [], last = '';
+        (wk.days || []).forEach(function (day, di) {
+          if (!TC.dayHasWork(day)) return;
+          var d = TC.dayDate(pb, wi, di); if (!d) return;
+          var iso = TC.localISO(d); if (iso >= today || iso < sinceISO) return;
+          var any = Object.keys(log).some(function (k) { return k.indexOf(wi + '-' + di + '-') === 0 && log[k] && log[k].done; });
+          if (!any && !(log['day:' + wi + '-' + di] || {}).done) { miss.push({ di: di, day: day }); if (iso > last) last = iso; }
+        });
+        if (!miss.length) return;
+        if (miss.every(function (m) { return doneMap[row.id + '|missed|missed:' + wi + '-' + m.di]; })) return;
+        push('missed', 'missedwk:' + wi, 3, last, '⏸ Missed ' + miss.length + ' session' + (miss.length > 1 ? 's' : '') + ' — Week ' + (wi + 1),
+          miss.map(function (m) { return m.day.day + (m.day.label ? ' (' + m.day.label + ')' : ''); }).join(' · '));
+      });
     }
-    // Strength changes from logs
-    var sessions = TC.liftSessions(pb, log);
+    // Strength: suggest a new 1RM only from a session that can say something (TC.liftSessions → informative):
+    // a real strength lift, not a deload week, lifted ≥10% off the prescribed weight. Loads never change on their own —
+    // only when Mark taps "Save as 1RM". One item per lift and direction (no new item for every new estimate).
+    var sessions = TC.liftSessions(pb, log), dm = typeof INBOX_DONE !== 'undefined' ? INBOX_DONE : {};
+    var dismissedNear = function (lift, est) {   // an older item for this lift at about this estimate was already dismissed
+      var pre = row.id + '|strength|e1rm:' + lift + ':';
+      return Object.keys(dm).some(function (k) { if (k.indexOf(pre) !== 0) return false; var v = parseFloat(k.slice(pre.length)); return isFinite(v) && Math.abs(v - est) / est <= 0.05; });
+    };
     Object.keys(sessions).forEach(function (lift) {
-      var ss = sessions[lift], last = ss[ss.length - 1];
+      var inf = sessions[lift].filter(function (x) { return x.informative; }); if (!inf.length) return;
+      var last = inf[inf.length - 1];
       var base = last.base || (typeof get1RM === 'function' ? get1RM(a, lift) : null);
       var est = Math.round(last.e1rm / 5) * 5;
-      var date = loggedDayDate(row, last.wi, last.di);
+      var date = loggedDayDate(row, last.wi, last.di), where = 'W' + (last.wi + 1) + ' ' + ((pb.weekData[last.wi].days[last.di] || {}).day || '');
+      if (dismissedNear(lift, est)) return;
       if (base) {
-        var ch = (est - base) / base * 100;
-        if (Math.abs(ch) >= 5) push('strength', 'e1rm:' + lift + ':' + est, 4, date, (ch > 0 ? '↑ ' : '↓ ') + lift + ' est. 1RM ' + est + ' lbs (' + (ch > 0 ? '+' : '') + Math.round(ch) + '%)', 'Tested 1RM ' + base + ' · from ' + last.name + ' logs — his loads are already adjusting', { lift: lift, est: est });
-      } else if (ss.length >= 1) {
-        push('strength', 'e1rm:' + lift + ':' + est, 5, date, '＋ ' + lift + ' est. 1RM ' + est + ' lbs', 'No tested 1RM on file — from ' + last.name + ' logs. Save it so % loads show in lbs from day one next block.', { lift: lift, est: est });
+        var ch = (est - base) / base * 100; if (Math.abs(ch) < 5) return;
+        push('strength', 'e1rm:' + lift + ':' + (ch > 0 ? 'up' : 'down'), 4, date, (ch > 0 ? '↑ ' : '↓ ') + lift + ' est. 1RM ' + est + ' lbs (' + (ch > 0 ? '+' : '') + Math.round(ch) + '%)',
+          'Lifted ' + last.lifted + ' lbs where ' + last.presc + ' was prescribed (' + where + ', ' + (last.off > 0 ? '+' : '') + Math.round(last.off * 100) + '%) · tested 1RM ' + base + '. His loads stay on ' + base + ' unless you save this.', { lift: lift, est: est });
+      } else {
+        push('strength', 'e1rm:' + lift + ':new', 5, date, '＋ ' + lift + ' est. 1RM ' + est + ' lbs', 'No tested 1RM on file — from ' + last.name + ' (' + where + '). Save it so % loads show in lbs.', { lift: lift, est: est });
       }
     });
   });
@@ -984,6 +1002,7 @@ function renderInboxCore() {
       + '<div style="font-size:12px;color:var(--text2);margin-top:3px;line-height:1.5;">' + escHtml(i.detail) + '</div>'
       + '<div style="font-size:10px;color:var(--text3);margin-top:4px;">' + escHtml(i.program || '') + (i.date ? ' · ' + escHtml(fmtDate(i.date)) : '') + (i.replied ? ' · <span style="color:var(--green);">replied</span>' : '') + '</div></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;">'
+      + (i.type === 'pain' && typeof phButton === 'function' ? phButton(i) : '')
       + (i.type === 'strength' ? '<button onclick="inboxAccept1RM(\'' + jsq(i.id) + '\')" style="padding:6px 10px;background:rgba(96,165,250,.15);border:1px solid rgba(96,165,250,.4);border-radius:6px;color:#60a5fa;font-size:11px;cursor:pointer;">Save as 1RM</button>' : '')
       + (i.type === 'block' && typeof ofNextBlock === 'function' ? '<button onclick="ofNextBlock(\'' + jsq(i.athlete) + '\')" style="padding:6px 10px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);border-radius:6px;color:#f59e0b;font-size:11px;font-weight:700;cursor:pointer;">⏭ Build next block</button>' : '')
       + (i.type === 'speed' ? '<button onclick="siOpenHE(\'' + jsq(i.athlete) + '\')" style="padding:6px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:6px;color:#f59e0b;font-size:11px;cursor:pointer;">HE Runs</button>' : '')

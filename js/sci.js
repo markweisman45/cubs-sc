@@ -318,6 +318,12 @@ var SCI_DICT = [
     ['Monotony / strain', 'Foster: weekly mean ÷ SD of daily load; strain = weekly load × monotony. Descriptive, not readiness.'],
     ['Session RPE load', 'Athlete-reported RPE × minutes from his program page.']
   ] },
+  { g: 'Strength (1RM)', items: [
+    ['Loads', '% loads use his tested 1RM. They never change on their own from what he logs.'],
+    ['Estimated 1RM', 'Epley (weight × (1 + reps/30)), best set of the session, real strength lifts only (no throws, jumps, isometrics, band / rehab work).'],
+    ['When the Inbox suggests a new 1RM', 'Only from a session outside a deload week where he lifted 10%+ off the prescribed weight, and the estimate is 5%+ from his 1RM. At the prescribed weight he did what was written, so the 1RM stands. One suggestion per lift; it changes nothing until you tap Save as 1RM.'],
+    ['Sets filled by the end-of-day auto-log', 'Ignored — they are the prescription, not what he did.']
+  ] },
   { g: 'Deciding what\'s real', items: [
     ['Typical error (TE)', 'His own test-to-test noise: SD of differences between his repeat CMJs ≤ ' + SCI_PAIR_DAYS + ' days apart (both with 2+ trials) ÷ √2. Needs ' + SCI_MIN_PAIRS + '+ pairs; otherwise the roster median CV% × his mean.'],
     ['Smallest worthwhile change (SWC)', SCI_SWC_F + ' × between-athlete SD of this season\'s means.'],

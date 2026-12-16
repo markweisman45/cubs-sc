@@ -56,7 +56,7 @@ function tvPain(name) {
     var log = r.log || {};
     Object.keys(log).forEach(function (k) {
       var d = log[k]; if (k.indexOf('day:') !== 0 || !d || !d.pain || !d.date || d.date < since) return;
-      if (!best || d.date > best.date) best = { date: d.date, txt: (d.pain.areas || []).join(', ') || 'pain', level: d.pain.level };
+      if (!best || d.date > best.date) best = { date: d.date, txt: (d.pain.areas || []).join(', ') || 'pain', level: d.pain.level, id: r.id + '|pain|' + k };
     });
   });
   var rl = typeof rampLogs === 'function' ? (rampLogs()[name] || {}) : {};
@@ -96,6 +96,15 @@ function tvFinished(name) {
     });
   });
   return { n: n, last: last, lastAuto: lastAuto };
+}
+// Last time he opened his link (program.html marks 'open:YYYY-MM-DD' once a day; not the coach's preview)
+function tvOpened(name) {
+  var last = 0;
+  (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) {
+    if (r.athlete !== name) return;
+    Object.keys(r.log || {}).forEach(function (k) { var v = r.log[k]; if (k.indexOf('open:') === 0 && v && v.t > last) last = v.t; });
+  });
+  return last;
 }
 // Display name: drop a leading emoji and the athlete's own name (he's already in the row)
 function tvProgName(prog, athlete) {
@@ -150,7 +159,10 @@ function tvRow(name) {
   //   watch = keep an eye on it: 3–6 days quiet, 2+ missed, load ±20% (on enough logs), ramp soreness
   //   none  = no program
   var why = [], lvl = 'green';
-  if (pain && tvDays(pain.date, t) <= 7) { lvl = 'red'; why.push('Pain: ' + pain.txt + ' (' + tvFmt(pain.date) + ')'); }
+  // pain in the last 7 days = red until handled (Inbox ✓ Done or 🩺 Sent to AT) — then it's watch, marked as seen
+  var painSeen = pain && typeof phState === 'function' ? phState(pain.id) : null;
+  if (pain) pain.seen = painSeen;
+  if (pain && tvDays(pain.date, t) <= 7 && !painSeen) { lvl = 'red'; why.push('Pain: ' + pain.txt + ' (' + tvFmt(pain.date) + ')'); }
   if (st && st.ready && st.ready.level === 'red') { lvl = 'red'; why.push('Red check-in'); }
   if (as && as.status === 'RED') { lvl = 'red'; why = why.concat(as.reasons || ['In-season status red']); }
   var amber = [], watch = [];
@@ -160,6 +172,7 @@ function tvRow(name) {
     : 'No finished session in ' + gap + ' days');
   if (ending) amber.push('Block ends ' + tvFmt(st.span.end) + ' — nothing queued');
   if (inProgress) watch.push('Session started, not finished');
+  if (painSeen && tvDays(pain.date, t) <= 7) watch.unshift('Pain: ' + pain.txt + ' (' + tvFmt(pain.date) + ') · ' + (painSeen.how === 'at' ? '🩺 AT notified' : 'seen ✓'));
   if (st && st.missed >= 2 && !never) watch.push(st.missed + ' missed in 14 days');
   if (loadChg != null && Math.abs(loadChg) > 0.2) watch.push('Session load ' + (loadChg > 0 ? '+' : '') + Math.round(loadChg * 100) + '% vs last week');
   if (ramp && ramp.pain.length) watch.push('Ramp soreness');
@@ -269,8 +282,10 @@ function renderTeamView(keepFocus) {
     var logCol = r.never || (r.notLogging && r.gap >= 7) ? '#f59e0b' : r.notLogging ? '#eab308' : 'var(--text2)';
     var logged = !st ? dim : (r.fin.last ? '<span style="color:' + logCol + ';" title="Last finished session (sets checked without Finish don\'t count until the end-of-day auto-log)">' + tvAgo(r.fin.last) + '</span>' + (r.fin.lastAuto ? '<div style="font-size:10px;color:var(--text3);" title="He checked off part of it; the whole session was logged as written at end of day (no RPE)">auto-logged</div>' : '') : '<span style="color:' + (r.never ? '#f59e0b' : 'var(--text3)') + ';">never</span>')
       + (r.inProgress ? '<div style="font-size:10px;color:var(--text3);" title="He checked sets ' + tvAgo(st.lastT) + ' but hasn\'t tapped Finish">started ' + tvAgo(st.lastT) + ', not finished</div>' : '')
+      + (function () { var o = tvOpened(r.name); if (!o) return ''; var ago = Math.floor((Date.now() - o) / 864e5);
+          return '<div style="font-size:10px;color:' + (ago < 1 ? '#4ade80' : 'var(--text3)') + ';" title="Last time he opened his program link (and saw the Daily Play goal)">👀 opened ' + (ago < 1 ? 'today' : tvAgo(o)) + '</div>'; })()
       + nudgeBtn;
-    var pain = r.pain ? '<span style="color:#f87171;font-weight:700;" title="' + tvEsc(r.pain.txt + (r.pain.level ? ' · ' + r.pain.level + '/10' : '') + (r.pain.ramp ? ' · baseball ramp' : '')) + '">🚩 ' + tvEsc(r.pain.txt.split(',')[0]) + '</span><div style="font-size:10px;color:var(--text3);">' + tvFmt(r.pain.date) + '</div>' : dim;
+    var pain = r.pain ? '<span style="color:#f87171;font-weight:700;" title="' + tvEsc(r.pain.txt + (r.pain.level ? ' · ' + r.pain.level + '/10' : '') + (r.pain.ramp ? ' · baseball ramp' : '')) + '">🚩 ' + tvEsc(r.pain.txt.split(',')[0]) + '</span><div style="font-size:10px;color:var(--text3);">' + tvFmt(r.pain.date) + (r.pain.seen ? ' · <span style="color:#4ade80;">' + (r.pain.seen.how === 'at' ? '🩺 AT' : 'seen ✓') + '</span>' : '') + '</div>' : dim;
     var load = !r.w0 && r.w1 ? '<span style="color:var(--text3);">none</span><div style="font-size:10px;color:var(--text3);">prev ' + r.w1.toLocaleString() + '</div>'
       : r.w0 || r.w1 ? '<b style="color:#fff;">' + r.w0.toLocaleString() + '</b>'
       + (r.loadChg != null ? ' <span style="font-size:10px;font-weight:700;color:' + (Math.abs(r.loadChg) > 0.2 ? '#f59e0b' : 'var(--text3)') + ';">' + (r.loadChg > 0 ? '+' : '') + Math.round(r.loadChg * 100) + '%</span>' : '')

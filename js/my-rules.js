@@ -858,13 +858,26 @@ Hooks.gate('pb:send', function (next) {
   m.querySelector('.mr-back').onclick = function () { m.remove(); };
   m.querySelector('.mr-send').onclick = function () { m.remove(); next(); };
 }, 12, 'my rules · speed');
-// Buttons in Program Builder → Template
+// Program Builder → Start: ONE main way in — "＋ New block" (built from his rules) — with the other ways
+// (template / scratch / saved, phase templates, My rules, recent) tucked under "Other ways to start" (Dec 16 review)
 (function () {
-  var pane = document.getElementById('pb-pane-tpl'); if (!pane) return;
-  var box = document.createElement('div'); box.id = 'mr-start';
-  box.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;';
-  box.innerHTML = '<button onclick="mrOpenBuilder()" style="padding:9px 6px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.5);border-radius:7px;color:#fcd34d;font-size:12px;font-weight:700;cursor:pointer;">🧩 Build from my rules</button>'
-    + '<button onclick="mrOpenRules(\'rules\')" style="padding:9px 6px;background:rgba(255,255,255,0.04);border:1px solid var(--border2);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">📏 My rules</button>';
-  var lib = pane.querySelector('button[onclick="mtOpenLibrary()"]');
-  if (lib && lib.nextSibling) pane.insertBefore(box, lib.nextSibling); else pane.appendChild(box);
+  var tabs = document.getElementById('pb-start-tabs'); if (!tabs) return;
+  var main = document.createElement('button'); main.id = 'mr-new-block'; main.setAttribute('onclick', 'mrOpenBuilder()');
+  main.title = 'Build a block from your rules (phase, days, his exercises and athlete rules) — it opens here to edit before you send';
+  main.style.cssText = 'width:100%;margin-top:4px;padding:12px 8px;background:#f59e0b;border:none;border-radius:8px;color:#111;font-size:13.5px;font-weight:800;cursor:pointer;';
+  main.textContent = '＋ New block';
+  var more = document.createElement('details'); more.id = 'pb-start-more';
+  more.innerHTML = '<summary style="cursor:pointer;font-size:11px;color:var(--text3);padding:4px 2px;">Other ways to start — template · scratch · saved · my rules</summary>';
+  tabs.parentNode.insertBefore(main, tabs);
+  tabs.parentNode.insertBefore(more, tabs);
+  var moved = [tabs].concat([].slice.call(document.querySelectorAll('.pb-start-pane')));
+  moved.forEach(function (el) { more.appendChild(el); });
+  var pane = document.getElementById('pb-pane-tpl');
+  if (pane) {
+    var box = document.createElement('div'); box.id = 'mr-start';
+    box.innerHTML = '<button onclick="mrOpenRules(\'rules\')" style="width:100%;padding:8px 6px;background:rgba(255,255,255,0.04);border:1px solid var(--border2);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">📏 My rules</button>';
+    var lib = pane.querySelector('button[onclick="mtOpenLibrary()"]');
+    if (lib && lib.nextSibling) pane.insertBefore(box, lib.nextSibling); else pane.appendChild(box);
+  }
+  more.style.marginTop = '2px';
 })();
