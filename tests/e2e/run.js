@@ -13,7 +13,7 @@ suites.forEach(f => {
   const out = (r.stdout || '') + (r.stderr || '');
   const pass = r.status === 0 && /ALL PASS/.test(out) && !/"FAIL|^FAIL|SOME FAILED|\d+ FAILED|^FAILED/m.test(out);
   console.log((pass ? '✓ ' : '✗ ') + f + '  (' + Math.round((Date.now() - t) / 1000) + 's)');
-  if (!pass) { failed++; console.log(out.split('\n').filter(l => /FAIL|Error|error|false/.test(l)).slice(0, 25).map(l => '    ' + l).join('\n') || out.slice(-2000)); }
+  if (!pass) { failed++; const lines = out.split('\n'); console.log(lines.filter(l => /FAIL|Error|error|false/.test(l)).slice(0, 25).concat(['    — last lines —'], lines.slice(-12)).map(l => '    ' + l).join('\n')); }
 });
 console.log('\n' + (suites.length - failed) + '/' + suites.length + ' suites passed in ' + Math.round((Date.now() - t0) / 1000) + 's');
 process.exit(failed ? 1 : 0);

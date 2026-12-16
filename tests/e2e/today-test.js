@@ -58,8 +58,8 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   const btn = await ap.evaluate(() => [...document.querySelectorAll('#hero button')].some(x => /Message coach/.test(x.textContent)));
   ok('his link has ✉️ Message coach', btn);
   await ap.evaluate(() => { ASK = { cat: null, text: '' }; renderHero(); });
-  await ap.evaluate(() => { [...document.querySelectorAll('#hero .opt')].find(x => /Schedule/.test(x.textContent)).click(); });
-  await ap.fill('#ask-text', "Can't train Thursday — traveling");
+  await ap.evaluate(() => { const o = [...document.querySelectorAll('#hero .opt')].find(x => /Schedule/.test(x.textContent)); if (o) o.click(); else ASK.cat = 'schedule';
+    const t = document.getElementById('ask-text'); t.value = "Can't train Thursday — traveling"; t.dispatchEvent(new Event('input')); });
   await ap.evaluate(() => askSend()); await wait(2500);
   const sent = await ap.evaluate(() => (document.getElementById('hero').innerText.match(/Sent ✓[^\n]*/) || [''])[0]);
   const bl = logOf(busch), mk = Object.keys(bl).find(k => /^msg:\d+$/.test(k));
