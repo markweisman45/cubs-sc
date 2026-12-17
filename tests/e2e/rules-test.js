@@ -173,9 +173,9 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
     refHide('https://example.com/x'); const gone = !/Test doc/.test(document.getElementById('ref-modal').innerText);
     const btn = !!document.querySelector('.nav-btn[onclick="refOpen()"]');
     document.getElementById('ref-modal').remove();
-    return { ramp: /Position Player Ramp-Up 2027/.test(t), spec: /ALTIS Speed Programming Spec/.test(t), rules: /My Rules/.test(t), n: links.length, added, gone, btn };
+    return { ramp: /Position Player Ramp-Up 2027/.test(t), spec: /ALTIS Speed Programming Spec/.test(t), bio: /Biomechanics cheat sheet/.test(t), rules: /My Rules/.test(t), n: links.length, added, gone, btn };
   });
-  ok('References: docs, dashboard pages, add/remove', refs.ramp && refs.spec && refs.rules && refs.n >= 4 && refs.added && refs.gone && refs.btn, refs);
+  ok('References: docs, dashboard pages, add/remove', refs.ramp && refs.spec && refs.bio && refs.rules && refs.n >= 5 && refs.added && refs.gone && refs.btn, refs);
   await p.evaluate(() => refOpen()); await shot('references'); await p.evaluate(() => document.getElementById('ref-modal').remove());
 
   // Rules check catches violations
