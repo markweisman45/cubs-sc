@@ -9,6 +9,7 @@ var REF_KEY = 'cubs_sc_docs_v1';
 var REF_DOCS = [
   { g: 'Season plan', t: 'Position Player Ramp-Up 2027', u: 'https://claude.ai/artifact/5Gt2zrKhBqPuTDRPm6J72z', d: 'Throwing, hitting and running ramp to Feb 14 (3 innings by Feb 19) by position group, with the lockout track' },
   { g: 'Programming', t: 'ALTIS Speed Programming Spec — Dashboard', u: 'https://claude.ai/artifact/Ehz6mSnKvKxoUTmt3uasuw', d: 'The spec behind the Method Library phase templates and plan templates (ALTIS, KILO, Westside, Triphasic, Poliquin, Tuura)' },
+  { g: 'Learning', t: 'Biomechanics cheat sheet', u: 'https://claude.ai/artifact/2m1begfGKWy6x3GU4u1ULe', d: 'Swinging, throwing, running, curved running, fielding / COD — what is efficient, what matters most, leaks, cues and a self-test' },
   { g: 'Research', t: 'Positional Demands of Sport', u: 'https://claude.ai/artifact/2YxEb2Es4RPSvc2nx3kokd', d: 'Demands by position across baseball, football, basketball, hockey and soccer' },
   { g: 'Research', t: 'Training research digest – Nov 2026', u: 'https://claude.ai/artifact/2wrU1KtFuRLzB8Xjun8D5T', d: 'Research summary' }
 ];
