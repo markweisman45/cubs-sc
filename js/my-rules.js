@@ -293,6 +293,7 @@ function mrSpeedFromWeek(w) {
       if (!e || e.type !== 'speed') return;
       var k = mrSpeedKind(e); if (!/^(accel|maxv|agility|curve)$/.test(k)) return;
       var yd = mrRowYd(e), dist = mrYd(e.distance); if (!yd || !dist) return;
+      if (e.totalDist) dist = Math.min(dist, 30);   // distance is the whole run (Sprint-Fly-Float-Fly), not a fly zone
       var o = (by[k] = by[k] || { yd: 0, d: 0 }); o.yd += yd; if (dist > o.d) o.d = dist;
     }); });
     Object.keys(by).forEach(function (k) { if (!best[k] || by[k].yd > best[k].yd) best[k] = by[k]; });
@@ -482,11 +483,20 @@ function mrLiftDay(role, phaseKey, wi, opt, pool, mains) {
   return ex.filter(Boolean);
 }
 
+function mrPitcherSwap(weekData) {
+  weekData.forEach(function (w) { w.days.forEach(function (d) { (d.blocks || []).forEach(function (b) { b.exercises.forEach(function (e) {
+    var s = MR_PITCHER_SWAP[e.name]; if (!s) return;
+    e.notes = 'Pitcher swap for ' + e.name + (e.notes ? ' · ' + e.notes : ''); e.name = s; e.cat = ((mrDbEx(s) || {}).cat) || e.cat;
+    if (/%$/.test(e.load || '') && !((mrDbEx(s) || {}).liftKey)) { var pv = parseFloat(e.load); var l2 = mrLoad(s, pv, ''); e.load = l2.load; e.notes += ' · ' + l2.notes; }
+  }); }); if (d.type === 'lift') d.label += ' · plan around the throwing schedule'; }); });
+}
+
 // ── Build a phase ───────────────────────────────────────────────────────────
 // opt: athlete, phase, weeks (4|5), days (4|3), pitcher, advanced, method, fcStyle ('classic'|'overcoming'),
 //      realPair ('bw'|'loaded'|'mb'|'complex'), eventAfter, goal (mph)
 function mrBuild(opt) {
   var P = MR_RULES.phases[opt.phase]; if (!P) throw new Error('Unknown phase ' + opt.phase);
+  if (mrIs6(opt)) return rz6Build(opt);   // Realization · 6-day (js/realization6.js)
   var pool = mrPool(), n = opt.weeks === 5 ? 5 : 4, days = opt.days === 3 ? 3 : 4;
   if (opt.method && !opt.advanced) { var u = mrMethodUse(opt.method); if (u && u.level === 'adv') opt.method = ''; }
   var mainUsed = {};
@@ -517,11 +527,7 @@ function mrBuild(opt) {
       days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) { return byDay[d] ? Object.assign({ day: d }, byDay[d]) : { day: d, type: 'off', label: 'OFF', blocks: [] }; }) });
   }
   // Pitchers: swap barbell pressing / overhead / catches
-  if (opt.pitcher) weekData.forEach(function (w) { w.days.forEach(function (d) { (d.blocks || []).forEach(function (b) { b.exercises.forEach(function (e) {
-    var s = MR_PITCHER_SWAP[e.name]; if (!s) return;
-    e.notes = 'Pitcher swap for ' + e.name + (e.notes ? ' · ' + e.notes : ''); e.name = s; e.cat = ((mrDbEx(s) || {}).cat) || e.cat;
-    if (/%$/.test(e.load || '') && !((mrDbEx(s) || {}).liftKey)) { var pv = parseFloat(e.load); var l2 = mrLoad(s, pv, ''); e.load = l2.load; e.notes += ' · ' + l2.notes; }
-  }); }); if (d.type === 'lift') d.label += ' · plan around the throwing schedule'; }); });
+  if (opt.pitcher) mrPitcherSwap(weekData);
   var names = {}; weekData.forEach(function (w) { w.days.forEach(function (d) { (d.blocks || []).forEach(function (b) { b.exercises.forEach(function (e) { names[e.name] = 1; }); }); }); });
   mrEnsureExercises(names);
   return {
@@ -529,9 +535,10 @@ function mrBuild(opt) {
     mrRules: { phase: opt.phase, days: days, pitcher: !!opt.pitcher, advanced: !!opt.advanced, method: opt.method || '', fcStyle: opt.fcStyle || 'classic', realPair: opt.realPair || 'bw', eventAfter: !!opt.eventAfter, speedStart: start ? start.label : 'Off-season chain (sandbox)', built: new Date().toISOString() }
   };
 }
+function mrIs6(opt) { return typeof rz6On === 'function' && rz6On(opt); }
 function mrTitle(opt) {
   var P = MR_RULES.phases[opt.phase], m = opt.method && typeof mtMethod === 'function' ? mtMethod(opt.method) : null;
-  return '📏 ' + P.label + (opt.phase === 'french' ? ' (' + (opt.fcStyle === 'overcoming' ? 'overcoming' : 'classic') + ')' : '') + (m ? ' · ' + m[2] : '') + ' · ' + (opt.days === 3 ? 3 : 4) + '-day · ' + (opt.weeks === 5 ? 5 : 4) + ' wk' + (opt.pitcher ? ' · pitcher' : '');
+  return '📏 ' + P.label + (opt.phase === 'french' ? ' (' + (opt.fcStyle === 'overcoming' ? 'overcoming' : 'classic') + ')' : '') + (m ? ' · ' + m[2] : '') + ' · ' + (mrIs6(opt) ? 6 : opt.days === 3 ? 3 : 4) + '-day · ' + (opt.weeks === 5 && !mrIs6(opt) ? 5 : 4) + ' wk' + (opt.pitcher ? ' · pitcher' : '');
 }
 
 // ── Rules check (speed) ─────────────────────────────────────────────────────
@@ -598,12 +605,14 @@ function mrOpenBuilder() {
 }
 function mrRenderBuilder() {
   var host = document.getElementById('mr-build'); if (!host) return;
-  var f = MR.f, sel = 'background:#0f1320;border:1px solid rgba(255,255,255,0.14);border-radius:6px;padding:6px 9px;color:#e2e8f0;font-size:12px;';
+  var f = MR.f; if (+f.days === 6 && f.phase !== 'realization') f.days = 4;
+  var six = mrIs6(f); if (six) { f.weeks = 4; f.method = ''; }
+  var sel = 'background:#0f1320;border:1px solid rgba(255,255,255,0.14);border-radius:6px;padding:6px 9px;color:#e2e8f0;font-size:12px;';
   var chip = function (k, v, label) { return '<span class="mr-chip" data-k="' + k + '" data-v="' + mrEsc(String(v)) + '" style="' + (String(f[k]) === String(v) ? MT_CHIP_ON : MT_CHIP) + '">' + label + '</span>'; };
   var methods = (MR_GEN_METHODS[f.phase] || []).map(function (id) { var m = mtMethod(id), u = mrMethodUse(id); return m ? [id, m[2], u] : null; }).filter(Boolean);
   var mss = null; try { mss = mtMSS(f.athlete); } catch (e) {}
   var P = MR_RULES.phases[f.phase];
-  var preview = P.weeks.slice(0, f.weeks).map(function (w, i) {
+  var preview = six ? RZ6.max.map(function (w, i) { return '<span style="display:inline-block;margin:0 8px 4px 0;font-family:\'DM Mono\',monospace;font-size:11px;color:' + (w.dl ? '#94a3b8' : '#e2e8f0') + ';">W' + (i + 1) + ' up to 2 @ ' + w.p[w.p.length - 1] + '%' + (w.dl ? ' (deload)' : '') + '</span>'; }).join('') : P.weeks.slice(0, f.weeks).map(function (w, i) {
     return '<span style="display:inline-block;margin:0 8px 4px 0;font-family:\'DM Mono\',monospace;font-size:11px;color:' + (w.dl ? '#94a3b8' : '#e2e8f0') + ';">W' + (i + 1) + ' ' + (f.phase === 'french' ? w.s + ' rounds · ' + w.r + ' @ ' + w.p + '%' : w.s + '×' + (w.r.indexOf(',') >= 0 ? '3 + 2×2' : w.r) + ' @ ' + w.p + '%' + (w.top ? '/' + w.top + '%' : '')) + (w.dl ? ' (deload)' : '') + '</span>';
   }).join('');
   host.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding:10px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.25);border-radius:8px;">'
@@ -613,13 +622,13 @@ function mrRenderBuilder() {
     + '<label style="font-size:11px;color:var(--text2);display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" id="mr-adv"' + (f.advanced ? ' checked' : '') + '> Advanced athlete</label></div>'
     + '<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin:4px 0 6px;">Phase</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">'
     + chip('phase', 'accumulation', 'Accumulation') + chip('phase', 'intensification', 'Intensification') + chip('phase', 'realization', 'Realization') + chip('phase', 'french', 'French contrast peak')
-    + '<span style="width:10px;"></span>' + chip('weeks', 4, '4 weeks') + chip('weeks', 5, '5 weeks') + '<span style="width:10px;"></span>' + chip('days', 4, '4-day U/L') + chip('days', 3, '3-day total body') + '</div>'
-    + '<div style="margin-bottom:10px;">' + preview + '<div style="font-size:10.5px;color:var(--text3);">Main lift · tempo ' + P.tempo + (f.phase === 'french' ? ' · rounds 3 → 4 → 2 (deload) → 5' : '') + ' · week 3 deload, week 4 heavier with less volume' + (f.weeks === 5 ? ' · week 5: one set fewer, +2.5%' : '') + '</div></div>'
+    + '<span style="width:10px;"></span>' + chip('weeks', 4, '4 weeks') + (six ? '' : chip('weeks', 5, '5 weeks')) + '<span style="width:10px;"></span>' + chip('days', 4, '4-day U/L') + chip('days', 3, '3-day total body') + (f.phase === 'realization' && typeof rz6On === 'function' ? chip('days', 6, '6-day: speed / max / dynamic effort') : '') + '</div>'
+    + '<div style="margin-bottom:10px;">' + preview + '<div style="font-size:10.5px;color:var(--text3);">' + (six ? 'Max upper (Day 1) and max lower (Day 2)' : 'Main lift') + ' · tempo ' + P.tempo + (f.phase === 'french' ? ' · rounds 3 → 4 → 2 (deload) → 5' : '') + ' · week 3 deload, week 4 heavier with less volume' + (f.weeks === 5 ? ' · week 5: one set fewer, +2.5%' : '') + '</div></div>'
     + (f.phase === 'french' ? '<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin:4px 0 6px;">French contrast</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'
       + chip('fcStyle', 'classic', 'Classic: heavy → BW plyo → loaded jump → overspeed') + chip('fcStyle', 'overcoming', 'Overcoming: iso → heavy → loaded jump → overspeed') + '</div>' : '')
     + (f.phase === 'realization' ? '<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin:4px 0 6px;">Pair the main lift with</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'
       + chip('realPair', 'bw', 'Contrast · BW jump') + chip('realPair', 'loaded', 'Contrast · loaded jump') + chip('realPair', 'mb', 'Contrast · med ball') + chip('realPair', 'complex', 'Complex (lift sets, then jumps)') + '</div>' : '')
-    + (methods.length ? '<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin:4px 0 6px;">Method on the main lift <span style="text-transform:none;font-weight:400;">— your sets × reps × % stay; the method changes how the reps are done</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'
+    + (methods.length && !six ? '<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin:4px 0 6px;">Method on the main lift <span style="text-transform:none;font-weight:400;">— your sets × reps × % stay; the method changes how the reps are done</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'
       + chip('method', '', 'None (straight sets)') + methods.map(function (m) { var adv = m[2] && m[2].level === 'adv'; return adv && !f.advanced ? '<span title="Advanced athletes only" style="' + MT_CHIP + 'opacity:.4;cursor:not-allowed;">' + mrEsc(m[1]) + ' · adv</span>' : chip('method', m[0], mrEsc(m[1]) + (adv ? ' · adv' : '')); }).join('') + '</div>' : '')
     + '<div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin:4px 0 6px;">Speed</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;font-size:11.5px;color:var(--text2);">'
@@ -627,7 +636,7 @@ function mrRenderBuilder() {
     + '<span>' + (mss ? 'Best ' + (mss.v * 2.237).toFixed(1) + ' mph (' + mrEsc(mss.src) + ')' : 'No top speed on file yet') + '</span>'
     + '<label>Goal <input id="mr-goal" type="number" step="0.1" min="10" max="30" value="' + mrEsc(String(f.goal || '')) + '" placeholder="mph" style="width:64px;' + sel + 'padding:4px 6px;"> mph</label>'
     + '<label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" id="mr-event"' + (f.eventAfter ? ' checked' : '') + '> Event right after this phase (spring report / competition)</label></div>'
-    + '<div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-bottom:12px;">' + (f.days === 4 ? 'Lift 1 acceleration · Lift 2 max-V (lower) · Lift 3 agility/decel · Lift 4 acceleration/curvilinear.' : 'Lift 1 acceleration · Lift 2 max-V · Lift 3 agility/decel + curvilinear.')
+    + '<div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-bottom:12px;">' + (six ? 'Mon acceleration + max upper · Tue max-V + max lower · Wed mobility / recovery · Thu curvilinear / football routes + dynamic effort total body · Fri accel / decel / agility + higher-rep total body · Sat tempo + mobility · Sun off.' : f.days === 4 ? 'Lift 1 acceleration · Lift 2 max-V (lower) · Lift 3 agility/decel · Lift 4 acceleration/curvilinear.' : 'Lift 1 acceleration · Lift 2 max-V · Lift 3 agility/decel + curvilinear.')
     + ' High-speed distance never rises more than 10% session to session; speed PRs every other week; deloads never flag. Exercises come from your pool — <a href="#" onclick="mrOpenRules(\'pool\');return false;" style="color:#a5b4fc;">edit your pool</a>.</div>'
     + '<div style="display:flex;gap:8px;justify-content:flex-end;"><button onclick="mrOpenRules(\'rules\')" style="padding:8px 14px;background:none;border:1px solid rgba(255,255,255,0.14);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">📏 My rules</button>'
     + '<button id="mr-go" style="padding:8px 18px;background:#6366f1;border:none;border-radius:7px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Build it → Program Builder</button></div>';
@@ -737,11 +746,16 @@ function mrRulesTab() {
     + mrH('Main compound lift — week by week')
     + '<table style="border-collapse:collapse;font-size:12px;margin-bottom:4px;"><tr style="color:#94a3b8;font-size:10px;text-transform:uppercase;"><td style="padding:4px 8px;">Phase</td><td style="padding:4px 8px;">W1</td><td style="padding:4px 8px;">W2</td><td style="padding:4px 8px;">W3 deload</td><td style="padding:4px 8px;">W4</td><td style="padding:4px 8px;">Tempo</td></tr>'
     + MR_RULES.order.map(ph).join('') + '</table>'
-    + mrRuleList(['Load by % of 1RM, with RPE as the check', 'Week 3 is the deload; week 4 goes up in intensity and down in overall volume', 'A 5-week phase adds one more week after week 4: one set fewer, +2.5%', 'Realization week 4: 3 × 3, then 2 × 2'])
+    + mrRuleList(['Load by % of 1RM, with RPE as the check', 'Week 3 is the deload; week 4 goes up in intensity and down in overall volume', 'A 5-week phase adds one more week after week 4: one set fewer, +2.5%', 'Realization week 4: 3 × 3, then 2 × 2', 'Realization · 6-day option: max upper and max lower work up to a heavy double — 85% → 89% → 80% (deload) → 93%'])
     + mrH('Day layout')
     + mrRuleList(['Speed always comes first', 'Upper day: A1 jump / med ball + A2 core · B1 main lift + B2 antagonist · C assistance · D remedial · E grip / forearm',
       'Lower day: the compound is paired with mobility (or an explosive jump)', 'Realization: the pairings move to contrast and complex — heavy lift → BW jump, loaded jump or med ball; or complex (lift sets, then jumps)',
       'Supporting lifts: C 3 × 8–12 · D 2–3 × 10–15 · E 2–3 sets (deload and week 4 drop a set)'])
+    + mrH('Realization · 6-day option')
+    + mrRuleList(['Day 1: resisted → free sprint contrast and steal starts (10–25 yd, 4–8 working reps) · horizontal press to a heavy double + plyo push-up or med ball · heavy row · cuff, grip, core',
+      'Day 2: flying 10s at 80–90% with a 10-yd build, then Sprint-Fly-Float-Fly (40–60 yd total) · squat to a heavy double + jump · hamstring, frontal plane, transverse plane, hip flexion, hip extension, adductor',
+      'Day 3: mobility / recovery menu — FRC, easy bike or walk, soft tissue + breathing, sauna / cold tub / pool', 'Day 4: curved sprints and football routes with a ball · dynamic effort: speed trap bar + speed bench at 50 → 55 → 60% with bands / chains, loaded jumps and throws at 30–45%, sled push / drag contrast',
+      'Day 5: sprint to stick, reactive, first-step reads / rundowns · higher-rep total body, assistance only (2–3 × 8–12)', 'Day 6: tempo 8–10 × 100 yd at 65–70% + mobility · Day 7 off'])
     + mrH('French contrast peak')
     + mrRuleList(['Lower 1 squat variation · Upper 1 horizontal push · Lower 2 deadlift from the floor · Upper 2 horizontal pull', 'Classic: 1 heavy compound · 2 bodyweight plyo · 3 loaded jump · 4 overspeed jump', 'Overcoming option: 1 overcoming mimic isometric · 2 heavy compound · 3 loaded jump · 4 overspeed jump', '3 → 5 rounds through the phase; the deload week is 2 rounds'])
     + mrH('Speed')

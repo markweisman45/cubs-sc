@@ -8,7 +8,7 @@
 <script src="js/error-log.js?v=4d9d9897"></script>
 <script src="js/app/00-hooks.js?v=2b916044"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-<script src="js/training-core.js?v=4a05e2b7"></script>
+<script src="js/training-core.js?v=40c536f3"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -456,7 +456,7 @@ function loadInfo(wi, di, ex){
   if (m !== 1) { a.beforeReady = a.lbs; a.lbs = TC.mround(a.lbs * m, 5); }
   return a;
 }
-function targetLoadAt(wi, di, ex){ var a = loadInfo(wi, di, ex); return a ? a.lbs : null; }
+function targetLoadAt(wi, di, ex, s){ var a = loadInfo(wi, di, ex); return a ? TC.setLbs(ex, a.lbs, s) : null; }
 function isBodyweight(ex){ return /^\s*(bw|bodyweight|body weight)\s*$/i.test(String(ex.load||'')); }
 function hasLoadField(block, ex, wi, di){
   if (block.blockType === 'speed' || block.blockType === 'esd' || block.blockType === 'mobility') return !!targetLoadAt(wi, di, ex);
@@ -500,7 +500,7 @@ function rxLine(block, ex, li){
   if (sets && reps) p.push('<b>'+sets+' × '+reps+'</b>'); else if (sets) p.push('<b>'+sets+' sets</b>'); else if (reps) p.push('<b>'+reps+'</b>');
   if (ex.distance) p.push(esc(ex.distance));
   var tl = li && li.lbs;
-  if (tl) p.push('@ <b>'+tl+' lbs'+TC.loadSuffix(ex)+(TC.extText ? esc(TC.extText(ex)) : '')+'</b>');
+  if (tl) p.push((ex.setLoads ? 'build '+TC.setLbs(ex, tl, 0)+' → ' : '@ ')+'<b>'+tl+' lbs'+TC.loadSuffix(ex)+(TC.extText ? esc(TC.extText(ex)) : '')+'</b>');
   else if (ex.load) p.push('@ '+esc(TC.loadText(ex, ex.load)));
   return p.join(' ');
 }
@@ -1024,7 +1024,7 @@ function exHTML(wi, di, bi, ei, block, ex, tag){
     } else if (simple) {
       h += '<div class="set-rx">' + esc([ex.reps, ex.distance].filter(Boolean).join(' · ') || 'Set ' + (s + 1)) + '</div>';
     } else {
-      if (showLoad) h += '<div class="fld' + (TC.loadSuffix(ex) ? ' wide' : '') + '"><input data-f="weight" type="number" inputmode="decimal" placeholder="' + esc(tl || lastWeight(ex, wi, di, s) || '—') + '" value="' + esc(e.weight || '') + '" oninput="setVal(\'' + k + '\',\'weight\',this.value)"><span class="u">lbs' + esc(TC.loadSuffix(ex)) + '</span></div>';
+      if (showLoad) h += '<div class="fld' + (TC.loadSuffix(ex) ? ' wide' : '') + '"><input data-f="weight" type="number" inputmode="decimal" placeholder="' + esc(TC.setLbs(ex, tl, s) || lastWeight(ex, wi, di, s) || '—') + '" value="' + esc(e.weight || '') + '" oninput="setVal(\'' + k + '\',\'weight\',this.value)"><span class="u">lbs' + esc(TC.loadSuffix(ex)) + '</span></div>';
       else h += '<div class="set-rx">' + (isBodyweight(ex) ? 'Bodyweight' : esc(ex.distance || '—')) + '</div>';
       if (repsField) h += '<div class="fld"><input data-f="actual_reps" type="number" inputmode="numeric" placeholder="' + tr + '" value="' + esc(e.actual_reps || '') + '" oninput="setVal(\'' + k + '\',\'actual_reps\',this.value)"><span class="u">reps' + repsSuffix(ex) + '</span></div>';
       else h += '<div class="set-rx">' + esc(ex.reps || ex.distance || '—') + '</div>';
@@ -1227,7 +1227,7 @@ function toggleSet(wi, di, bi, ei, s){
   if (e.done) {
     // Tapping ✓ on an empty set logs it as written
     var blk = PROG.weekData[wi].days[di].blocks[bi];
-    var tl = targetLoadAt(wi, di, ex), tr = TC.isRunEx(blk, ex) ? null : targetReps(ex, s);
+    var tl = targetLoadAt(wi, di, ex, s), tr = TC.isRunEx(blk, ex) ? null : targetReps(ex, s);
     var tw = tl || lastWeight(ex, wi, di, s);
     if (!e.weight && tw && hasLoadField(blk, ex, wi, di)) e.weight = String(tw);
     if (!e.actual_reps && tr !== null) e.actual_reps = String(tr);
@@ -1254,7 +1254,7 @@ function markSetDone(wi, di, bi, ei, s){
   var k = lk(wi, di, bi, ei, s), e = LOG[k] || (LOG[k] = {});
   if (e.done) return;
   e.done = true; e.t = Date.now();
-  var tl = targetLoadAt(wi, di, ex), tr = TC.isRunEx(b, ex) ? null : targetReps(ex, s);
+  var tl = targetLoadAt(wi, di, ex, s), tr = TC.isRunEx(b, ex) ? null : targetReps(ex, s);
   var tw = tl || lastWeight(ex, wi, di, s);
   if (!e.weight && tw && hasLoadField(b, ex, wi, di)) e.weight = String(tw);
   if (!e.actual_reps && tr !== null) e.actual_reps = String(tr);
@@ -1408,7 +1408,7 @@ function fillDayAsWritten(wi, di, auto, tAt){
         var k = lk(wi, di, bi, ei, s), e = LOG[k] || (LOG[k] = {});
         if (!e.done) {
           e.done = true; e.t = auto && tAt ? tAt : Date.now(); if (auto) e.auto = true; n++;   // auto-filled sets keep the time he trained, not when the link opened
-          var tl = targetLoadAt(wi, di, ex), tr = TC.isRunEx(b, ex) ? null : targetReps(ex, s);
+          var tl = targetLoadAt(wi, di, ex, s), tr = TC.isRunEx(b, ex) ? null : targetReps(ex, s);
           var tw = tl || lastWeight(ex, wi, di, s);
           if (!e.weight && tw && hasLoadField(b, ex, wi, di)) e.weight = String(tw);
           if (!e.actual_reps && tr !== null) e.actual_reps = String(tr);

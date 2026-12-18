@@ -69,6 +69,10 @@ ship them, and tell him in plain language what changed.
   ★/✕ in `cubs_sc_ex_pool_v1`). Method Library templates load through `Hooks.run('mt:template')`,
   which swaps lifts for his pool by movement and keeps the template's scheme.
 - 🧩 Build from my rules → `mrBuild(opt)` → Program Builder. Tests: `tests/e2e/rules-test.js`.
+- 📏 Realization · 6-day (`js/realization6.js`, `rz6…`): `mrBuild({ phase: 'realization', days: 6 })`, always 4 weeks; the 4- and 3-day
+  versions are unchanged. Max days use `ex.setLoads` (each set's share of the top load; `TC.setLbs` turns it into that set's lbs on the
+  athlete page). `ex.totalDist` = distance is a whole Sprint-Fly-Float-Fly run, so the next phase doesn't read it as a fly zone.
+  Tests: `tests/e2e/realization6-test.js`.
 - **Speed starts from the athlete** (`mrSpeedStart`): on Mark's program → the last full week of his most
   recent sent program as of today (Mark: assume they follow it); not on it → a level Mark picks
   (`cubs_sc_speed_start_v1`). The generator and the 🌵 Spring Ramp (`mrRampFit`, a `mt:template`
