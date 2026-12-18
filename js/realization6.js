@@ -20,16 +20,27 @@ var RZ6 = {
 };
 // Library exercises this phase needs (added the first time it is built)
 [
-  ['COD/Agility', 'Football Routes (with ball)', '', 'Slant, out, curl, post, corner, go — catch every ball, change the route each rep'],
-  ['COD/Agility', 'Reactive Mirror Drill', '', 'Partner leads, you mirror — react, do not guess; stick the last stop'],
+  ['COD/Agility', 'Football Routes', '', 'Slant, out, curl, post, corner, go — catch every ball, change the route each rep'],
+  ['COD/Agility', 'Mirror Dodge', '', 'Partner leads, you mirror — react, do not guess; stick the last stop'],
   ['COD/Agility', 'First-Step Reads / Rundown', '', 'Baseball reads: react to the ball off the bat or the runner, win the first step, stop under control'],
   ['Mobility', 'Shoulder CARs', '', 'Slow, biggest circle you own, no rib or low-back movement'],
   ['Mobility', 'Easy Bike or Walk', '', 'Nose-breathing pace — you should finish fresher than you started'],
-  ['Mobility', 'Soft Tissue (foam roll / ball)', '', 'Quads, glutes, calves, lats — slow passes, about 1 min each area'],
+  ['Mobility', 'Foam Roll - General', '', 'Quads, glutes, calves, lats — slow passes, about 1 min each area'],
+  ['Mobility', 'PAILs / RAILs Hip ER/IR Phase 1', '', 'Hold the stretch 1–2 min. PAILs: press into the floor 10 s. RAILs: pull deeper 10 s'],
+  ['Squat Variations', 'Cable SL Hip Flexion (standing)', '', 'Drive the knee up against the cable, stay tall'],
   ['Mobility', '90/90 Breathing', '', 'Feet on the wall, long exhale through the mouth, ribs down'],
   ['Mobility', 'Sauna, Cold Tub or Pool', '', 'Pick one']
 ].forEach(function (e) { MR_NEW_EX.push(e); });
 
+// % of 1RM works when the lift has its own 1RM link or is in his load-ratio table (Bb Bench Press has no link in the live library)
+function rz6Linked(name) { var d = mrDbEx(name); return !!((d && d.liftKey) || (typeof loadRatioFor === 'function' && loadRatioFor(name))); }
+function rz6Load(name, pct) { return rz6Linked(name) ? { load: pct + '%', notes: '' } : mrLoad(name, pct, ''); }
+// Max press = his first bench / floor press in the pool (never a cable or machine press)
+function rz6Press(pool, used) {
+  var x = (pool.hpush || []).find(function (p) { return /bench press|floor press|barbell press/i.test(p.name) && !/band|overcoming|\biso\b|eccentric|pause|\bSA\b|alt /i.test(p.name); });
+  if (!x) return mrPick(pool, 'hpush', used, { needKey: true });
+  used[x.name] = 1; return x;
+}
 function rz6On(opt) { return !!opt && opt.phase === 'realization' && +opt.days === 6; }
 function rz6X(name, pool, group) {
   var hit = group ? (pool[group] || []).find(function (p) { return p.name === name; }) : null;
@@ -88,10 +99,10 @@ function rz6Speed(P, wi, pool, ctx) {
   var two = warm(u2).concat([mrSpd(rz6Pick(['Fly (variation)'], pool, 'maxv', u2), 'B', 1, M.fly, 10, RZ6.flyPct[wi], '3:00', 'Flying 10s — 10-yd build, then 10 yd tall and relaxed at 80–90%'), sfff]);
   var four = warm(u4).concat([
     mrSpd(rz6Pick(['Curved Sprint (1st to 3rd)', 'Curve Sprint'], pool, 'curve', u4), 'B', 1, C.r, C.d, pct === '95–100%' ? '90–95%' : pct, '2:30', 'Run the bases arc: first to third, or home to second. Lean from the ankles, outside arm drives across'),
-    mrSpd(rz6X('Football Routes (with ball)', pool), 'C', 1, G.route.r, G.route.d, dl ? '80%' : '90%', '1:30', 'Change the route every rep; stop under control after the catch')]);
+    mrSpd(rz6X('Football Routes', pool), 'C', 1, G.route.r, G.route.d, dl ? '80%' : '90%', '1:30', 'With a ball — change the route every rep; stop under control after the catch')]);
   var five = warm(u5).concat([
     mrSpd(rz6Pick(['Sprint (__yd) Decel (__yd)', 'Sprint-Cut-Decel'], pool, 'agility', u5), 'B', 1, G.reps, 10, dl ? '85%' : '90%', '1:30', 'Sprint to stick: 5–10 yd, then stop dead and hold 2 s — one decel for every accel'),
-    mrSpd(rz6X('Reactive Mirror Drill', pool), 'C', 1, G.reps, 10, dl ? '80%' : '90%', '1:30', 'Reactive: mirror, ball drop or partner cue — every rep ends in a stop'),
+    mrSpd(rz6X('Mirror Dodge', pool), 'C', 1, G.reps, 10, dl ? '80%' : '90%', '1:30', 'Reactive: mirror, ball drop or partner cue — every rep ends in a stop'),
     mrSpd(rz6X('First-Step Reads / Rundown', pool), 'C', 1, G.reps, 10, dl ? '80%' : '90%', '1:30', 'Alternate first-step reads and rundowns')]);
   return { 1: one, 2: two, 4: four, 5: five };
 }
@@ -99,7 +110,7 @@ function rz6Speed(P, wi, pool, ctx) {
 // ── Lifts ───────────────────────────────────────────────────────────────────
 // Heavy double: the load is the top set; setLoads = each set's share of it, so the phone shows the right weight per set
 function rz6Max(x, wi, complex) {
-  var W = RZ6.max[wi], top = W.p[W.p.length - 1], lo = mrLoad(x.name, top, '');
+  var W = RZ6.max[wi], top = W.p[W.p.length - 1], lo = rz6Load(x.name, top);
   var o = mrLift(x, 'A', W.r.length, W.r.join(','), lo.load, '10X0', complex ? '3:00' : ':20', (W.dl ? 'Deload — ' : 'Work up to a heavy double — ') + W.r.map(function (r, i) { return r + ' @ ' + W.p[i] + '%'; }).join(' · ') + (complex ? '. Complex — all lift sets first, then the jumps or throws' : '. Then 20 s to the contrast'));
   o.setLoads = W.p.map(function (p) { return Math.round(p / top * 1000) / 1000; });
   return o;
@@ -118,19 +129,19 @@ function rz6Lifts(wi, opt, pool, mains) {
     acc('e', g1, 'D', mrGripReps(g1)), acc('e', mrPick(pool, 'core', u1), 'D', '8ea')];
   var sq = rz6Max(mains.squat, wi, opt.realPair === 'complex'), two = [sq, mrLift(jump, 'A', n, '3', opt.realPair === 'loaded' ? '10–20% BW' : 'BW', 'X', '3:00', cue),
     acc('c', rz6Pick(['Nordic Curl'], pool, 'ham', u2), 'B', '4–6'), acc('c', rz6Pick(['Goblet Lateral Lunge', 'Lateral Lunge (deficit)'], pool, 'single', u2), 'B', '6–8ea'),
-    acc('d', rz6Pick(['Cable Wood Chop', 'Landmine Rotations'], pool, 'core', u2), 'C', '8ea'), acc('d', rz6Pick(['Hanging Leg Raise'], pool, 'core', u2), 'C', '8–10'),
+    acc('d', rz6Pick(['Half Kneeling Cable Chop', 'Cable Wood Chop', 'Landmine Rotations'], pool, 'core', u2), 'C', '8ea'), acc('d', rz6X('Cable SL Hip Flexion (standing)', pool), 'C', '8–10ea'),
     acc('d', rz6Pick(['Barbell Hip Thrust', 'Bb Hip Bridge'], pool, 'ham', u2), 'D', '8–10'), acc('d', rz6Pick(['Copenhagen Plank'], pool, 'remedial', u2), 'D', '20 s ea')];
   [['Hamstring', 2], ['Frontal plane', 3], ['Transverse plane', 4], ['Hip flexion', 5], ['Hip extension', 6], ['Adductor', 7]].forEach(function (t) { if (two[t[1]]) two[t[1]].notes = t[0]; });
   // Day 4: Dynamic Effort — speed pull + speed bench with bands / chains, then jumps and throws at 30–45%, then sled contrast
-  var tb = rz6X('Trap Bar Deadlift', pool, 'hinge'), de = function (x, reps, ext) { var l = mrLoad(x.name, D.pct[wi], ''), o = mrLift(x, 'A', D.sets[wi], reps, l.load, '10X0', '1:00', 'Dynamic effort — bar speed is the goal; slows down → take weight off' + (l.notes ? ' · ' + l.notes : '')); o.ext = ext; return o; };
-  var jl = mrLoad('Trap Bar Jumps', D.jump[wi], '');
+  var tb = rz6X('Trap Bar Deadlift', pool, 'hinge'), de = function (x, reps, ext) { var l = rz6Load(x.name, D.pct[wi]), o = mrLift(x, 'A', D.sets[wi], reps, l.load, '10X0', '1:00', 'Dynamic effort — bar speed is the goal; slows down → take weight off' + (l.notes ? ' · ' + l.notes : '')); o.ext = ext; return o; };
+  var jx = rz6Pick(['Trap Bar Counter Movement Jump', 'Trap Bar Squat Jump', 'Trap Bar Jumps'], pool, 'fc_lo_load', u4);
   var four = [de(tb, '2', 'Light bands'), de(mains.hpush, '3', 'Chains'),
-    mrLift(rz6X('Trap Bar Jumps', pool, 'jump'), 'B', D.power[wi], '3', jl.load, 'X', '1:00', 'Loaded jump, 30–45% — or swap in a hang clean or high pull' + (jl.notes ? ' · ' + jl.notes : '')), mrLift(rz6Pick(['Mb Ovhd Toss'], pool, 'mb', u4), 'B', D.power[wi], '3', '8–12 lb', 'X', '1:30', 'Max-intent throw'),
+    mrLift(jx, 'B', D.power[wi], '3', D.jump[wi] + '% of trap bar DL', 'X', '1:00', 'Loaded jump, 30–45% — or swap in a hang clean or high pull'), mrLift(rz6Pick(['Mb Ovhd Toss'], pool, 'mb', u4), 'B', D.power[wi], '3', '8–12 lb', 'X', '1:30', 'Max-intent throw'),
     mrLift(rz6X('Prowler Push', pool, 'single'), 'C', D.power[wi], '15yd', 'Heavy', 'X', ':20', 'Contrast — heavy push, strip weight, then the drag'), mrLift(rz6X('Reverse Sled March', pool), 'C', D.power[wi], '15yd', 'Moderate', '', '2:00', 'Drag back, fast feet')];
   // Day 5: higher reps, assistance only
-  var five = [acc('c', rz6Pick(['RFE Split Squat (DB)', 'Db Split Squat'], pool, 'single', u5), 'A', '8–12ea'), acc('c', rz6Pick(['Incline DB Press', 'Neutral Grip DB Bench Press'], pool, 'hpush', u5), 'A'),
+  var five = [acc('c', rz6Pick(['RFE Split Squat (DB)', 'Db Split Squat'], pool, 'single', u5), 'A', '8–12ea'), acc('c', rz6Pick(['Db Incline Bench Press', 'Incline DB Press', 'Neutral Grip DB Bench Press'], pool, 'hpush', u5), 'A'),
     acc('c', rz6Pick(['Bb RDL', 'Split Stance DB RDL'], pool, 'ham', u5), 'B'), acc('c', rz6Pick(['Lat Pulldown', 'Chest Supported DB Row'], pool, 'vpull', u5), 'B'),
-    acc('d', rz6Pick(['DB Lateral Raise'], pool, 'shoulder', u5), 'C'), acc('d', rz6X('DB Hammer Curl', pool), 'C'),
+    acc('d', rz6Pick(['Powell Raise', 'DB Lateral Raise'], pool, 'shoulder', u5), 'C'), acc('d', rz6X('DB Hammer Curl', pool), 'C'),
     acc('d', rz6X('Rope Pushdown', pool), 'D'), acc('d', rz6Pick(['Cable External Rotation', 'Band External Rotation'], pool, 'shoulder', u5), 'D'),
     acc('e', g5, 'E', mrGripReps(g5)), acc('e', mrPick(pool, 'core', u5), 'E', '8ea')];
   return { 1: one.filter(Boolean), 2: two.filter(Boolean), 4: four.filter(Boolean), 5: five.filter(Boolean) };
@@ -140,9 +151,9 @@ function rz6Recovery() {
   return [
     { blockType: 'mobility', label: 'Option 1 · FRC — CARs, PAILs / RAILs', exercises: [
       rz6Mob('Quadruped Hip CARs', 'A', 2, '3ea', ':15', 'Slow, biggest circle you own'), rz6Mob('Shoulder CARs', 'A', 2, '3ea', ':15', 'Ribs down, no low-back movement'),
-      rz6Mob('Hip 90/90 Series', 'B', 2, '2ea', ':30', 'PAILs / RAILs: hold the stretch 1–2 min, push into the floor 10 s, then pull deeper 10 s'), rz6Mob('HK Dorsiflexion P/R', 'B', 2, '2ea', ':30', 'PAILs / RAILs: push 10 s, then pull deeper 10 s')] },
+      rz6Mob('PAILs / RAILs Hip ER/IR Phase 1', 'B', 2, '2ea', ':30', 'PAILs / RAILs: hold the stretch 1–2 min, push into the floor 10 s, then pull deeper 10 s'), rz6Mob('HK Dorsiflexion P/R', 'B', 2, '2ea', ':30', 'PAILs / RAILs: push 10 s, then pull deeper 10 s')] },
     { blockType: 'mobility', label: 'Option 2 · Easy bike or walk', exercises: [rz6Mob('Easy Bike or Walk', 'A', 1, '15–20 min', '', 'Conversation pace')] },
-    { blockType: 'mobility', label: 'Option 3 · Soft tissue + breathing', exercises: [rz6Mob('Soft Tissue (foam roll / ball)', 'A', 1, '8–10 min'), rz6Mob('90/90 Breathing', 'A', 2, '5 breaths', ':30', 'Long exhale')] },
+    { blockType: 'mobility', label: 'Option 3 · Soft tissue + breathing', exercises: [rz6Mob('Foam Roll - General', 'A', 1, '8–10 min', '', 'Foam roll or ball — quads, glutes, calves, lats'), rz6Mob('90/90 Breathing', 'A', 2, '5 breaths', ':30', 'Long exhale')] },
     { blockType: 'mobility', label: 'Option 4 · Sauna, cold tub or pool', exercises: [rz6Mob('Sauna, Cold Tub or Pool', 'A', 1, '10–15 min', '', 'Pick one')] }
   ];
 }
@@ -150,7 +161,7 @@ function rz6Recovery() {
 // ── Build ───────────────────────────────────────────────────────────────────
 function rz6Build(opt) {
   var pool = mrPool(), mu = {}, best = null;
-  var mains = { squat: mrPick(pool, 'squat', mu, { needKey: true }), hpush: mrPick(pool, 'hpush', mu, { needKey: true }), hpull: mrPick(pool, 'hpull', mu) };
+  var mains = { squat: mrPick(pool, 'squat', mu, { needKey: true }), hpush: rz6Press(pool, mu), hpull: mrPick(pool, 'hpull', mu) };
   try { var mss = typeof mtMSS === 'function' ? mtMSS(opt.athlete) : null; if (mss) best = mss.v * 2.237; } catch (e) { __errLog.caught(e, 'realization 6-day top speed'); }
   var start = mrSpeedStart(opt.athlete, opt.startLevel), P = rz6Plans(start), ctx = { pr: mrPrWeeks(4, opt.eventAfter), eventAfter: !!opt.eventAfter, goal: opt.goal || null, best: best };
   var W = [];
