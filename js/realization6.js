@@ -98,9 +98,9 @@ function rz6Speed(P, wi, pool, ctx) {
 
 // ── Lifts ───────────────────────────────────────────────────────────────────
 // Heavy double: the load is the top set; setLoads = each set's share of it, so the phone shows the right weight per set
-function rz6Max(x, wi) {
+function rz6Max(x, wi, complex) {
   var W = RZ6.max[wi], top = W.p[W.p.length - 1], lo = mrLoad(x.name, top, '');
-  var o = mrLift(x, 'A', W.r.length, W.r.join(','), lo.load, '10X0', ':20', (W.dl ? 'Deload — ' : 'Work up to a heavy double — ') + W.r.map(function (r, i) { return r + ' @ ' + W.p[i] + '%'; }).join(' · ') + '. Then 20 s to the contrast');
+  var o = mrLift(x, 'A', W.r.length, W.r.join(','), lo.load, '10X0', complex ? '3:00' : ':20', (W.dl ? 'Deload — ' : 'Work up to a heavy double — ') + W.r.map(function (r, i) { return r + ' @ ' + W.p[i] + '%'; }).join(' · ') + (complex ? '. Complex — all lift sets first, then the jumps or throws' : '. Then 20 s to the contrast'));
   o.setLoads = W.p.map(function (p) { return Math.round(p / top * 1000) / 1000; });
   return o;
 }
@@ -112,11 +112,11 @@ function rz6Lifts(wi, opt, pool, mains) {
   var cue = opt.realPair === 'complex' ? 'Complex — after all the lift sets' : 'Contrast — max intent right after each heavy set';
   var row = function (x, r, s) { return mrLift(x, 'B', s, r, 'RPE 8', '20X0', '2:00', 'Heavy row — own the top position'); };
   var g1 = mrPick(pool, 'grip', u1), g5 = mrPick(pool, 'grip', u5);
-  var one = [rz6Max(mains.hpush, wi), mrLift(push, 'A', n, '3', /MB|Ball/i.test(push.name) ? 'Heavy ball' : 'BW', 'X', '3:00', cue),
+  var one = [rz6Max(mains.hpush, wi, opt.realPair === 'complex'), mrLift(push, 'A', n, '3', /MB|Ball/i.test(push.name) ? 'Heavy ball' : 'BW', 'X', '3:00', cue),
     row(mains.hpull, wi === 2 ? '5' : '4–6', wi === 2 ? 2 : 4), mrLift(mrPick(pool, 'core', u1), 'B', wi === 2 ? 2 : 3, '8ea', 'BW', '', '1:00'),
     acc('d', mrPick(pool, 'shoulder', u1), 'C'), acc('d', mrPick(pool, 'shoulder', u1), 'C'),
     acc('e', g1, 'D', mrGripReps(g1)), acc('e', mrPick(pool, 'core', u1), 'D', '8ea')];
-  var sq = rz6Max(mains.squat, wi), two = [sq, mrLift(jump, 'A', n, '3', opt.realPair === 'loaded' ? '10–20% BW' : 'BW', 'X', '3:00', cue),
+  var sq = rz6Max(mains.squat, wi, opt.realPair === 'complex'), two = [sq, mrLift(jump, 'A', n, '3', opt.realPair === 'loaded' ? '10–20% BW' : 'BW', 'X', '3:00', cue),
     acc('c', rz6Pick(['Nordic Curl'], pool, 'ham', u2), 'B', '4–6'), acc('c', rz6Pick(['Goblet Lateral Lunge', 'Lateral Lunge (deficit)'], pool, 'single', u2), 'B', '6–8ea'),
     acc('d', rz6Pick(['Cable Wood Chop', 'Landmine Rotations'], pool, 'core', u2), 'C', '8ea'), acc('d', rz6Pick(['Hanging Leg Raise'], pool, 'core', u2), 'C', '8–10'),
     acc('d', rz6Pick(['Barbell Hip Thrust', 'Bb Hip Bridge'], pool, 'ham', u2), 'D', '8–10'), acc('d', rz6Pick(['Copenhagen Plank'], pool, 'remedial', u2), 'D', '20 s ea')];
