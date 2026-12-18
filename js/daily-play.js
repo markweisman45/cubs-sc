@@ -133,7 +133,7 @@ function dpDraft(name, iso) {
   var phase = (x.pb.mrRules && x.pb.mrRules.phase) || String(x.pb.phase || '').toLowerCase();
   if (/transmut/.test(phase)) phase = 'intensification';
   if (/french/i.test(x.pb.name || '') ) phase = 'french';
-  var deload = !!x.wk.isDeload, main = dpMain(x.day, phase === 'french');
+  var deload = !!x.wk.isDeload, main = dpMain(x.day, phase === 'french' || !!(x.pb.mrRules && x.pb.mrRules.days === 6));
   var S1 = {
     acc: 'Acceleration day — win your first three steps: push the ground back, stay low and drive out.',
     maxv: 'Max-velocity day — get to top speed and hold it: tall, fast feet, relaxed shoulders.',
@@ -144,7 +144,9 @@ function dpDraft(name, iso) {
     lift: (/upper/i.test(lbl) ? 'Upper-body strength day.' : /lower/i.test(lbl) ? 'Lower-body strength day.' : 'Strength day.')
   }[th];
   var S2 = '';
-  if (main && th !== 'esd' && th !== 'mob') S2 = deload ? 'Lighter week on ' + main + ' — move well and leave some in the tank.'
+  if (main && /dynamic effort/i.test(lbl)) S2 = 'The bar is light on purpose — move ' + main + ' as fast as you can on every rep.';
+  else if (main && /higher-rep/i.test(lbl)) S2 = 'Lighter weights, higher reps in the lift — clean, controlled work.';
+  else if (main && th !== 'esd' && th !== 'mob') S2 = deload ? 'Lighter week on ' + main + ' — move well and leave some in the tank.'
     : phase === 'accumulation' ? main + ' is the main lift — control the way down and own every rep.'
     : phase === 'intensification' ? main + ' goes heavier today — every rep crisp and fast.'
     : phase === 'realization' ? 'Heavy ' + main + ' — fewer reps, full intent on every one.'

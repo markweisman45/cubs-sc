@@ -23,7 +23,7 @@ Hooks.on('annual:blockModal', function (m, b) {
   box.innerHTML = '<label style="font-size:10px;color:#fbbf24;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Program for this block</label>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><select id="asp-phase" style="' + sel + 'flex:1;min-width:220px;">'
     + ASP_PHASES.map(function (p) { return '<option value="' + p[0] + '"' + ((b.mrPhase || '') === p[0] ? ' selected' : '') + '>' + escHtml(p[1]) + '</option>'; }).join('') + '</select>'
-    + '<select id="asp-days" style="' + sel + '"><option value="4"' + (b.mrDays !== 3 ? ' selected' : '') + '>4-day U/L</option><option value="3"' + (b.mrDays === 3 ? ' selected' : '') + '>3-day total body</option></select></div>'
+    + '<select id="asp-days" style="' + sel + '"><option value="4"' + (b.mrDays !== 3 && b.mrDays !== 6 ? ' selected' : '') + '>4-day U/L</option><option value="3"' + (b.mrDays === 3 ? ' selected' : '') + '>3-day total body</option><option value="6"' + (b.mrDays === 6 ? ' selected' : '') + '>6-day (Realization only)</option></select></div>'
     + '<div style="font-size:10.5px;color:var(--text3);margin-top:5px;">🚀 Start Program builds it from your rules for the athlete — his speed volume picks up from his last program. Weeks over 5 repeat the phase.</div>'
     + (b.tplKey && !b.mrPhase ? '<div style="font-size:10.5px;color:var(--text3);margin-top:3px;">Now: loads the phase template "' + escHtml(b.tplKey) + '".</div>' : '');
   var anchor = grid.closest('div[style*="grid-template-columns"]');
@@ -32,7 +32,7 @@ Hooks.on('annual:blockModal', function (m, b) {
 Hooks.transform('annual:blockSave', function (b, m) {
   var ph = m && m.querySelector('#asp-phase'); if (!ph) return b;
   var v = ph.value, days = +(m.querySelector('#asp-days') || {}).value || 4;
-  if (v) { b.mrPhase = v; b.mrDays = days; b.type = ASP_TYPE[v] || b.type; if (b.tplKey) { b.tplKeyWas = b.tplKey; delete b.tplKey; } }
+  if (v) { b.mrPhase = v; b.mrDays = days === 6 && v !== 'realization' ? 4 : days; b.type = ASP_TYPE[v] || b.type; if (b.tplKey) { b.tplKeyWas = b.tplKey; delete b.tplKey; } }
   else if (b.mrPhase) { delete b.mrPhase; delete b.mrDays; if (b.tplKeyWas) { b.tplKey = b.tplKeyWas; delete b.tplKeyWas; } }
   return b;
 }, 'annual speed · block program');
@@ -43,7 +43,7 @@ Hooks.on('annual:start', function (ctx) {
   var go = function () {
     setTimeout(function () {
       var who = ath.indexOf('grp:') === 0 ? '(Sandbox)' : ath;
-      var opt = { athlete: who, phase: b.mrPhase, weeks: (b.weeks || 4) >= 5 ? 5 : 4, days: b.mrDays === 3 ? 3 : 4, pitcher: mrIsPitcher(who), advanced: mrLevel(who) === 'advanced', fcStyle: 'classic', realPair: 'bw', eventAfter: false };
+      var opt = { athlete: who, phase: b.mrPhase, weeks: (b.weeks || 4) >= 5 ? 5 : 4, days: b.mrDays === 3 || b.mrDays === 6 ? b.mrDays : 4, pitcher: mrIsPitcher(who), advanced: mrLevel(who) === 'advanced', fcStyle: 'classic', realPair: 'bw', eventAfter: false };
       var st; try { st = mrBuild(opt); } catch (e) { __errLog.caught(e, 'annual build from rules'); return; }
       mtLoadIntoBuilder({ name: mrTitle(opt), notes: 'Built from your rules', pbState: st, mr: true }, who, { weeks: b.weeks, startDate: b.startDate, name: (BLOCK_TYPES[b.type] || {}).label + ' — ' + (who === '(Sandbox)' ? 'group' : who) });
       if (typeof PB_STATE !== 'undefined' && PB_STATE) PB_STATE.mrRules = st.mrRules;
@@ -91,14 +91,14 @@ function aspSpeedModel(M) {
       // projection from the rules, carried on from wherever the last week left off
       var key = w.b.id;
       if (!plans[key]) {
-        var n = (w.b.weeks || 4) >= 5 ? 5 : 4, st = startOf(), P = {};
-        ['accel', 'maxv', 'agility', 'curve'].forEach(function (t) { P[t] = mrSpeedPlanFrom(st, t, n); });
-        plans[key] = { P: P, n: n, pr: mrPrWeeks(n, false), days: w.b.mrDays === 3 ? 3 : 4 };
+        var six = mrIs6({ phase: w.b.mrPhase, days: w.b.mrDays }), n = (w.b.weeks || 4) >= 5 && !six ? 5 : 4, st = startOf(), P = six ? rz6Plans(st) : {};
+        if (!six) ['accel', 'maxv', 'agility', 'curve'].forEach(function (t) { P[t] = mrSpeedPlanFrom(st, t, n); });
+        plans[key] = { P: P, n: n, pr: mrPrWeeks(n, false), days: six ? 6 : w.b.mrDays === 3 ? 3 : 4 };
       }
-      var pl = plans[key], i = (w.wkInBlock - 1) % pl.n, v = function (t) { return pl.P[t][i].r * pl.P[t][i].d; };
+      var pl = plans[key], i = (w.wkInBlock - 1) % pl.n, v = function (t) { var x = pl.P[t][i]; return x.yd != null ? x.yd : x.r * x.d; };
       var hsd = (pl.days === 4 ? 2 : 1) * v('accel') + v('maxv') + v('curve');
       e = { hsd: Math.round(hsd), days: null, pr: pl.pr[i], dl: i === 2, total: Math.round(hsd + v('agility')), src: 'rules' };
-      if (i !== 2) { cur = {}; ['accel', 'maxv', 'agility', 'curve'].forEach(function (t) { cur[t] = [pl.P[t][i].r, pl.P[t][i].d]; }); }
+      if (i !== 2) { cur = {}; ['accel', 'maxv', 'agility', 'curve'].forEach(function (t) { cur[t] = pl.days === 6 && t === 'maxv' ? [Math.max(1, Math.round(v(t) / 30)), 30] : pl.days === 6 && t === 'agility' ? [Math.max(1, Math.round(v(t) / 20)), 20] : [pl.P[t][i].r, pl.P[t][i].d]; }); }
     }
     if (e) {
       // rule checks against the last full week (deloads never flag)

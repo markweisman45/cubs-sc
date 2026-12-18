@@ -200,6 +200,8 @@ var TC = (function () {
     var was = ex.calcWeight || null;
     return { lbs: lbs, how: w.source, was: was, oneRM: Math.round(w.oneRM), pct: pct };
   }
+  // Work-up sets: ex.setLoads = each set's share of the written load (last = 1) → that set's lbs
+  function setLbs(ex, lbs, s) { var m = lbs && s != null && ex && ex.setLoads ? ex.setLoads[Math.min(s, ex.setLoads.length - 1)] : null; return m ? mround(lbs * m, 5) : lbs; }
   // Sets where logged reps came in under target, per exercise, for one day
   function sessionMisses(pb, log, wi, di) {
     var out = [], day = pb.weekData[wi].days[di];
@@ -439,7 +441,7 @@ var TC = (function () {
     DAYS: DAYS, num: num, lk: lk, namedExs: namedExs, localISO: localISO, parseISO: parseISO, mround: mround,
     pctOf: pctOf, targetReps: targetReps, setCount: setCount, repDistanceFt: repDistanceFt, repsPerSet: repsPerSet,
     isRunEx: isRunEx, isHighEffort: isHighEffort, dayDate: dayDate, dayHasWork: dayHasWork,
-    cueFor: cueFor, epley: epley, liftId: liftId, liftSessions: liftSessions, isStrengthLift: isStrengthLift, isDeloadWeek: isDeloadWeek, prescribedLbs: prescribedLbs, working1RM: working1RM, autoLoad: autoLoad, sessionMisses: sessionMisses,
+    cueFor: cueFor, epley: epley, liftId: liftId, liftSessions: liftSessions, isStrengthLift: isStrengthLift, isDeloadWeek: isDeloadWeek, prescribedLbs: prescribedLbs, working1RM: working1RM, autoLoad: autoLoad, setLbs: setLbs, sessionMisses: sessionMisses,
     readiness: readiness, readinessAdjust: readinessAdjust, bestJump: bestJump,
     dayLoad: dayLoad, plannedDayLoad: plannedDayLoad,
     newUid: newUid, ensureUids: ensureUids, buildRemap: buildRemap, applyRemap: applyRemap, upgradeLog: upgradeLog, rxText: rxText,
