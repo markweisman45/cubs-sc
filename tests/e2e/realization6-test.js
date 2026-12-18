@@ -42,6 +42,20 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8931);
   ok('athlete rules apply, no bands on dumbbells', /^Db Bench Press\|/.test(chk.hoer[0]) && /Safety Bar Squat/.test(chk.hoer[1]) && !/chains/i.test(chk.hoer[3]), chk.hoer);
   ok('next phase picks up fly zones, not whole runs', chk.chain.maxv[1] <= 30, chk.chain);
 
+  // Mark's live library: no 1RM link on the benches, and some exercises missing — the press stays a bench, each slot keeps its movement
+  const live = await p.evaluate(() => {
+    const keep = EXERCISE_DB.slice(), keys = keep.map(e => e && e.liftKey);
+    const gone = /^(Cable Wood Chop|Hanging Leg Raise|Trap Bar Jumps|Incline DB Press|DB Lateral Raise|Plyo Push Up)$/;
+    EXERCISE_DB.splice(0, EXERCISE_DB.length, ...keep.filter(e => e && !gone.test(e.name))); EXERCISE_DB.forEach(e => { if (/^(Bb|Db) Bench Press$/.test(e.name)) e.liftKey = ''; });
+    EXERCISE_DB.push({ cat: 'UB Horizontal Push', name: 'Seated SA Cable Press', liftKey: 'Seated SA Cable Press' });
+    const s = mrBuild({ phase: 'realization', days: 6 }), d = (w, i) => s.weekData[w].days[i].blocks[1].exercises;
+    const o = { press: [0, 1, 2, 3].map(w => d(w, 0)[0].name + ' ' + d(w, 0)[0].load), de: d(0, 3).map(e => e.name + ' ' + e.load), d2: d(0, 1).map(e => e.name + '|' + e.notes), dup: mrCheck(s).length };
+    EXERCISE_DB.splice(0, EXERCISE_DB.length, ...keep); keep.forEach((e, i) => { if (e) e.liftKey = keys[i]; });
+    return o;
+  });
+  ok('live library: bench is the max press at 85 / 89 / 80 / 93%', live.press.join() === 'Bb Bench Press 85%,Bb Bench Press 89%,Bb Bench Press 80%,Bb Bench Press 93%', live.press);
+  ok('live library: dynamic effort + day 2 movements', live.de[0] === 'Trap Bar Deadlift 50%' && live.de[1] === 'Bb Bench Press 50%' && /^Trap Bar .*30% of trap bar DL/.test(live.de[2]) && live.d2.some(x => /Hip Flexion.*\|Hip flexion/.test(x)) && live.d2.some(x => /Chop|Rotation/.test(x.split('|')[0]) && /Transverse/.test(x)), live);
+
   // Builder screen → Program Builder
   await p.evaluate(() => { enterApp('programs'); }); await wait(600);
   const ui = await p.evaluate(async () => {
