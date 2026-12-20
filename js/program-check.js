@@ -248,6 +248,8 @@
     });
     // Week-to-week checks from js/pb-tools.js (dropped exercises, load jumps, methods that stop, no deload)
     try { if (typeof window.pcWeekChecks === 'function') out = out.concat(window.pcWeekChecks(st)); } catch (e) { console.warn('[week checks]', e); }
+    // Missing maxes, set / sprint jumps, deloads that aren't, long rests, another athlete's swaps (js/pb-context.js)
+    try { if (typeof pbcCheckItems === 'function') out = pbcCheckItems(st).concat(out); } catch (e) { __errLog.caught(e, 'builder checks'); }
     return out;
   }
   function weeklyTable(st) {
@@ -302,6 +304,7 @@
   };
 
   function applyFix(st, f) {
+    if (f.type === 'pbc') return pbcFix(st, f);
     var d = st.weekData[f.wi] && st.weekData[f.wi].days[f.di]; if (!d) return false;
     var b = d.blocks[f.bi]; if (!b) return false;
     if (f.type === 'repair') {
@@ -385,6 +388,7 @@
     PC.onSend = next;
     try {
       var L = typeof PB_STATE !== 'undefined' && PB_STATE && PB_STATE.weekData ? pcScan(PB_STATE) : [];
+      if (PB_STATE && PB_STATE.weekData && typeof pbcCheckItems === 'function') { try { L = pbcCheckItems(PB_STATE).filter(function (i) { return i.lvl === 'red'; }).concat(L); } catch (e) { __errLog.caught(e, 'builder checks'); } }
       if (L.some(function (i) { return i.lvl === 'red'; })) { PC.list = L; PC.sending = true; pcModal(true); return; }
     } catch (e) { console.warn('[program-check]', e); }
     return next();

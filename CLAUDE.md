@@ -87,6 +87,12 @@ ship them, and tell him in plain language what changed.
   slot (main A/B, support C/D/E) → one exercise / by phase / alternate each block (vs his last earlier program) / DB version.
   Applied on build (`mt:template`) and on send (`send:prepare` transform in `prepareForAthlete`, before loads); Program
   Check lists what a send will still change (`pb:checkRules`). New programs only — sent programs change only when re-sent.
+- Builder for coaches (Dec 2026): `js/pb-context.js` (`pbc…`) = last logged set under each row, live week totals, real dates
+  (`PB_STATE.startDate`; a suggested date is never saved) and the `pbcIssues` checks, which feed both the sidebar
+  (`pb:checkRules`) and the ✓ Program Check window (red ones stop Send). `js/pb-write.js` (`pbw…`) = type-in boxes (`pbFieldSelect`),
+  ▤ set schemes from `MR_RULES` / `RZ6`, 💾 saved blocks (`cubs_sc_saved_blocks_v1`), ☑ select rows. `js/pb-group.js` (`pbg…`) =
+  👥 Compare athletes; one-off changes live in `PB_STATE.pbgOv` by exercise uid, are applied in `send:prepare` after his rules, and must
+  always be stripped from what an athlete receives. Tests: `tests/e2e/builder-coach-test.js`.
 - 🎬 Daily Play (`js/daily-play.js`, sidebar under Today; athlete side `dpShow` in program.html): every time his link opens, the
   goal of the day (2–3 sentences, drafted by `dpDraft` from that day's session) + one highlight of HIM from Baseball Savant
   (HR / XBH / 3–5★ catch; strikeouts for pitchers). The dashboard reads Savant player pages + `sporty-videos` directly (CORS

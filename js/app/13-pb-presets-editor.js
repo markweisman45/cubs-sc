@@ -62,44 +62,11 @@ function pbLoadTypeSelect(bi, ei, ex) {
     + opts + '</select>';
 }
 
+// Sets / reps / load / tempo / rest / distance boxes: type a value and Tab on, or pick from the list (js/pb-write.js)
 function pbFieldSelect(bi, ei, field, currentVal, placeholder) {
-  var opts = PB_PRESETS[field] || [];
-  var selStyle = 'background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:3px 2px;color:var(--text);font-size:10px;text-align:center;font-family:\'DM Mono\',monospace;width:100%;cursor:pointer;';
-
-  // Build options
-  var optHtml = '<option value="">'+placeholder+'</option>';
-  // A saved value that isn't one of the presets (e.g. tempo 4-0-X-0, load 55% + bands, reps 6–8)
-  // still has to show — otherwise the box looks empty even though the value is there
-  var cv = currentVal == null ? '' : String(currentVal);
-  if (cv && opts.indexOf(cv) < 0) {
-    var cvEsc = cv.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-    optHtml += '<option value="'+cvEsc+'" selected>'+cvEsc+'</option>';
-  }
-  opts.forEach(function(o) {
-    optHtml += '<option value="'+o+'"'+(o===currentVal?' selected':'')+'>'+o+'</option>';
-  });
-  optHtml += '<option value="__custom__">+ Custom...</option>';
-
-  return '<select onchange="pbHandleFieldSelect('+bi+','+ei+',\''+field+'\',this)" style="'+selStyle+'">'
-    + optHtml
-    + '</select>';
-}
-
-function pbHandleFieldSelect(bi, ei, field, sel) {
-  if (sel.value === '__custom__') {
-    var custom = prompt('Enter custom ' + field + ' value:');
-    if (custom && custom.trim()) {
-      custom = custom.trim();
-      pbAddCustomPreset(field, custom);
-      pbSetExField(bi, ei, field, custom);
-    } else {
-      sel.value = ''; // reset if cancelled
-    }
-    // Re-render to show new value
-    pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
-  } else {
-    pbSetExField(bi, ei, field, sel.value);
-  }
+  return '<input class="pbw-f" data-pbf="' + bi + '-' + ei + '-' + field + '" value="' + escHtml(currentVal == null ? '' : currentVal) + '" placeholder="' + escHtml(placeholder) + '" autocomplete="off" '
+    + 'onfocus="pbwFocus(this)" onclick="pbwFocus(this)" oninput="pbwFilter(true)" onkeydown="pbwKey(event)" onblur="pbwBlur(this)" '
+    + 'style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:4px 2px;color:var(--text);font-size:10px;text-align:center;font-family:\'DM Mono\',monospace;width:100%;min-width:0;box-sizing:border-box;">';
 }
 
 function pbOpenDay(weekIdx, dayIdx) {
@@ -193,7 +160,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
         var sPairColors = {A:'#AFA9EC',B:'#5DCAA5',C:'#EF9F27',D:'#ED93B1',E:'#85B7EB',F:'#F0997B',G:'#f59e0b',H:'#a78bfa'};
         var sPairColor = ex.pair ? (sPairColors[ex.pair]||'#6BA3F8') : 'var(--text3)';
         var sPairBg    = ex.pair ? 'rgba(79,142,247,0.12)' : 'transparent';
-        return '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 45px 45px 65px 50px 50px 1fr 64px;gap:4px;align-items:center;margin-bottom:5px;">'
+        return '<div class="pbw-row pbw-speed" style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 45px 45px 65px 50px 50px 1fr 64px;gap:4px;align-items:center;margin-bottom:5px;">'
           +'<select onchange="pbSetExField('+bi+','+ei+',\'pair\',this.value)" title="Pairing" style="background:'+sPairBg+';border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:2px 2px;color:'+sPairColor+';font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;text-align:center;">'+sPairOpts+'</select>'
           + pbExSearch(bi, ei, ex)
           + pbFieldSelect(bi,ei,'sets',ex.sets||'','Sets')
@@ -201,7 +168,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
           + pbFieldSelect(bi,ei,'distance',ex.distance||'','Dist')
           + pbFieldSelect(bi,ei,'pct',ex.pct||'','%')
           + pbFieldSelect(bi,ei,'rest',ex.rest||'','Rest')
-          +'<input value="'+(ex.notes||'')+'" placeholder="Notes / times" onchange="pbSetExField('+bi+','+ei+',\'notes\',this.value)" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:4px 5px;color:var(--text);font-size:10px;font-family:\'DM Mono\',monospace;">'
+          +'<input class="pbw-notes" data-pbf="'+bi+'-'+ei+'-notes" value="'+escHtml(ex.notes||'')+'" title="'+escHtml(ex.notes||'')+'" placeholder="Notes / times" onfocus="pbwFocus(this)" onkeydown="pbwKey(event)" onblur="pbwBlur(this)" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:4px 5px;color:var(--text);font-size:10px;font-family:\'DM Mono\',monospace;">'
           + pbRowTools(bi, ei, ex, (block.exercises||[]).length)
           +'</div>'
           + pbRowExtra(dayIdx, bi, ei, ex, true, (block.exercises||[]).length);
@@ -224,7 +191,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
       var pairColor = ex.pair ? (pairColors[ex.pair]||'#6BA3F8') : 'var(--text3)';
       var pairBg    = ex.pair ? 'rgba(79,142,247,0.12)' : 'transparent';
 
-      return '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 50px 55px 104px 60px 50px 1fr 64px;gap:4px;align-items:center;margin-bottom:5px;">'
+      return '<div class="pbw-row pbw-lift" style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 50px 55px 104px 60px 50px 1fr 64px;gap:4px;align-items:center;margin-bottom:5px;">'
         +'<select onchange="pbSetExField('+bi+','+ei+',\'pair\',this.value)" title="Pairing" style="background:'+pairBg+';border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:2px 2px;color:'+pairColor+';font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;text-align:center;">'+pairOpts+'</select>'
         + pbExSearch(bi, ei, ex)
         + pbFieldSelect(bi,ei,'sets',ex.sets||'','Sets')
@@ -232,7 +199,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
         + '<div style="display:flex;align-items:center;gap:4px;min-width:0;"><div style="flex:0 0 58px;">' + pbFieldSelect(bi,ei,'load',ex.load||'','Load') + '</div>' + pbLoadHint(ex) + '</div>'
         + pbFieldSelect(bi,ei,'tempo',ex.tempo||'','Tempo')
         + pbFieldSelect(bi,ei,'rest',ex.rest||'','Rest')
-        +'<input value="'+(ex.notes||'')+'" placeholder="Notes" onchange="pbSetExField('+bi+','+ei+',\'notes\',this.value)" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:4px 5px;color:var(--text);font-size:10px;font-family:\'DM Mono\',monospace;width:100%;">'
+        +'<input class="pbw-notes" data-pbf="'+bi+'-'+ei+'-notes" value="'+escHtml(ex.notes||'')+'" title="'+escHtml(ex.notes||'')+'" placeholder="Notes" onfocus="pbwFocus(this)" onkeydown="pbwKey(event)" onblur="pbwBlur(this)" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:4px 5px;color:var(--text);font-size:10px;font-family:\'DM Mono\',monospace;width:100%;">'
         + pbRowTools(bi, ei, ex, (block.exercises||[]).length)
         +'</div>'
         + pbRowExtra(dayIdx, bi, ei, ex, false, (block.exercises||[]).length);
@@ -249,7 +216,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
       ? (bIcon + ' ' + block.label)
       : (bIcon + ' Block ' + String.fromCharCode(65+bi) + (isSpd ? ' · Speed' : ' · Lift'));
     var colHdr = isSpd
-      ? '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 45px 45px 65px 50px 50px 1fr 64px;gap:4px;margin-bottom:6px;">'
+      ? '<div class="pbw-row pbw-speed" style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 45px 45px 65px 50px 50px 1fr 64px;gap:4px;margin-bottom:6px;">'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;text-align:center;">PAIR</div>'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;">EXERCISE</div>'
         +'<div style="font-size:8px;color:#f59e0b;font-weight:600;text-align:center;">SETS</div>'
@@ -257,9 +224,9 @@ function pbOpenDayCore(weekIdx, dayIdx) {
         +'<div style="font-size:8px;color:#f59e0b;font-weight:600;text-align:center;">DIST</div>'
         +'<div style="font-size:8px;color:#f59e0b;font-weight:600;text-align:center;">%</div>'
         +'<div style="font-size:8px;color:#f59e0b;font-weight:600;text-align:center;">REST</div>'
-        +'<div style="font-size:8px;color:var(--text3);font-weight:600;">NOTES / TIMES</div>'
+        +'<div class="pbw-nh" style="font-size:8px;color:var(--text3);font-weight:600;">NOTES / TIMES</div>'
         +'<div></div></div>'
-      : '<div style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 50px 55px 104px 60px 50px 1fr 64px;gap:4px;margin-bottom:6px;">'
+      : '<div class="pbw-row pbw-lift" style="display:grid;grid-template-columns:40px minmax(170px,1.5fr) 50px 55px 104px 60px 50px 1fr 64px;gap:4px;margin-bottom:6px;">'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;text-align:center;">PAIR</div>'
         +'<div style="font-size:8px;color:var(--text3);font-weight:600;">EXERCISE</div>'
         +'<div style="font-size:8px;color:'+bColor+';font-weight:600;text-align:center;">SETS</div>'
@@ -267,7 +234,7 @@ function pbOpenDayCore(weekIdx, dayIdx) {
         +'<div style="font-size:8px;color:'+bColor+';font-weight:600;text-align:center;">LOAD</div>'
         +'<div style="font-size:8px;color:'+bColor+';font-weight:600;text-align:center;">TEMPO</div>'
         +'<div style="font-size:8px;color:'+bColor+';font-weight:600;text-align:center;">REST</div>'
-        +'<div style="font-size:8px;color:var(--text3);font-weight:600;">NOTES</div>'
+        +'<div class="pbw-nh" style="font-size:8px;color:var(--text3);font-weight:600;">NOTES</div>'
         +'<div></div></div>';
     return '<div style="background:var(--bg3);border-radius:8px;padding:10px;margin-bottom:10px;border-left:3px solid '+bColor+';">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:4px;">'
@@ -293,17 +260,15 @@ function pbOpenDayCore(weekIdx, dayIdx) {
   }, []);
   var coverageSummary = '';
   if (allSessionExNames.length > 0) {
-    var musclesCovered = {}, bucketsCovered = {}, missingPrimary = true;
+    var bucketsCovered = {}, missingPrimary = true;
     allSessionExNames.forEach(function(name) {
       var dbEx = EXERCISE_DB.find(function(e){ return e && e.name && e.name.toLowerCase() === String(name).toLowerCase(); });
       if (pbIsMainLift(name, dbEx)) missingPrimary = false;
       if (!dbEx) return;
-      if (dbEx.muscle_group) musclesCovered[dbEx.muscle_group] = true;
       if (dbEx.bucket) bucketsCovered[dbEx.bucket] = (bucketsCovered[dbEx.bucket]||0) + 1;
     });
     var liftDay = day.type !== 'esd' && day.blocks.some(function(b){ return (!b.blockType || b.blockType === 'lift') && (b.exercises||[]).some(function(e){ return e && e.name; }); });
     if (!liftDay) missingPrimary = false;
-    var muscleList = Object.keys(musclesCovered);
     var bColors = { primary_compound:'#AFA9EC', strength_accessory:'#5DCAA5', athletic_power:'#EF9F27', isolation_rehab:'#ED93B1' };
     var bucketBadges = Object.entries(bucketsCovered).map(function(entry) {
       return '<span style="font-size:9px;background:rgba(255,255,255,0.06);color:'+(bColors[entry[0]]||'var(--text3)')+';padding:1px 6px;border-radius:4px;">'+entry[0].replace(/_/g,' ')+' ×'+entry[1]+'</span>';
@@ -311,7 +276,6 @@ function pbOpenDayCore(weekIdx, dayIdx) {
     coverageSummary = '<div style="margin-top:10px;padding:8px 10px;background:rgba(255,255,255,0.02);border-radius:6px;border:1px solid rgba(255,255,255,0.06);">'
       + '<div style="font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;">Session coverage</div>'
       + (bucketBadges ? '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px;">'+bucketBadges+'</div>' : '')
-      + (muscleList.length ? '<div style="font-size:10px;color:var(--text3);">Muscles: '+muscleList.join(' · ')+'</div>' : '')
       + (missingPrimary ? '<div style="font-size:10px;color:var(--yellow);margin-top:3px;">⚠ No primary compound lift</div>' : '')
       + '</div>';
   }
@@ -1140,7 +1104,7 @@ function pbSaveAsTemplate() {
 function pbTemplateState(st) {
   var s = JSON.parse(JSON.stringify(st || {}));
   s.athlete = '(Sandbox)';
-  ['startDate', 'pushNote', 'sourceProgramId', 'profile', 'speedSummary', 'liveEdited', 'remaps', 'messages', 'lastChange', 'activeWeek', '_savedProgId', 'structVer'].forEach(function (k) { delete s[k]; });
+  ['startDate', 'pushNote', 'sourceProgramId', 'profile', 'speedSummary', 'liveEdited', 'remaps', 'messages', 'lastChange', 'activeWeek', '_savedProgId', 'structVer', 'pbgOv'].forEach(function (k) { delete s[k]; });
   (s.weekData || []).forEach(function (w) {
     delete w.location;
     (w.days || []).forEach(function (d) {

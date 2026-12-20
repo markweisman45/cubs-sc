@@ -881,6 +881,16 @@ function mtZoneTarget(zone, mss) {
   var f = function (x) { return (x * mss).toFixed(2); }, mph = function (x) { return (x * mss * 2.237).toFixed(1); };
   return r[0] ? f(r[0]) + '–' + f(r[1]) + ' m/s (' + mph(r[0]) + '–' + mph(r[1]) + ' mph)' : '< ' + f(r[1]) + ' m/s (< ' + mph(r[1]) + ' mph)';
 }
+// Target speed for one row. Short accelerations, starts and resisted sprints never reach top speed, so a % of top
+// speed means nothing there — no target. Otherwise the % written on the row wins over the zone's range.
+function mtRowTarget(ex, zone, mss) {
+  var kind = typeof mrSpeedKind === 'function' ? mrSpeedKind(ex) : '';
+  if (!mss || zone === 'acc' || zone === 'rsa' || kind === 'resisted' || kind === 'accel') return '';
+  var p = (String(ex.pct || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).filter(function (x) { return x >= 40 && x <= 105; });
+  if (!p.length) { var t = mtZoneTarget(zone, mss); return t ? '🎯 ' + t : ''; }
+  var mph = p.slice(0, 2).map(function (x) { return (x / 100 * mss * 2.237).toFixed(1); });
+  return '🎯 ' + p.slice(0, 2).join('–') + '% = ' + mph.join('–') + ' mph';
+}
 function mtCurEx(bi, ei) {
   if (typeof PB_ACTIVE_DAY === 'undefined' || !PB_ACTIVE_DAY) return null;
   var d = PB_STATE.weekData[PB_ACTIVE_DAY.weekIdx].days[PB_ACTIVE_DAY.dayIdx];
@@ -1085,7 +1095,7 @@ function mtDecorateDay() {
     if (speed) btn.parentNode.insertBefore(b, btn.parentNode.firstChild);
     else if (panel) { b.textContent = '🧪 ' + (cm ? cm[2] : 'Training method'); b.style.cssText = 'background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:4px;color:var(--text2);cursor:pointer;font-size:10px;padding:2px 7px;' + (cm ? 'color:#fbbf24;' : ''); panel.insertBefore(b, panel.firstChild); }
     var warn = mtMethodWarnings(ex), row = btn.parentNode.parentNode, extra = '';
-    if (speed) { var z = mtSpeedZone(ex), mss = mtMSS(mtAthleteName()); if (z && mss) extra = '🎯 ' + mtZoneTarget(z, mss.v); }
+    if (speed) { var z = mtSpeedZone(ex), mss = mtMSS(mtAthleteName()); if (z && mss) extra = mtRowTarget(ex, z, mss.v); }
     if ((warn.length || extra) && row && row.parentNode) {
       var dv = document.createElement('div');
       dv.style.cssText = 'margin:-2px 0 7px 44px;font-size:10px;color:' + (warn.length ? '#fbbf24' : '#7dd3fc') + ';';

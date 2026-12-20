@@ -239,7 +239,8 @@ Hooks.gate('pb:send', function (next) {
 function pbuHasAdvanced(ex) { return !!(ex && (ex.method || ex.ext || ex.vel || ex.loadType)); }
 function pbRowTools(bi, ei, ex, n) {
   var k = bi + '-' + ei, open = !!PBU.open[k], adv = pbuHasAdvanced(ex);
-  return '<div style="display:flex;gap:2px;justify-content:flex-end;align-items:center;">'
+  return '<div class="pbw-tools" style="display:flex;gap:2px;justify-content:flex-end;align-items:center;">'
+    + (ex && ex.type !== 'speed' && ex.name ? '<button onclick="pbwSchemeOpen(' + bi + ',' + ei + ')" title="Set scheme — fill this lift in every week from your rules" style="background:none;border:none;color:#a5b4fc;cursor:pointer;font-size:12px;padding:0 2px;line-height:18px;">▤</button>' : '')
     + '<button onclick="pbuToggleRow(\'' + k + '\')" title="' + (adv ? 'Method / external load / velocity set — ' : '') + 'More: method, external load, velocity, TUT, AI note, sync, move, duplicate, weeks" '
     + 'style="background:' + (open ? 'rgba(99,102,241,0.2)' : 'none') + ';border:none;border-radius:4px;color:' + (adv ? '#a5b4fc' : 'var(--text3)') + ';cursor:pointer;font-size:13px;font-weight:700;padding:0 5px;line-height:18px;">⋯' + (adv ? '<span style="font-size:8px;vertical-align:super;">●</span>' : '') + '</button>'
     + '<button onclick="pbRemoveEx(' + bi + ',' + ei + ')" title="Remove" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;padding:1px 3px;">✕</button></div>';
