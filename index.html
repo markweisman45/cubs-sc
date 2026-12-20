@@ -1306,6 +1306,7 @@ body.offseason #acwrRecs { display: none; }
                   <a href="#" id="pc-btn" onclick="pcOpen(false);return false;" title="Pairs, stacked lifts, tempo × reps (TUT) and set schemes — with one-click fixes" style="color:#86efac;text-decoration:none;font-weight:600;">✓ Program Check</a>
                   <a href="#" id="pbt-view-btn" onclick="pbViewAsAthlete();return false;" title="See his page with this program — his lbs, swaps and RTP limits — before you send. Nothing is sent." style="color:#93c5fd;text-decoration:none;font-weight:600;">👁 Preview as athlete</a>
                 </div>
+                <div style="text-align:center;font-size:11px;"><a href="#" onclick="pbgOpen();return false;" title="This program for several athletes side by side — swaps, pounds, missing maxes and one-off changes" style="color:#c4b5fd;text-decoration:none;font-weight:600;">👥 Compare athletes</a></div>
                 <div style="font-size:9px;color:var(--text3);line-height:1.5;">Drafts never reach a phone. Sending again updates the same athlete links — logs stay with each exercise. To change one athlete only, use ✏️ Edit a live program below.</div>
                 <div id="pb-checks"></div>
               </div>
@@ -1340,6 +1341,7 @@ body.offseason #acwrRecs { display: none; }
                   <div style="position:absolute;right:0;top:calc(100% + 4px);z-index:50;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:230px;box-shadow:0 10px 30px rgba(0,0,0,.5);" onclick="this.parentNode.removeAttribute('open')">
                     <button onclick="pbAIOpenWeekModal()" style="text-align:left;padding:8px 10px;background:transparent;border:none;border-radius:6px;color:#6BA3F8;font-size:12px;cursor:pointer;">✨ AI generate this week</button>
                     <button onclick="pbAIGenerateFullTemplate()" style="text-align:left;padding:8px 10px;background:transparent;border:none;border-radius:6px;color:#a78bfa;font-size:12px;cursor:pointer;">✨ AI generate full program</button>
+                    <button onclick="pbgOpen()" style="text-align:left;padding:8px 10px;background:transparent;border:none;border-radius:6px;color:#c4b5fd;font-size:12px;cursor:pointer;">👥 Compare athletes side by side</button>
                     <button onclick="pbOpenSubstituteModal()" style="text-align:left;padding:8px 10px;background:transparent;border:none;border-radius:6px;color:#60a5fa;font-size:12px;cursor:pointer;">🔁 Swap an exercise everywhere</button>
                     <button onclick="openEquipmentModal()" style="text-align:left;padding:8px 10px;background:transparent;border:none;border-radius:6px;color:#cbd5e1;font-size:12px;cursor:pointer;">🏠 Athlete home equipment</button>
                     <button onclick="openLocationModal()" style="text-align:left;padding:8px 10px;background:transparent;border:none;border-radius:6px;color:#cbd5e1;font-size:12px;cursor:pointer;">🧳 Location &amp; travel (hotel / home)</button>
@@ -1348,6 +1350,9 @@ body.offseason #acwrRecs { display: none; }
                 </details>
               </div>
             </div>
+
+            <!-- Live week totals + Week 1 date (js/pb-context.js) -->
+            <div id="pbc-totals"></div>
 
             <!-- Day cards grid -->
             <div id="pb-day-grid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;"></div>
@@ -2806,8 +2811,8 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/app/10-1rm-exercise-library.js?v=e6a0aaff"></script>
 <script src="js/app/11-program-engine.js?v=6d97f8b3"></script>
 <script src="js/app/12-program-builder.js?v=0c628219"></script>
-<script src="js/app/13-pb-presets-editor.js?v=e16fe3c1"></script>
-<script src="js/pb-ux.js?v=83711e91"></script>
+<script src="js/app/13-pb-presets-editor.js?v=a126a73c"></script>
+<script src="js/pb-ux.js?v=722bcb93"></script>
 <script src="js/app/14-annual-plan.js?v=4ef575c1"></script>
 <script src="js/app/16-data-import.js?v=af22dbd5"></script>
 <script src="js/app/17-print-pitchers-storage.js?v=fbf07436"></script>
@@ -2910,11 +2915,14 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/throwing-parse.js?v=a23c3167"></script>
 <script src="js/throwing.js?v=be231aac"></script>
 <script src="js/kilo-gen.js?v=00312f50"></script>
-<script src="js/method-library.js?v=1372b744"></script>
-<script src="js/program-check.js?v=7fd58be4"></script>
+<script src="js/method-library.js?v=32041b37"></script>
+<script src="js/program-check.js?v=5255feca"></script>
 <script src="js/my-rules.js?v=aca58fe8"></script>
 <script src="js/athlete-rules.js?v=2fa41d57"></script>
 <script src="js/realization6.js?v=6db3fdab"></script>
+<script src="js/pb-context.js?v=7433880c"></script>
+<script src="js/pb-write.js?v=85b06e09"></script>
+<script src="js/pb-group.js?v=21ccf9fd"></script>
 <script src="js/daily-play.js?v=973e435a"></script>
 <script src="js/references.js?v=0656fdef"></script>
 <script src="js/annual-speed.js?v=b4ec603d"></script>
