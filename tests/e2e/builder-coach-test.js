@@ -49,7 +49,8 @@ function block() {
   has(/red .*Michael Busch's exercises \(Belt Squat\).*for Nico Hoerner/, "another athlete's exercises"); has(/Belt Squat is a main lift with no max/, 'main lift with no max');
   has(/red W3 DB Bench Press has 4 sets but weights for 3/, 'sets vs per-set weights'); has(/red W3 deload is harder than Week 2 — Ug Barbell Row goes from 65% to RPE 8/, 'deload harder than last week');
   has(/yellow W3 Belt Squat keeps Week 2/, 'deload keeps the main lift volume'); has(/red W1 5:00 rest on 2 accessory lifts = 35 min/, 'long accessory rest'); has(/red W2 23 lift sets, up from 19/, 'day set jump'); has(/high-speed distance 120 → 150 yd.*\+25%/, '10% sprint rule');
-  ok(!iss.some(x => /W4 .*deload/.test(x)) && !iss.some(x => /Depth Jump/.test(x)), 'contrast rest and full weeks are not flagged', iss);
+  const oldIss = iss.filter(x => !/[❓📝📈]/.test(x));
+  ok(!oldIss.some(x => /W4 .*deload/.test(x)) && !oldIss.some(x => /Depth Jump/.test(x)), 'contrast rest and full weeks are not flagged', oldIss);
   ok(await p.evaluate(() => { const t = document.getElementById('pb-checks').innerText; return /program check/.test(t) && !/passed/.test(t); }), 'sidebar no longer says passed');
   await p.evaluate(() => pcOpen(false)); await wait(200); await L.shot(p, 'builder-coach', '02-check');
   const fixed = await p.evaluate(() => { pcFixAll(0); pcClose(); const W = PB_STATE.weekData; return { squat: W[0].days[0].blocks[1].exercises[0].name, dl: W[2].days[0].blocks[1].exercises[2], rest: W[0].days[4].blocks[0].exercises.slice(-2).map(e => e.rest), left: pbcIssues(PB_STATE).map(i => i.msg) }; });

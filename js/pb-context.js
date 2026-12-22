@@ -286,9 +286,11 @@ function pbcIssues(st) {
     var h = TC.dayHasWork(d) ? pbcHoliday(pbcDayISO(st, start.iso, wi, di)) : '';
     if (h) add('info', wi, di, 'lands on ' + h + ' (' + S[wi].days[di].sets + ' lift sets)');
   }); });
+  // Notes vs rows, progressions, unclear rows (js/pb-align.js)
+  if (typeof paIssues === 'function') { try { out = out.concat(paIssues(st)); } catch (e) { __errLog.caught(e, 'alignment check'); } }
   return out;
 }
-function pbcTag(st, i) { var d = st.weekData[i.wi].days[i.di] || {}; return i.whole ? 'Whole program' : 'W' + (i.wi + 1) + ' · ' + (d.day || '') + ' ' + (d.label || ''); }
+function pbcTag(st, i) { var d = st.weekData[i.wi].days[i.di] || {}; return i.whole ? 'Whole program' : i.weekOnly ? 'Week ' + (i.wi + 1) : 'W' + (i.wi + 1) + ' · ' + (d.day || '') + ' ' + (d.label || ''); }
 // For the ✓ Program Check window (js/program-check.js)
 function pbcCheckItems(st) {
   return pbcIssues(st).map(function (i) { return { lvl: i.lvl === 'red' ? 'red' : 'yellow', where: { wi: i.wi, di: i.di }, tag: pbcTag(st, i), msg: i.msg, fix: i.fix, fixLabel: i.fixLabel }; });
@@ -299,6 +301,7 @@ function pbcSwapRows(st) {
   return rows;
 }
 function pbcFix(st, f) {
+  if (f.op === 'pa') return paApply(st, f);
   if (f.op === 'reswap') {
     pbcSwapRows(st).forEach(function (e) { e.name = e.arFrom; e.cat = (pbcDb(e.name) || {}).cat || e.cat; delete e.arFrom; delete e.liftKey; delete e.base1RM; delete e.calcWeight; });
     delete st.arApplied; arApply(st, st.athlete, { startDate: st.startDate }); return true;
@@ -318,7 +321,7 @@ function pbcFix(st, f) {
 Hooks.transform('pb:checkRules', function (out, state) {
   return out.concat(pbcIssues(state).map(function (i) {
     var d = state.weekData[i.wi].days[i.di] || {};
-    return { wi: i.wi, di: i.di, level: i.lvl === 'info' ? 'info' : 'warn', msg: (i.whole ? '' : 'W' + (state.weekData[i.wi].week || i.wi + 1) + ' ' + d.day + ': ') + i.msg };
+    return { wi: i.wi, di: i.di, level: i.lvl === 'info' ? 'info' : 'warn', msg: (i.whole || i.weekOnly ? '' : 'W' + (state.weekData[i.wi].week || i.wi + 1) + ' ' + d.day + ': ') + i.msg };
   }));
 }, 'builder checks');
 Hooks.on('pb:dayGrid', function () { pbcRenderTotals(); pbcDecorateCards(); }, 'week totals + dates');
