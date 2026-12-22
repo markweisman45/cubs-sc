@@ -1370,7 +1370,7 @@ function rpeAskHTML(){
   if (typeof PROG === 'undefined' || !PROG || /[?&]preview=1/.test(location.search)) return '';
   var L = rpeAskList(); if (!L.length) return '';
   var x = L[0], day = (PROG.weekData[x.wi].days || [])[x.di] || {}, dt = parseISO(x.d.date), when = dt ? dt.toLocaleDateString('en-US', { weekday: 'long' }) : 'that day';
-  return '<div class="rpe-ask"><div class="rpe-ask-q">How hard was ' + esc(when) + '\'s session?' + (day.label ? ' <span>' + esc(day.label) + '</span>' : '') + '</div>'
+  return '<div class="rpe-ask"><div class="rpe-ask-q">How hard was ' + esc(when) + '\'s session?' + (day.label && day.label !== day.day ? ' <span>' + esc(day.label) + '</span>' : '') + '</div>'
     + '<div class="scale rpe">' + [1,2,3,4,5,6,7,8,9,10].map(function(n){ return '<button onclick="rpeQuick(' + x.wi + ',' + x.di + ',' + n + ')">' + n + '</button>'; }).join('') + '</div>'
     + '<div class="rpe-ask-s">1 = very easy · 10 = max effort · one tap saves it (about ' + rpeTypicalMin() + ' min)' + (L.length > 1 ? ' · ' + (L.length - 1) + ' more after this' : '') + '</div></div>';
 }

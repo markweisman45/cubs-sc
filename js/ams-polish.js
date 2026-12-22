@@ -9,6 +9,7 @@
 //  • Shared styles: Team table, "is it real?" pills (sciVerdictHTML), ⓘ notes.
 // ═══════════════════════════════════════════════════════════════════════════
 var AP_ICONS = {
+  dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   blocks: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M13 7h4a2 2 0 0 1 2 2v2M11 17H7a2 2 0 0 1-2-2v-2"/>',
   ruler: '<path d="M21.3 15.3 8.7 2.7a1 1 0 0 0-1.4 0L2.7 7.3a1 1 0 0 0 0 1.4l12.6 12.6a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4z"/><path d="m7.5 10.5 2-2M10.5 13.5l2-2M13.5 16.5l2-2"/>',
@@ -57,7 +58,7 @@ var AP_EMOJI = {
   '➕': 'plus', '💬': 'message', '🗨': 'message', '⚙': 'gear', '🛠': 'gear', '🔧': 'gear', '🔁': 'repeat', '🔄': 'repeat', '🦘': 'jump', '📌': 'flag', '💡': 'bulb',
   '🔑': 'key', '↩': 'undo', '⎘': 'copy', '🌐': 'globe', '🔔': 'bell', '❤': 'heart', '📬': 'inbox', '📨': 'inbox', '📦': 'folder', '🗂': 'folder', '📁': 'folder', '📂': 'folder',
   '🧠': 'bulb', '✨': 'star', '⛔': 'x', '❌': 'x', '✖': 'x', '🏆': 'award', '🥇': 'award', '🎖': 'award', '⏸': 'timer', '🧾': 'clip', '📐': 'ruler', '🧭': 'target',
-  '🩹': 'pulse', '🤕': 'pulse', '🧊': 'pulse', '🎥': 'film', '📹': 'film', '🗒': 'file', '🧮': 'chart', '⬇': 'download', '⬆': 'upload', '☁': 'upload'
+  '🔴': 'dot:#ef4444', '🟠': 'dot:#f59e0b', '🟡': 'dot:#eab308', '🟢': 'dot:#22c55e', '🔵': 'dot:#60a5fa', '⚪': 'dot:#94a3b8', '🩹': 'pulse', '🤕': 'pulse', '🧊': 'pulse', '🎥': 'film', '📹': 'film', '🗒': 'file', '🧮': 'chart', '⬇': 'download', '⬆': 'upload', '☁': 'upload'
 };
 var AP_RE = new RegExp('(' + Object.keys(AP_EMOJI).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\\uFE0F?\\s?', 'g');
 var AP_SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, svg: 1, SVG: 1, TITLE: 1, CODE: 1, PRE: 1 };
@@ -70,7 +71,7 @@ function apSwapText(node) {
   var frag = document.createDocumentFragment(), last = 0;
   t.replace(AP_RE, function (m, e, i) {
     if (i > last) frag.appendChild(document.createTextNode(t.slice(last, i)));
-    var s = document.createElement('span'); s.className = 'ap-ico'; s.innerHTML = apIconHTML(AP_EMOJI[e], 14); frag.appendChild(s);
+    var v = AP_EMOJI[e].split(':'), s = document.createElement('span'); s.className = 'ap-ico'; if (v[1]) s.style.color = v[1]; s.innerHTML = apIconHTML(v[0], 14); frag.appendChild(s);
     last = i + m.length; return m;
   });
   if (last < t.length) frag.appendChild(document.createTextNode(t.slice(last)));
@@ -91,7 +92,7 @@ function apQueue(n) { AP_Q.push(n); if (!AP_T) AP_T = requestAnimationFrame(func
 // ── Styles ────────────────────────────────────────────────────────────────
 var AP_CSS = `
 :root{ --text3:#727a90; --ap-brand:#FF6A13; }
-.ap-ico{ display:inline-flex; vertical-align:-2px; margin-right:4px; }
+.ap-ico{ display:inline-flex; vertical-align:-2px; margin-right:5px; }
 .ap-ico:last-child{ margin-right:0; }
 .ap-ico .mw-i{ vertical-align:0; }
 /* readable text: nothing smaller than 11 px in the main area */
@@ -169,6 +170,8 @@ var AP_CSS = `
 .tv-grp td:hover{ color:#fff; }
 .tv-empty{ padding:30px !important; text-align:center; color:var(--text3); }
 /* builder: Check / Save / Send */
+.ap-row{ display:flex; flex-wrap:wrap; gap:6px; }
+.ap-row .ap-btn{ flex:1 1 auto; justify-content:center; }
 .ap-grp-l{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text3); font-weight:700; margin-top:4px; }
 .ap-send{ width:100%; padding:11px; border:none; border-radius:8px; background:var(--ap-brand); color:#fff; font:700 13px 'DM Sans',sans-serif; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
 .ap-send:hover{ filter:brightness(1.08); }
@@ -178,7 +181,8 @@ body[data-page]:not([data-page="dashboard"]) #playerList{ display:none; }
 .ap-k-btn{ display:flex; align-items:center; gap:8px; width:calc(100% - 24px); margin:4px 12px 0; padding:7px 10px; border-radius:8px; background:var(--bg3); border:1px solid var(--border);
   color:var(--text3); font:500 12.5px 'DM Sans',sans-serif; cursor:pointer; }
 .ap-k-btn:hover{ color:var(--text2); border-color:rgba(255,255,255,.16); }
-.ap-k-btn kbd{ margin-left:auto; font:600 10.5px 'DM Mono',monospace; padding:1px 5px; border-radius:4px; border:1px solid var(--border); color:var(--text3); }
+.ap-k-btn span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.ap-k-btn kbd{ white-space:nowrap; flex-shrink:0; margin-left:auto; font:600 10.5px 'DM Mono',monospace; padding:1px 5px; border-radius:4px; border:1px solid var(--border); color:var(--text3); }
 #ap-k{ position:fixed; inset:0; z-index:100000; background:rgba(3,5,9,.6); backdrop-filter:blur(3px); display:flex; align-items:flex-start; justify-content:center; padding-top:12vh; }
 #ap-k .ap-k-box{ width:min(560px,92vw); background:#12151c; border:1px solid rgba(255,255,255,.12); border-radius:14px; box-shadow:0 24px 60px rgba(0,0,0,.6); overflow:hidden; }
 #ap-k input{ width:100%; padding:16px 18px; background:transparent; border:0; border-bottom:1px solid var(--border); color:#fff; font:500 16px 'DM Sans',sans-serif; outline:none; }
