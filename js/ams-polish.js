@@ -140,8 +140,8 @@ var AP_CSS = `
   border-bottom:1px solid var(--border2); background:var(--bg2); }
 .tv-table th[onclick]{ cursor:pointer; } .tv-table th.on{ color:#fff; }
 .tv-table td{ padding:8px 9px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; color:#e2e8f0; white-space:nowrap; }
-.tv-table .tv-name{ position:sticky; left:0; z-index:1; background:var(--bg2); width:190px; min-width:165px; max-width:205px; white-space:nowrap; }
-.tv-name .tv-sub{ overflow:hidden; text-overflow:ellipsis; max-width:180px; }
+.tv-table .tv-name{ position:sticky; left:0; z-index:1; background:var(--bg2); width:176px; min-width:160px; max-width:190px; white-space:nowrap; }
+.tv-name .tv-sub{ overflow:hidden; text-overflow:ellipsis; max-width:170px; }
 .tv-table th.tv-name{ z-index:2; }
 .tv-row{ cursor:pointer; }
 .tv-row:hover td{ background:#161a22; }
@@ -152,7 +152,7 @@ var AP_CSS = `
 .tv-pos{ font-size:11px; color:var(--text3); }
 .tv-sub{ font-size:11.5px; color:var(--text3); margin-top:2px; line-height:1.35; }
 .tv-name .tv-sub{ margin-left:16px; }
-.tv-clip{ max-width:150px; overflow:hidden; text-overflow:ellipsis; color:#fff; }
+.tv-clip{ max-width:138px; overflow:hidden; text-overflow:ellipsis; color:#fff; }
 .tv-c{ text-align:center; }
 .tv-u{ font-size:11px; color:var(--text3); }
 .tv-dim{ color:var(--text3); } .tv-dim2{ color:var(--text2); font-size:12px; } .tv-dim2 a{ color:#93c5fd; }
