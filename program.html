@@ -151,6 +151,10 @@ input,textarea{font-family:inherit;}
 
 .rest-day{text-align:center;padding:70px 20px;color:var(--text2);font-size:15px;}
 .rest-day div{font-size:40px;margin-bottom:10px;}
+.rpe-ask{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:rgba(96,165,250,.08);border:1px solid rgba(96,165,250,.35);}
+.rpe-ask-q{font-size:14px;font-weight:800;color:#fff;margin-bottom:8px;}
+.rpe-ask-q span{font-weight:600;color:var(--blue-xl);font-size:12px;}
+.rpe-ask-s{font-size:11.5px;color:var(--blue-xl);margin-top:6px;}
 .done-banner{margin:0 4px 14px;padding:12px 14px;border-radius:14px;background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.25);color:var(--green-l);font-size:13px;font-weight:600;}
 
 /* Bottom bar + rest timer */
@@ -905,6 +909,7 @@ function renderHeroCore(){
     + '<span class="chip">' + doneDays + ' / ' + totalDays + ' sessions done</span></div>'
     + (d.note ? '<div class="coach-note"><b>Coach:</b> ' + esc(d.note) + '</div>' : '')
     + coachMsgsHTML()
+    + rpeAskHTML()
     + askCoachHTML()
     + nextUpHTML()
     + changeBannerHTML()
@@ -1346,6 +1351,34 @@ function openFinish(){
 // Session RPE (CR-10) — session load = RPE × minutes (Foster)
 var RPE_LABELS = { 1:'Very easy', 2:'Easy', 3:'Moderate', 4:'Somewhat hard', 5:'Hard', 6:'Hard', 7:'Very hard', 8:'Very hard', 9:'Very, very hard', 10:'Max effort' };
 // Minutes from the first set logged today for this session until now
+// ── One-tap RPE for sessions logged without it (end-of-day auto-log) ─────────
+// The coach's load numbers are RPE × minutes; a session with no RPE adds nothing. One tap fixes it.
+function rpeAskList(){
+  var out = [], since = new Date(); since.setDate(since.getDate() - 10); var s0 = localISO(since);
+  Object.keys(LOG).forEach(function(k){
+    var d = LOG[k]; if (k.indexOf('day:') !== 0 || !d || !d.done || !d.auto || parseFloat(d.rpe) > 0 || !d.date || d.date < s0) return;
+    var m = k.match(/^day:(\d+)-(\d+)$/); if (!m || !PROG.weekData[+m[1]]) return;
+    out.push({ wi: +m[1], di: +m[2], d: d });
+  });
+  return out.sort(function(a, b){ return a.d.date < b.d.date ? 1 : -1; });
+}
+function rpeTypicalMin(){
+  var m = Object.keys(LOG).map(function(k){ var d = LOG[k]; return k.indexOf('day:') === 0 && d && parseFloat(d.min) > 0 ? parseFloat(d.min) : null; }).filter(Boolean).sort(function(a, b){ return a - b; });
+  return m.length ? Math.round(m[m.length >> 1]) : 60;
+}
+function rpeAskHTML(){
+  if (typeof PROG === 'undefined' || !PROG || /[?&]preview=1/.test(location.search)) return '';
+  var L = rpeAskList(); if (!L.length) return '';
+  var x = L[0], day = (PROG.weekData[x.wi].days || [])[x.di] || {}, dt = parseISO(x.d.date), when = dt ? dt.toLocaleDateString('en-US', { weekday: 'long' }) : 'that day';
+  return '<div class="rpe-ask"><div class="rpe-ask-q">How hard was ' + esc(when) + '\'s session?' + (day.label && day.label !== day.day ? ' <span>' + esc(day.label) + '</span>' : '') + '</div>'
+    + '<div class="scale rpe">' + [1,2,3,4,5,6,7,8,9,10].map(function(n){ return '<button onclick="rpeQuick(' + x.wi + ',' + x.di + ',' + n + ')">' + n + '</button>'; }).join('') + '</div>'
+    + '<div class="rpe-ask-s">1 = very easy · 10 = max effort · one tap saves it (about ' + rpeTypicalMin() + ' min)' + (L.length > 1 ? ' · ' + (L.length - 1) + ' more after this' : '') + '</div></div>';
+}
+function rpeQuick(wi, di, n){
+  var k = 'day:' + wi + '-' + di, d = LOG[k]; if (!d) return;
+  d.rpe = n; if (!(parseFloat(d.min) > 0)) d.min = rpeTypicalMin(); d.rpeQuick = true;
+  saveLog(); pushLog(); renderAll();
+}
 function sessionMinutesGuess(wi, di) {
   var first = null, pre = wi + '-' + di + '-', today = localISO();
   Object.keys(LOG).forEach(function(k){

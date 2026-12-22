@@ -21,9 +21,11 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
     page: currentPage, teamShown: document.getElementById('page-team').classList.contains('active'),
     dashHidden: !document.getElementById('page-dashboard').classList.contains('active'),
     activeNav: (document.querySelector('.nav-btn.active') || {}).textContent, briefVisible: (() => { const b = document.querySelector('.nav-btn[onclick*="\'brief\'"]'); return b && getComputedStyle(b).display !== 'none'; })(),
-    landing: !!document.getElementById('landing-screen'), rows: document.querySelectorAll('#page-team tbody tr').length
+    landing: !!document.getElementById('landing-screen'), rows: document.querySelectorAll('#page-team tbody tr').length, grp: !!document.querySelector('#page-team .tv-grp')
   }));
-  ok('Team view one click away', home.page === 'team' && home.teamShown && home.dashHidden && /Team/.test(home.activeNav) && !home.landing && home.rows > 3, home);
+  ok('Team view one click away', home.page === 'team' && home.teamShown && home.dashHidden && /Team/.test(home.activeNav) && !home.landing && home.rows >= 2 && home.grp, home);
+  // athletes with no program sit in one collapsed group at the bottom
+  ok('no-program athletes grouped and collapsed', await p.evaluate(() => { const g = document.querySelector('#page-team .tv-grp'); const n0 = document.querySelectorAll('#page-team tr.tv-off').length; g.click(); const n1 = document.querySelectorAll('#page-team tr.tv-off').length; document.querySelector('#page-team .tv-grp').click(); return n0 === 0 && n1 > 0 && /Not on a program/.test(g.textContent); }));
   ok('Daily Brief hidden off-season', home.briefVisible === false, home);
   const redirect = await p.evaluate(() => { switchTab('brief', document.querySelector('.nav-btn[onclick*="\'brief\'"]')); return currentPage; });
   ok('Daily Brief link goes to Team off-season', redirect === 'team', redirect);
@@ -116,12 +118,12 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
     await loadProgramRows(); enterApp('team'); await new Promise(r => setTimeout(r, 300));
     const row = n => { const tr = [...document.querySelectorAll('#page-team tbody tr')].find(t => t.textContent.indexOf(n) >= 0); return tr ? tr.innerText.replace(/\s+/g, ' ') : null; };
     const chips = [...document.querySelectorAll('#page-team button[onclick^="tvSetFilter"]')].map(b => b.innerText.replace(/\s+/g, ' '));
-    return { nico: row('Nico Hoerner'), busch: row('Michael Busch'), chips, nudge: !!document.querySelector('#page-team button[onclick*="tvNudge(\'Michael Busch\')"]') };
+    return { nico: row('Nico Hoerner'), busch: row('Michael Busch'), chips, nudge: !!document.querySelector('#page-team button[onclick*="tvNudge(\'Michael Busch\')"]'), next: !!document.querySelector('#page-team button[onclick*="ofNextBlock(\'Michael Busch\')"]') };
   });
-  ok('Team row: Nico 2/5 this week, pain shown, load', /2\/5/.test(tv.nico || '') && /🚩 Hamstring/.test(tv.nico || '') && /780/.test(tv.nico || ''), tv.nico);
-  ok('Team row: Busch not logging + block ending + Nudge', /never/.test(tv.busch || '') && /Ends Dec 18/.test(tv.busch || '') && tv.nudge, tv.busch);
+  ok('Team row: Nico 2/5 this week, pain shown, load', /2\/5/.test(tv.nico || '') && /Hamstring/.test(tv.nico || '') && /780/.test(tv.nico || ''), tv.nico);
+  ok('Team row: Busch not logging + block ending + Nudge', /never/.test(tv.busch || '') && /ends Dec 18/.test(tv.busch || '') && tv.next && tv.nudge, tv.busch);
   ok('summary chips count', tv.chips.some(x => /^1 Pain/.test(x)) && tv.chips.some(x => /^1 Block ending/.test(x)) && tv.chips.some(x => /^[1-9]\d* Never logged/.test(x)), tv.chips);
-  ok('pain tile shows how many are logging', tv.chips.some(x => /^1 Pain · last 14 days 1 of \d+ logging/.test(x)), tv.chips);
+  ok('pain tile shows how many are logging', tv.chips.some(x => /^1 Pain · 14 days 1 of \d+ logging/.test(x)), tv.chips);
   // Review fixes: tiers, finished-session logging, load % guard, program names, own-trainer status
   const rv = await p.evaluate(async () => {
     const nico = tvRow('Nico Hoerner'), busch = tvRow('Michael Busch');
@@ -135,7 +137,7 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
     const noProg = tvRoster().find(n => !ofStats(n) && tvGroupOf(n) !== 'client');
     const before = tvRows().filter(r => !r.st && !r.external).length;
     tvSetExternal(noProg, true); const ext = tvRow(noProg); const after = tvRows().filter(r => !r.st && !r.external).length;
-    const extChip = [...document.querySelectorAll('#page-team button[onclick^="tvSetFilter"]')].map(b => b.innerText.replace(/\s+/g, ' ')).find(x => /No program/.test(x));
+    const extChip = ((document.querySelector('#page-team .tv-grp') || {}).innerText || '').replace(/\s+/g, ' ');
     tvSetExternal(noProg, false);
     return { nicoLvl: nico.lvl, nicoChg: nico.loadChg, buschLvl: busch.lvl, buschNever: busch.never, buschLog: busch.notLogging, b2: { inProg: b2.inProgress, fin: b2.fin.n, never: b2.never },
       nameCell, extOk: ext.external && after === before - 1, extChip, sync: typeof syncUnsyncedKeys === 'function', autoNotStarted: !b3.inProgress };
@@ -154,14 +156,14 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
     const nicoStr = inboxItems().filter(i => i.athlete === 'Nico Hoerner' && i.type === 'strength');
     renderTeamView(); const cell = [...document.querySelectorAll('#page-team tbody tr')].find(t => t.textContent.indexOf('Nico Hoerner') >= 0).innerText;
     return { before: before.lvl, after: after.lvl, why: after.why.join(' | '), handoff: !!phStore()[item.id], done: !!INBOX_DONE[item.id], btn: phButton(item),
-      buschMissed: busch.map(i => i.title), nicoStr: nicoStr.map(i => i.title), opened: /opened today/.test(cell), cell: cell.slice(0, 300) };
+      buschMissed: busch.map(i => i.title), nicoStr: nicoStr.map(i => i.title), opened: /today/.test(cell) && /opened his program link/.test(document.querySelector('#page-team tbody').innerHTML), cell: cell.slice(0, 300) };
   });
-  ok('pain: red until handled → 🩺 Sent to AT marks it handled, AT notified shown', rv2.before === 'red' && rv2.after !== 'red' && /🩺 AT notified/.test(rv2.why) && rv2.handoff && rv2.done && /AT notified/.test(rv2.btn), rv2);
+  ok('pain: red until handled → 🩺 Sent to AT marks it handled, AT notified shown', rv2.before === 'red' && rv2.after !== 'red' && /AT notified/.test(rv2.why) && rv2.handoff && rv2.done && /AT notified/.test(rv2.btn), rv2);
   ok('Team shows 👀 opened today', rv2.opened, rv2.cell);
   ok('missed sessions: one item per program week, not per session', rv2.buschMissed.length >= 1 && rv2.buschMissed.every(t => /^⏸ Missed \d+ sessions? — Week \d$/.test(t)) && rv2.buschMissed.length <= 3, rv2.buschMissed);
   ok('no 1RM suggestions from sessions done as written', rv2.nicoStr.length === 0, rv2.nicoStr);
   ok('program name drops the athlete\'s own name', /^Team Test\b/.test(rv.nameCell) && !/Nico/.test(rv.nameCell), rv.nameCell);
-  ok('own trainer: out of "No program", counted on the tile', rv.extOk && /1 with own trainer/.test(rv.extChip || ''), rv);
+  ok('own trainer: out of "No program", counted on the group', rv.extOk && /1 with own trainer/.test(rv.extChip || ''), rv);
   const filt = await p.evaluate(() => { tvSetFilter('pain'); const n = document.querySelectorAll('#page-team tbody tr').length; tvSetFilter('pain'); return n; });
   ok('filter chip narrows the table', filt === 1, filt);
   const nudge = await p.evaluate(async () => { tvNudge('Michael Busch'); await new Promise(r => setTimeout(r, 200)); const m = document.querySelector('.ll-share'); const t = m ? m.innerText : ''; const msg = (document.getElementById('ll-msg') || {}).value || ''; if (m) m.remove(); return { t: t.slice(0, 60), msg }; });

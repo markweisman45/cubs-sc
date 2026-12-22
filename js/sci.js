@@ -133,6 +133,17 @@ function sciVerdict(name, k, delta, type) {
   var n = sciNoise(name, k, type); if (!n || !n.band) return 'na';
   return delta > n.band ? 'up' : delta < -n.band ? 'down' : 'flat';
 }
+// "Is it real?" — one label for every change on the dashboard.
+// d = change (signed, raw units); band = noise band in the same units (null = no band yet)
+// o: { lower: lower is better, unit, dec, short: compact pill, what: 'vs his norm' }
+function sciVerdictHTML(d, band, o) {
+  o = o || {}; if (d == null || isNaN(d)) return '';
+  var dec = o.dec != null ? o.dec : 1, num = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(dec) + (o.unit || '');
+  var good = o.lower ? d < 0 : d > 0, bt = band != null ? '±' + (+band).toFixed(dec) + (o.unit || '') : '';
+  if (band == null || !(band > 0)) return '<span class="ap-v ap-v-na" title="' + escHtml((o.what ? o.what + ' · ' : '') + 'No noise band yet, so this change isn\'t judged') + '">' + num + '</span>';
+  if (Math.abs(d) <= band) return '<span class="ap-v ap-v-flat" title="' + escHtml((o.what ? o.what + ' · ' : '') + 'Within noise: smaller than ' + bt + ' (the larger of typical error and the smallest worthwhile change), so not a real change') + '">≈ ' + num + (o.short ? '' : ' <i>within noise</i>') + '</span>';
+  return '<span class="ap-v ' + (good ? 'ap-v-up' : 'ap-v-down') + '" title="' + escHtml((o.what ? o.what + ' · ' : '') + 'Real ' + (good ? 'gain' : 'drop') + ': bigger than the noise band ' + bt) + '">' + (d > 0 ? '▲ ' : '▼ ') + num + (o.short ? '' : ' <i>real ' + (good ? 'gain' : 'drop') + '</i>') + '</span>';
+}
 function sciBandText(name, k, type) {
   var n = sciNoise(name, k, type), m = jpM(k); if (!n || !n.band || !m) return '';
   return '±' + jpFmt(m, n.band) + ' ' + (m.unit || '') + ' (' + (n.src === 'his' ? 'his typical error, ' + n.pairs + ' repeat tests' : n.src === 'roster' ? 'roster typical error — he has too few repeat tests' : 'default') + (n.swc && n.swc >= (n.te || 0) ? '; smallest worthwhile change sets it' : '') + ')';

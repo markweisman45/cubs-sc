@@ -48,6 +48,8 @@
   };
   function ico(n, s) { s = s || 16; return '<svg class="mw-i" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || '') + '</svg>'; }
   window.mwIcon = ico;
+  window.mwIconAdd = function (m) { Object.keys(m || {}).forEach(function (k) { if (!P[k]) P[k] = m[k]; }); };
+  window.mwHasIcon = function (n) { return !!P[n]; };
   var esc = function (v) { return typeof escHtml === 'function' ? escHtml(v) : String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var pad = function (n) { return String(n).padStart(2, '0'); };
   var iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };

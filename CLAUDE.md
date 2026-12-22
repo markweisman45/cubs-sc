@@ -120,6 +120,20 @@ ship them, and tell him in plain language what changed.
   **Daily Play stays under Today** — athletes love it; never remove it. Tests: `tests/e2e/today-test.js`.
 - ✉️ Message coach (program.html `askCoachHTML`): anytime note from his link → `LOG['msg:<ms>'] = { cat, text, date, t }`
   (cat pain / schedule / load / other) → Inbox type `msg` (pain = pri 1) and Today. Replies use the normal Inbox reply.
+- AMS polish (Dec 22, consultant review — `js/ams-polish.js`, `ap…`): **icons, not emoji** on the coach dashboard — a
+  MutationObserver swaps emoji in text for line icons (`AP_EMOJI` → `mwIcon`, register new paths with `mwIconAdd`; options lose
+  the emoji; `#calendarGrid` and `[data-noicon]` are skipped; program.html keeps its emoji). Color roles: orange = brand / the key
+  move (`.ap-btn-key`, `.ap-send`), red-amber-green = status only, buttons neutral (`.ap-btn`). Text floor 11 px in `.content`,
+  `--text3` lighter. Ctrl+K / ⌘K quick find (`apKOpen`: pages, athletes, actions). `body[data-page]` hides the sidebar athlete
+  card except on the Athlete Profile. Sync indicator says "Saving to cloud…" for changes < 2 min old; warns only when one is stuck.
+  Team table (`team-view.js`): one compact row per athlete that fits a 1126 px laptop window, sticky names, icon-only actions
+  (Nudge / Next block / Block review when a block ends), no-program athletes in one collapsed group (`TV.showNone`), tiles only
+  for things to act on (jump tile in-season only), no pain column (pain = red dot + reason + tile), RPE k/n under load when < 80%.
+  **"Is it real?"**: `sciVerdictHTML(d, band, o)` (sci.js) is the one label for a change — ▲/▼ real gain/drop beyond the band,
+  ≈ within noise, plain when there's no band. Team CMJ uses his noise band; Year in Review uses the smallest worthwhile change
+  0.2 × roster SD (`yrSwc`). One-tap RPE on his link (`rpeAskHTML`/`rpeQuick` in program.html): auto-logged sessions of the last
+  10 days without RPE get a 1–10 card; one tap saves RPE × his usual minutes and keeps the day he trained. Builder panel grouped
+  Check / Save / Send; week cards show full exercise names. Tests: `tests/e2e/ams-polish-test.js`.
 - Data trust (`js/data-trust.js`, `dt…`): 1RM dates in `cubs_sc_1rm_dates_v1` (src test / est; 1RMs already on file on
   2026-12-16 are `known:false` "on file since"), retest due after 12 weeks; newest VALD session date; Team marks session
   load "partial" when finished sessions lack RPE × minutes (and hides the % change).

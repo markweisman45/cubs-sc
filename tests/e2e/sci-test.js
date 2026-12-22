@@ -48,7 +48,7 @@ const NOW = '2026-12-16T15:00:00';
   await wait(900);
   const jp = await p.evaluate(() => {
     const t = (document.getElementById('jp-detail') || {}).innerText || '', head = document.getElementById('jp-body').innerText;
-    return { sessions: /Sessions/.test(t), excluded: /1 excluded/.test(t), restoreBtn: /Restore/.test(t), oneTrial: /1 ⚠/.test(t), blocks: /Did the block move it/.test(t), avgHero: /2026 avg/i.test(head), agg: /mean of his 2 best jumps/.test(head), noiseTxt: /his typical error/.test(t) };
+    return { sessions: /Sessions/.test(t), excluded: /1 excluded/.test(t), restoreBtn: /Restore/.test(t), oneTrial: /1 ⚠/.test(t) || /1 <span class="ap-ico">/.test((document.getElementById('jp-detail') || {}).innerHTML || ''), blocks: /Did the block move it/.test(t), avgHero: /2026 avg/i.test(head), agg: /mean of his 2 best jumps/.test(head), noiseTxt: /his typical error/.test(t) };
   });
   ok('jump athlete view: sessions with exclude/restore, season avg heroes, rule shown', jp.sessions && jp.excluded && jp.restoreBtn && jp.oneTrial && jp.avgHero && jp.agg && jp.noiseTxt, jp);
   await p.evaluate(() => document.getElementById('jp-detail').scrollIntoView()); await shot('jump-detail');
