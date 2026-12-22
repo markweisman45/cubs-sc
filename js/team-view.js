@@ -76,6 +76,7 @@ function tvRpeRate(name) {
   return { n: n, k: k, pct: n ? k / n : null };
 }
 // Latest pain report in the last 14 days (program logs + ramp logs)
+function tvPainOver(id) { var h = typeof phState === 'function' ? phState(id) : null; return !!h && h.how === 'resolved'; }   // marked ✓ Resolved (pain-handoff.js)
 function tvPain(name) {
   var since = tvAdd(tvISO(), -14), best = null;
   (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) {
@@ -83,13 +84,15 @@ function tvPain(name) {
     var log = r.log || {};
     Object.keys(log).forEach(function (k) {
       var d = log[k]; if (k.indexOf('day:') !== 0 || !d || !d.pain || !d.date || d.date < since) return;
+      if (tvPainOver(r.id + '|pain|' + k)) return;
       if (!best || d.date > best.date) best = { date: d.date, txt: (d.pain.areas || []).join(', ') || 'pain', level: d.pain.level, id: r.id + '|pain|' + k };
     });
   });
   var rl = typeof rampLogs === 'function' ? (rampLogs()[name] || {}) : {};
   Object.keys(rl).forEach(function (day) {
     var L = rl[day]; if (!L || !L.pain || L.pain === 'none' || day < since) return;
-    if (!best || day > best.date) best = { date: day, txt: L.pain === 'arm' ? 'arm / shoulder' : L.pain === 'leg' ? 'hamstring / leg' : 'other', level: null, ramp: true };
+    if (tvPainOver('ramp|' + name + '|' + day + '|pain')) return;
+    if (!best || day > best.date) best = { date: day, txt: L.pain === 'arm' ? 'arm / shoulder' : L.pain === 'leg' ? 'hamstring / leg' : 'other', level: null, ramp: true, id: 'ramp|' + name + '|' + day + '|pain' };
   });
   return best;
 }
@@ -306,8 +309,8 @@ function renderTeamView(keepFocus) {
   };
   var rowHTML = function (r) {
     var st = r.st, p = (PLAYERS[r.name] || {});
-    var name = '<td class="tv-name"><div class="tv-n1"><span class="tv-dot" title="' + tvEsc(r.why.join(' · ') || 'All good') + '" style="background:' + dot[r.lvl] + ';' + (ring[r.lvl] || '') + '"></span>'
-      + '<b>' + tvEsc(r.name) + '</b><span class="tv-pos">' + tvEsc(typeof posLabel === 'function' ? posLabel(p) : (p.pos || '')) + '</span></div>'
+    var name = '<td class="tv-name"><div class="tv-n1"><span class="tv-av">' + (typeof dzAvatar === 'function' ? dzAvatar(r.name, 28) : '') + '<span class="tv-dot" title="' + tvEsc(r.why.join(' · ') || 'All good') + '" style="background:' + dot[r.lvl] + ';' + (ring[r.lvl] || '') + '"></span></span>'
+      + '<b>' + tvEsc(r.name) + '</b></div><div class="tv-pos">' + tvEsc(typeof posLabel === 'function' ? posLabel(p) : (p.pos || '')) + '</div>'
       + (r.why.length && r.lvl !== 'none' ? '<div class="tv-sub" title="' + tvEsc(r.why.join(' · ')) + '" style="color:' + (whyCol[r.lvl] || 'var(--text3)') + ';">' + tvEsc(r.why[0]) + (r.why.length > 1 ? ' +' + (r.why.length - 1) : '') + '</div>' : '') + '</td>';
     if (r.lvl === 'none') {
       var prog0 = r.external ? 'Own trainer · <a href="#" onclick="event.stopPropagation();tvSetExternal(\'' + tvJsq(r.name) + '\',false);return false;">undo</a>'
@@ -317,27 +320,27 @@ function renderTeamView(keepFocus) {
       return '<tr class="tv-row tv-off" onclick="tvOpen(\'' + tvJsq(r.name) + '\')">' + name + '<td colspan="' + (COLS - 3) + '" class="tv-dim2">' + prog0 + '</td><td>' + jump0 + '</td><td class="tv-act">' + nxt + '</td></tr>';
     }
     var prog = '<div class="tv-clip" title="' + tvEsc(st.row.name || '') + '">' + tvEsc(tvProgName(st.row.name, r.name)) + '</div>'
-      + sub(st.curWeek === 0 ? 'Starts ' + tvFmt(st.span.start) : 'Wk ' + Math.min(st.curWeek, st.span.weeks) + '/' + st.span.weeks + ' · ends ' + tvFmt(st.span.end), r.ending || r.ended ? '#fbbf24' : '');
-    var week = st.wkSched ? '<b style="color:' + (st.wkDone >= st.wkSched ? '#4ade80' : st.wkDone ? '#fff' : (r.started ? '#fbbf24' : 'var(--text2)')) + ';">' + st.wkDone + '/' + st.wkSched + '</b>'
-      + (st.missed && !r.never ? sub(st.missed + ' missed', '#fbbf24') : '') : dim;
+      + sub(st.curWeek === 0 ? 'Starts ' + tvFmt(st.span.start) : 'Wk ' + Math.min(st.curWeek, st.span.weeks) + '/' + st.span.weeks + ' · ends ' + tvFmt(st.span.end));
+    var week = st.wkSched ? '<b style="color:' + (st.wkDone >= st.wkSched ? '#4ade80' : '#fff') + ';">' + st.wkDone + '/' + st.wkSched + '</b>'
+      + (typeof dzStrip === 'function' ? '<div style="line-height:1;margin-top:3px;">' + dzStrip(r.name) + '</div>' : st.missed && !r.never ? sub(st.missed + ' missed') : '') : dim;
     var o = tvOpened(r.name), oAgo = o ? Math.floor((Date.now() - o) / 864e5) : null;
-    var logCol = r.never || (r.notLogging && r.gap >= 7) ? '#fbbf24' : r.notLogging ? '#eab308' : '#fff';
+    var logCol = '#fff';
     var logged = (r.fin.last ? '<span style="color:' + logCol + ';" title="Last finished session">' + tvAgo(r.fin.last) + '</span>' + (r.fin.lastAuto ? ' <span class="tv-tag" title="He checked off part of it; the whole session was logged as written at end of day (no RPE)">auto</span>' : '')
-        : '<span style="color:' + (r.never ? '#fbbf24' : 'var(--text2)') + ';">never</span>')
+        : '<span style="color:' + 'var(--text2)' + ';">never</span>')
       + sub((r.inProgress ? 'started, not finished · ' : '') + (o ? '<span title="Last time he opened his program link (and saw the Daily Play goal)"' + (oAgo < 1 ? ' style="color:#4ade80;"' : '') + '>' + I('eye', 11) + ' ' + (oAgo < 1 ? 'today' : oAgo === 1 ? '1d ago' : tvAgo(o)) + '</span>' : 'link not opened'));
     var pain = r.pain ? '<span style="color:#f87171;font-weight:700;" title="' + tvEsc(r.pain.txt + (r.pain.level ? ' · ' + r.pain.level + '/10' : '') + (r.pain.ramp ? ' · baseball ramp' : '')) + '">' + I('flag', 12) + ' ' + tvEsc(r.pain.txt.split(',')[0]) + '</span>' + sub(tvFmt(r.pain.date) + (r.pain.seen ? ' · <span style="color:#4ade80;">' + (r.pain.seen.how === 'at' ? 'AT notified' : 'seen') + '</span>' : '')) : dim;
-    var rp = r.rpe, rpTxt = rp.n && rp.pct < 0.8 ? '<span title="Finished sessions in the last 14 days with RPE × minutes: ' + rp.k + ' of ' + rp.n + '. Without it a session adds 0 to load, so totals read low." style="color:' + (rp.pct >= 0.8 ? 'var(--text2)' : '#fbbf24') + ';">RPE ' + rp.k + '/' + rp.n + '</span>' : '';
+    var rp = r.rpe, rpTxt = rp.n && rp.pct < 0.8 ? '<span title="Finished sessions in the last 14 days with RPE × minutes: ' + rp.k + ' of ' + rp.n + '. Without it a session adds 0 to load, so totals read low." style="color:' + 'var(--text2)' + ';">RPE ' + rp.k + '/' + rp.n + '</span>' : '';
     var load = (r.w0 || r.w1 ? '<b>' + r.w0.toLocaleString() + '</b>' + (r.loadChg != null ? ' <span class="tv-chg" style="color:' + (Math.abs(r.loadChg) > 0.2 ? '#fbbf24' : 'var(--text2)') + ';">' + (r.loadChg > 0 ? '+' : '') + Math.round(r.loadChg * 100) + '%</span>' : '')
         : dim) + sub((r.w1 ? 'prev ' + r.w1.toLocaleString() : '') + (r.w1 && rpTxt ? ' · ' : '') + rpTxt);
     var jump = r.jump ? '<b title="Jump height, cm" style="color:' + (r.jumpStale ? 'var(--text2)' : '#fff') + ';">' + r.jump.v.toFixed(1) + '</b> ' + chg(r.jump.vsNorm, r.jump.band, 5)
-      + sub('<span' + (r.jump.rsi ? ' title="RSI-mod ' + r.jump.rsi.v.toFixed(2) + (r.jump.rsi.vsNorm != null ? ' (' + (r.jump.rsi.vsNorm > 0 ? '+' : '') + r.jump.rsi.vsNorm.toFixed(1) + '% vs norm)' : '') + '"' : '') + '>' + tvFmt(r.jump.date) + (r.jump.rsi ? ' · RSI ' + r.jump.rsi.v.toFixed(2) : '') + '</span>' + (r.jumpStale && !off ? ' · <span style="color:#fbbf24;">due</span>' : ''))
+      + sub('<span' + (r.jump.rsi ? ' title="RSI-mod ' + r.jump.rsi.v.toFixed(2) + (r.jump.rsi.vsNorm != null ? ' (' + (r.jump.rsi.vsNorm > 0 ? '+' : '') + r.jump.rsi.vsNorm.toFixed(1) + '% vs norm)' : '') + '"' : '') + '>' + tvFmt(r.jump.date) + '' + '</span>' + (r.jumpStale && !off ? ' · <span style="color:#fbbf24;">due</span>' : ''))
       : (r.grp === 'client' ? dim : '<span class="tv-dim">no test</span>');
-    var acts = (r.notLogging || r.never ? '<button class="ap-btn ap-btn-icon" title="' + (r.never ? 'Nudge — text him his link and how to log' : 'Nudge — text him a reminder with his link') + '" onclick="event.stopPropagation();tvNudge(\'' + tvJsq(r.name) + '\')" aria-label="Nudge">' + I('phone', 14) + '</button>' : '')
+    var acts = (r.pain && r.pain.seen && typeof phResolveBtn === 'function' ? phResolveBtn(r.pain, r.name, true) : '') + (r.notLogging || r.never ? '<button class="ap-btn ap-btn-icon" title="' + (r.never ? 'Nudge — text him his link and how to log' : 'Nudge — text him a reminder with his link') + '" onclick="event.stopPropagation();tvNudge(\'' + tvJsq(r.name) + '\')" aria-label="Nudge">' + I('phone', 14) + '</button>' : '')
       + (r.ending || r.ended ? '<button class="ap-btn ap-btn-key ap-btn-icon" title="Next block — build his next block" aria-label="Next block" onclick="event.stopPropagation();ofNextBlock(\'' + tvJsq(r.name) + '\')">' + I('right', 14) + '</button>' : '')
       + (r.ending || r.ended ? '<button class="ap-btn ap-btn-icon" title="Block review — what moved this block (sprint, lifts, jumps)" aria-label="Block review" onclick="event.stopPropagation();brOpen(\'' + tvJsq(st.row.id) + '\')">' + I('chart', 14) + '</button>' : '');
     var extra = !off ? '<td>' + (r.as ? '<b style="color:' + (typeof acwrColor === 'function' ? acwrColor(r.as.acwr) : '#fff') + ';">' + r.as.acwr.toFixed(2) + '</b>' + sub('strain ' + Math.round(r.as.strain).toLocaleString()) : dim) + '</td>' : '';
     var rampTd = TV_HAS_RAMP ? '<td>' + (r.ramp ? (r.ramp.due ? '<b>' + r.ramp.logged + '/' + r.ramp.due + '</b><span class="tv-u"> days</span>' + (r.ramp.vol != null ? sub(Math.round(r.ramp.vol * 100) + '% of plan', r.ramp.vol >= 0.9 ? '#4ade80' : r.ramp.vol >= 0.6 ? '#fbbf24' : '#f87171') : '') : '<span class="tv-dim">' + r.ramp.workDays + ' days planned</span>') : dim) + '</td>' : '';
-    return '<tr class="tv-row" onclick="tvOpen(\'' + tvJsq(r.name) + '\')">' + name + '<td>' + prog + '</td><td class="tv-c">' + week + '</td><td>' + logged + '</td>'
+    return '<tr class="tv-row" onclick="tvOpen(\'' + tvJsq(r.name) + '\')">' + name + '<td>' + prog + '</td><td>' + week + '</td><td>' + logged + '</td>'
       + (showPain ? '<td>' + pain + '</td>' : '') + '<td>' + load + '</td><td>' + jump + '</td>' + rampTd + extra + '<td class="tv-act">' + acts + '</td></tr>';
   };
   var COLS = 7 + (showPain ? 1 : 0) + (TV_HAS_RAMP ? 1 : 0) + (!off ? 1 : 0);
@@ -360,7 +363,7 @@ function renderTeamView(keepFocus) {
     + (off ? '' : tile('jump', counts.jump, 'Jump test due', '#60a5fa', '30+ days')) + '</div>'
     + (TV.flt ? '<div class="ap-meta" style="margin:-4px 0 10px;">Showing only this group — <a href="#" onclick="tvSetFilter(TV.flt);return false;">show everyone</a></div>' : '')
     + '<div class="card tv-card"><table class="tv-table"><thead><tr>'
-    + th('status', 'Athlete', '', 'tv-name') + th('', 'Program') + th('week', 'Week', '', 'tv-c') + th('logged', 'Last logged')
+    + th('status', 'Athlete', '', 'tv-name') + th('', 'Program') + th('week', 'Last 14 days', '', '') + th('logged', 'Last logged')
     + (showPain ? th('', 'Pain') : '') + th('load', 'Load 7d', 'Session RPE × minutes this week (Foster, 2001), in arbitrary units. % vs last week shows only with 2+ logs each week and every session rated; amber beyond ±20% (your rule). RPE k/n (shown when under 80%) = sessions with RPE in the last 14 days.')
     + th('jump', 'CMJ cm', 'Latest CMJ (mean of the 2 best jumps) vs his own 90-day norm. "Real" only when the change is bigger than his noise band — the larger of his typical error and the smallest worthwhile change (Hopkins). Otherwise ≈ = within noise.')
     + (TV_HAS_RAMP ? th('', 'Ramp') : '') + (!off ? th('', 'ACWR') : '') + th('block', '', '', 'tv-act')

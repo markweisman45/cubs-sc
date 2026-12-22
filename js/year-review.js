@@ -213,10 +213,9 @@ function yrSummary(name, mlb, ys, B) {
   var stints = (mlb && mlb.il || []).slice().reverse().map(function (s) {
     return '<div style="display:grid;grid-template-columns:120px 70px 1fr 70px;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.05);font-size:11.5px;"><span style="color:var(--text2);">' + (typeof jpFd === 'function' ? jpFd(s.start) : s.start) + '</span><span style="color:#fbbf24;">' + s.list + '</span><span style="color:#e2e8f0;">' + yrEsc(s.injury || 'injury not listed') + '</span><span style="text-align:right;color:var(--text2);">' + (s.days != null ? s.days + ' days' : '') + (s.end ? '' : ' *') + '</span></div>';
   }).join('');
-  return '<div class="card" style="padding:18px 20px;border-radius:14px;margin-bottom:14px;background:linear-gradient(135deg,rgba(14,51,134,.45),rgba(15,23,42,.6));border:1px solid rgba(96,165,250,.25);">'
-    + '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><div><div style="font-family:\'Bebas Neue\',sans-serif;font-size:32px;letter-spacing:.03em;color:#fff;line-height:1;">' + yrEsc(name) + '</div>'
-    + '<div style="font-size:12px;color:#bfdbfe;margin-top:4px;">' + yrEsc(p.pos || '') + (age ? ' · age ' + age + ' in ' + ys[2] : '') + ' · ' + ys[0] + '–' + ys[2] + ' regular season</div></div>'
-    + '<button onclick="yrPrint()" style="padding:6px 12px;background:rgba(14,51,134,.3);border:1px solid rgba(96,165,250,.45);border-radius:6px;color:#93c5fd;font-size:11px;cursor:pointer;">🖨 Print / PDF</button></div>'
+  return '<div class="card" style="padding:18px 20px;border-radius:14px;margin-bottom:14px;">'
+    + '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><div><div style="font-size:15px;font-weight:700;color:#fff;">Games played</div>'
+    + '<div style="font-size:12px;color:#bfdbfe;margin-top:4px;">' + yrEsc(p.pos || '') + (age ? ' · age ' + age + ' in ' + ys[2] : '') + ' · ' + ys[0] + '–' + ys[2] + ' regular season</div></div></div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">' + cols + '</div>'
     + (stints ? '<div style="margin-top:12px;"><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:2px;">Injured list</div>' + stints + '</div>' : (mlb ? '<div style="margin-top:10px;font-size:11px;color:var(--text3);">No injured-list stints ' + ys[0] + '–' + ys[2] + '.</div>' : ''))
     + (mlb && mlb.err ? '<div style="font-size:10px;color:#fbbf24;margin-top:6px;">Couldn\'t reach MLB ' + mlb.err + ' — try ↻ later.</div>' : '')
@@ -269,7 +268,7 @@ function yrNoteCore(name, y) {
   var shown = Math.max(3, Math.min(YR_MAXT, (dr.targets || []).length + 1));   // filled rows + one empty, at least 3
   var pubHTML = pub && (pub.text || (pub.targets || []).some(function (t) { return t.goal; }))
     ? yrNoteText(pub.text)
-      + ((pub.targets || []).filter(function (t) { return t.goal; }).length ? '<div style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">' + pub.targets.filter(function (t) { return t.goal; }).map(function (t) { return '<div style="padding:10px 12px;border-radius:9px;background:rgba(250,204,21,.07);border:1px solid rgba(250,204,21,.25);"><div style="font-size:12px;font-weight:700;color:#fff;">🎯 ' + yrEsc(t.goal) + '</div><div style="font-size:11px;color:#fde68a;margin-top:2px;">' + yrEsc(t.target || '') + (t.by ? ' · by ' + yrEsc(t.by) : '') + '</div></div>'; }).join('') + '</div>' : '')
+      + ((pub.targets || []).filter(function (t) { return t.goal; }).length ? '<div style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">' + pub.targets.filter(function (t) { return t.goal; }).map(function (t) { return '<div style="padding:10px 12px;border-radius:9px;background:rgba(255,255,255,.05);"><div style="font-size:12px;font-weight:700;color:#fff;">🎯 ' + yrEsc(t.goal) + '</div><div style="font-size:11px;color:var(--text2);margin-top:2px;">' + yrEsc(t.target || '') + (t.by ? ' · by ' + yrEsc(t.by) : '') + '</div></div>'; }).join('') + '</div>' : '')
       + '<div style="font-size:9.5px;color:var(--text3);margin-top:10px;">Published ' + new Date(pub.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '</div>'
     : '<div style="font-size:12px;color:var(--text3);">No note published for ' + y + ' yet.</div>';
   var changed = rec.draft && JSON.stringify(rec.draft) !== JSON.stringify(pub ? { text: pub.text, targets: pub.targets } : null);
@@ -317,8 +316,8 @@ function yrPrint() {
   w.document.close();
 }
 async function renderYearInReview() {
-  var y = document.getElementById('review-year'), n = document.getElementById('review-player'), body = document.getElementById('review-body');
-  var ys = yrYears(); if (y) y.textContent = ys[2]; if (n) n.textContent = currentPlayer || '';
+  var y = document.getElementById('review-year'), body = document.getElementById('review-body');
+  var ys = yrYears(); if (y) y.textContent = ys[2];
   if (!body) return;
   body.className = ''; body.style.cssText = '';
   var name = currentPlayer; if (!name) return;
@@ -330,7 +329,7 @@ async function renderYearInReview() {
   var B = yrBuild(name), id = B.sv && B.sv.id, mlb = id ? YR.mlb[id] : null;
   var draw = function () {
     if (currentPlayer !== name) return;
-    body.innerHTML = yrSummary(name, mlb, ys, B) + yrNote(name, ys[2]) + B.sections.map(function (s) { return yrSection(s, ys); }).join('') + yrShape(name, ys)
+    body.innerHTML = (typeof dzVerdict === 'function' ? dzVerdict(name, mlb, ys, B) : '') + yrNote(name, ys[2]) + yrSummary(name, mlb, ys, B) + B.sections.map(function (s) { return yrSection(s, ys); }).join('') + yrShape(name, ys)
       + '<div style="font-size:10px;color:var(--text3);margin:4px 2px 20px;line-height:1.6;">MLB percentile = where that season ranks among all MLB players (Baseball Savant) or, for CMJ, against MLB players at his position (VALD 2025 norms). Team # = rank on the current roster that season (internal data, no public league number). Change = first to latest season shown. ▲/▼ = a real change: bigger than the smallest worthwhile change (0.2 × the roster\'s between-athlete spread, Hopkins). ≈ = within noise. Green is better.</div>';
   };
   draw();

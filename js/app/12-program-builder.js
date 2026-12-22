@@ -946,9 +946,9 @@ function pbRenderWeekTabsCore() {
   tabs.innerHTML = PB_STATE.weekData.map(function(wk,i) {
     var active = i === PB_STATE.activeWeek;
     var deload = wk.isDeload;
-    return '<button onclick="pbSelectWeek('+i+')" style="padding:5px 12px;background:'+(active?(deload?'#94a3b8':'#a78bfa'):'transparent')+';'
-      +'border:1px solid '+(deload?'#94a3b8':'rgba(167,139,250,0.4)')+';border-radius:6px;'
-      +'color:'+(active?'#fff':(deload?'#94a3b8':'#a78bfa'))+';font-size:11px;font-weight:600;cursor:pointer;">'
+    return '<button onclick="pbSelectWeek('+i+')" style="padding:5px 12px;background:'+(active?'#e8eaf0':'transparent')+';'
+      +'border:1px solid '+(active?'#e8eaf0':'rgba(255,255,255,.18)')+';border-radius:6px;'
+      +'color:'+(active?'#15171c':'var(--text)')+';font-size:11px;font-weight:600;cursor:pointer;">'
       +'Week '+wk.week+(deload?' 🔄':'')+'</button>';
   }).join('');
 }

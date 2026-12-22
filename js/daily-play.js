@@ -321,13 +321,11 @@ function dpSessionHTML(x) {
   var head = '<div style="font-size:10.5px;color:var(--text3);margin-bottom:4px;">' + escHtml(x.row.name || '') + ' · Week ' + wkN + ' of ' + wkT
     + (ph ? ' · ' + escHtml(String(ph).charAt(0).toUpperCase() + String(ph).slice(1)) : '') + (x.wk.isDeload ? ' · <b style="color:#93c5fd;">deload</b>' : '') + '</div>';
   if (!work) return '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#0b0f1a;font-size:11.5px;">' + head + '<span style="color:var(--text2);">Rest / off day</span></div>';
-  var pc = { A: '#c4b5fd', B: '#5eead4', C: '#fde68a', D: '#f9a8d4', E: '#93c5fd', F: '#fca5a1' };
   var blocks = (x.day.blocks || []).filter(function (b) { return b.blockType !== 'session-header' && (b.exercises || []).some(function (e) { return e && e.name; }); }).map(function (b) {
     var rows = (b.exercises || []).filter(function (e) { return e && e.name && !e.rtpSkip; }).map(function (e) {
-      var L = String(e.pair || '').charAt(0).toUpperCase();
       var dose = [e.sets && e.reps ? e.sets + '×' + e.reps : (e.sets ? e.sets + ' sets' : e.reps || ''), e.distance || '', e.pct ? String(e.pct).replace(/%+$/, '') + '%' : '', e.load || '', e.tempo ? 'tempo ' + e.tempo : ''].filter(Boolean).join(' · ');
       return '<div style="display:flex;gap:6px;align-items:baseline;line-height:1.45;">'
-        + '<span style="min-width:22px;font-size:10px;font-weight:800;color:' + (pc[L] || 'var(--text3)') + ';">' + escHtml(e.pair || '') + '</span>'
+        + '<span style="min-width:22px;font-size:10px;font-weight:800;color:var(--text3);">' + escHtml(e.pair || '') + '</span>'
         + '<span style="color:#e2e8f0;">' + escHtml(e.name) + '</span>'
         + (dose ? '<span style="color:var(--text3);margin-left:auto;white-space:nowrap;padding-left:8px;">' + escHtml(dose) + '</span>' : '') + '</div>';
     }).join('');

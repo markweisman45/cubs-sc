@@ -62,7 +62,7 @@
     if (!mw || document.getElementById('nc-annual-tab')) return;
     var btn = document.createElement('button');
     btn.className = 'nc-annual-tab'; btn.id = 'nc-annual-tab';
-    btn.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:none;background:transparent;color:#f59e0b;font-family:\'DM Sans\',sans-serif;font-size:12.5px;font-weight:600;cursor:pointer;border-radius:8px;';
+    btn.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:none;background:transparent;color:var(--text2);font-family:\'DM Sans\',sans-serif;font-size:12.5px;font-weight:600;cursor:pointer;border-radius:8px;';
     btn.onmouseover = function () { btn.style.background = 'var(--bg3)'; }; btn.onmouseout = function () { btn.style.background = 'transparent'; };
     btn.title = 'Open this athlete\u2019s Annual Plan';
     btn.textContent = '🗓 Annual Plan ↗';
