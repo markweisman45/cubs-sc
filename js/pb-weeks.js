@@ -62,9 +62,9 @@ function xwRows(di) {
 function xwHost() {
   var h = document.getElementById('pb-xw');
   if (!h) {
-    var grid = document.getElementById('pb-day-grid'); if (!grid) return null;
-    h = document.createElement('div'); h.id = 'pb-xw'; h.style.cssText = 'margin-top:12px;';
-    grid.parentNode.insertBefore(h, grid.nextSibling);
+    var ed = document.getElementById('pb-session-editor'); if (!ed) return null;
+    h = document.createElement('div'); h.id = 'pb-xw'; h.style.cssText = 'min-width:0;';
+    ed.parentNode.insertBefore(h, ed);   // full width under the week, where the day editor goes
   }
   return h;
 }
@@ -376,6 +376,6 @@ function xwPropagate(bi, ei) {
 // ── Undo, week-to-week checks, weekly totals, View as athlete (js/pb-tools.js) ──
 (function () {
   if (typeof pbUndo === 'function') return;
-  var s = document.createElement('script'); s.src = 'js/pb-tools.js?v=cb7ef112';
+  var s = document.createElement('script'); s.src = 'js/pb-tools.js?v=044928f9';
   document.head.appendChild(s);
 })();

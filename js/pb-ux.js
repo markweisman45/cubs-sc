@@ -288,13 +288,40 @@ function pbuGridNames(wi, di, d, col) {
     (b.exercises || []).forEach(function (ex, ei) { if (ex && ex.name) items.push({ bi: bi, ei: ei, ex: ex, spd: b.blockType === 'speed', lbl: labels[bi + '-' + ei] || '' }); });
   });
   if (!items.length) return '';
-  var MAX = 8, shown = items.slice(0, MAX);
-  return '<div style="margin-top:5px;display:flex;flex-direction:column;gap:1px;">' + shown.map(function (it) {
-    return '<div class="pbu-gx" onclick="event.stopPropagation();pbuJump(' + wi + ',' + di + ',' + it.bi + ',' + it.ei + ')" title="Edit ' + pbuEsc(it.ex.name) + '" '
+  var MAX = PBU_CARD.max;   // pbuFitCards raises it while there is room beside the left panel
+  return '<div style="margin-top:5px;display:flex;flex-direction:column;gap:1px;">' + items.map(function (it, i) {
+    return '<div class="pbu-gx"' + (i >= MAX ? ' hidden' : '') + ' onclick="event.stopPropagation();pbuJump(' + wi + ',' + di + ',' + it.bi + ',' + it.ei + ')" title="Edit ' + pbuEsc(it.ex.name) + '" '
       + 'style="font-size:11px;line-height:1.3;color:' + (it.spd ? '#fbbf24' : 'var(--text2)') + ';white-space:normal;overflow-wrap:anywhere;cursor:pointer;border-radius:3px;padding:1px 2px 1px 22px;text-indent:-20px;">'
       + (it.lbl ? '<span style="color:' + col + ';font-family:\'DM Mono\',monospace;font-size:10px;display:inline-block;width:18px;text-indent:0;">' + it.lbl + '</span>' : '') + pbuEsc(it.ex.name) + '</div>';
-  }).join('') + (items.length > MAX ? '<div style="font-size:9px;color:var(--text3);padding:0 2px;">+' + (items.length - MAX) + ' more</div>' : '') + '</div>';
+  }).join('') + (items.length > MAX ? '<div class="pbu-gmore" style="font-size:9px;color:var(--text3);padding:0 2px;">+' + (items.length - MAX) + ' more</div>' : '') + '</div>';
 }
+// Day cards list 8 exercises, or as many as fit down to the bottom of the left panel (no blank card bottoms)
+var PBU_CARD = { max: 8 };
+function pbuFitCards() {
+  var grid = document.getElementById('pb-day-grid'), panel = document.getElementById('pb-week-panel'), left = panel && panel.previousElementSibling;
+  if (!grid || !left || !grid.offsetParent) return;
+  var show = function (n) {
+    Array.prototype.forEach.call(grid.children, function (c) {
+      var x = c.querySelectorAll('.pbu-gx'), m = c.querySelector('.pbu-gmore');
+      Array.prototype.forEach.call(x, function (e, i) { e.hidden = i >= n; });
+      if (m) { m.hidden = x.length <= n; m.textContent = '+' + (x.length - n) + ' more'; }
+    });
+  };
+  var most = Math.max.apply(null, [0].concat(Array.prototype.map.call(grid.children, function (c) { return c.querySelectorAll('.pbu-gx').length; })));
+  var last = Array.prototype.filter.call(left.children, function (c) { return c.offsetHeight; }).pop(), n = PBU_CARD.max;
+  show(n); if (!last || most <= n) return;
+  grid.style.flex = 'none';   // measure the cards' own height, not the stretched one
+  var end = last.getBoundingClientRect().bottom;
+  while (n < most) { show(n + 1); if (grid.getBoundingClientRect().bottom > end) { show(n); break; } n++; }
+  grid.style.flex = '';
+}
+Hooks.on('pb:dayGrid', pbuFitCards, 'day cards · fill the height');
+window.addEventListener('resize', pbuFitCards);
+if (window.ResizeObserver) (function () {
+  var panel = document.getElementById('pb-week-panel'), left = panel && panel.previousElementSibling; if (!left) return;
+  var ro = new ResizeObserver(function () { requestAnimationFrame(pbuFitCards); });
+  Array.prototype.forEach.call(left.children, function (c) { ro.observe(c); });
+})();
 function pbuJump(wi, di, bi, ei) {
   pbOpenDay(wi, di);
   var ed = document.getElementById('pb-session-editor');

@@ -65,6 +65,7 @@ function block() {
   await L.shot(p, 'builder-coach', '03-dates');
   // ── 7 type-in boxes
   await p.evaluate(() => pbOpenDay(0, 0)); await wait(400);
+  await p.evaluate(() => document.querySelector('[data-pbf="1-3-tempo"]').scrollIntoView({ block: 'center' })); await wait(300);
   await p.click('[data-pbf="1-3-tempo"]'); await wait(100); ok(await p.evaluate(() => document.querySelectorAll('#pbw-pop [data-v]').length > 8), 'list opens on click');
   await p.keyboard.type('20x0'); await p.keyboard.press('Tab'); await wait(150);
   ok(await p.evaluate(() => document.activeElement.getAttribute('data-pbf')) === '1-3-rest', 'Tab moves to the next box after the redraw', await p.evaluate(() => document.activeElement.outerHTML.slice(0, 200)));
@@ -117,6 +118,20 @@ function block() {
   // Speed targets
   const tg = await p.evaluate(() => { mtSetSpeedProfile('Nico Hoerner', 'fly10', 1.0); const f = (n, c, p) => { const e = { type: 'speed', name: n, cat: c, pct: p }; return mtRowTarget(e, mtSpeedZone(e), 9); }; return [f('Sled Pull Sprint', 'Acceleration', 'Moderate'), f('Steal Start (3 steps)', 'Acceleration', '90%'), f('Curved Sprint (1st to 3rd)', 'Max Velocity Running', '90%')]; });
   ok(tg[0] === '' && tg[1] === '' && tg[2] === '🎯 90% = 18.1 mph', 'no top-speed target on sleds and starts; runs use the written %', tg);
+  // ── layout: no empty space beside the week or the day editor, at laptop and side-panel widths
+  await p.evaluate(() => { pbgClose(); pbSelectWeek(0); pbOpenDay(0, 0); }); await wait(300);
+  for (const w of [1440, 1126, 815]) {
+    await p.setViewportSize({ width: w, height: 800 }); await wait(150);
+    const g = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), id = x => document.getElementById(x), grid = r(id('pb-day-grid')), pane = r(id('prog-tab-builder').firstElementChild), ed = r(id('pb-session-editor')), left = r(id('prog-tab-builder').firstElementChild.children[0]);
+      const rows = {}; [...id('pb-day-grid').children].forEach(c => { const q = r(c), k = Math.round(q.top); rows[k] = Math.max(rows[k] || 0, q.right); });
+      return { holes: Object.values(rows).filter(x => grid.right - x > 2).length, edL: Math.round(ed.left - pane.left), edR: Math.round(pane.right - ed.right), gap: Math.round(ed.top - grid.bottom), under: ed.top >= left.bottom - 1 }; });
+    await p.evaluate(() => document.getElementById('pb-week-panel').scrollIntoView()); await L.shot(p, 'builder-coach', '01b-top-' + w);
+    ok(!g.holes && g.edL === 0 && g.edR === 0 && g.gap <= 20 && g.under, 'no dead space at ' + w + ' px', g); await L.shot(p, 'builder-coach', '01b-layout-' + w);
+  }
+  // a long day lists everything when there is room beside the left panel
+  await p.setViewportSize({ width: 1440, height: 1000 }); await wait(200);
+  const full = await p.evaluate(() => { const d = PB_STATE.weekData[0].days[4].blocks[0], keep = d.exercises; d.exercises = keep.concat(keep); pbRenderDayGrid(true); const c = document.getElementById('pb-day-grid').children[4], x = [...c.querySelectorAll('.pbu-gx')], r = { all: x.length, shown: x.filter(e => e.offsetHeight).length, more: !!(c.querySelector('.pbu-gmore') || {}).offsetHeight }; d.exercises = keep; pbRenderDayGrid(true); return r; });
+  ok(full.all >= 12 && full.shown === full.all && !full.more, 'long day card fills its height with the full list', full);
   // Narrow (side panel open): notes stay inside the editor
   await p.setViewportSize({ width: 1126, height: 763 }); await p.evaluate(() => pbOpenDay(0, 0)); await wait(300);
   const nar = await p.evaluate(() => { const e = document.getElementById('pb-session-editor').getBoundingClientRect(); return [...document.querySelectorAll('.pbw-notes')].every(n => { const r = n.getBoundingClientRect(); return r.width > 150 && r.right <= e.right; }); });

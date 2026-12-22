@@ -1331,7 +1331,7 @@ body.offseason #acwrRecs { display: none; }
           </div>
 
           <!-- RIGHT PANEL: Week builder -->
-          <div>
+          <div id="pb-week-panel">
             <!-- Week tabs + actions -->
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
               <div id="pb-week-tabs" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
@@ -1359,10 +1359,11 @@ body.offseason #acwrRecs { display: none; }
             <!-- Day cards grid -->
             <div id="pb-day-grid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;"></div>
 
-            <!-- Session editor (slides in when day clicked) -->
-            <div id="pb-session-editor" style="display:none;margin-top:12px;scroll-margin-top:12px;" class="card"></div>
-            <div id="pb-empty-hint" style="margin-top:12px;font-size:12px;color:var(--text3);">Pick a day above to program it.</div>
           </div>
+
+          <!-- Session editor (slides in when day clicked) — full width under both panels, so no empty column beside a long day -->
+          <div id="pb-session-editor" style="display:none;scroll-margin-top:12px;" class="card"></div>
+          <div id="pb-empty-hint" style="font-size:12px;color:var(--text3);">Pick a day above to program it.</div>
         </div>
       </div>
 
@@ -2814,7 +2815,7 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/app/11-program-engine.js?v=6d97f8b3"></script>
 <script src="js/app/12-program-builder.js?v=0c628219"></script>
 <script src="js/app/13-pb-presets-editor.js?v=a126a73c"></script>
-<script src="js/pb-ux.js?v=c9ef46cc"></script>
+<script src="js/pb-ux.js?v=6222ce23"></script>
 <script src="js/app/14-annual-plan.js?v=4ef575c1"></script>
 <script src="js/app/16-data-import.js?v=af22dbd5"></script>
 <script src="js/app/17-print-pitchers-storage.js?v=fbf07436"></script>
@@ -2917,13 +2918,13 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/throwing-parse.js?v=a23c3167"></script>
 <script src="js/throwing.js?v=be231aac"></script>
 <script src="js/kilo-gen.js?v=00312f50"></script>
-<script src="js/method-library.js?v=62a66602"></script>
+<script src="js/method-library.js?v=8c055db6"></script>
 <script src="js/program-check.js?v=60a8c979"></script>
 <script src="js/my-rules.js?v=8ed0dcb3"></script>
 <script src="js/athlete-rules.js?v=2fa41d57"></script>
 <script src="js/realization6.js?v=6db3fdab"></script>
 <script src="js/pb-context.js?v=2453b7ae"></script>
-<script src="js/pb-write.js?v=85b06e09"></script>
+<script src="js/pb-write.js?v=718d91c0"></script>
 <script src="js/pb-group.js?v=21ccf9fd"></script>
 <script src="js/pb-align.js?v=18a49783"></script>
 <script src="js/daily-play.js?v=973e435a"></script>

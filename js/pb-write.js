@@ -304,7 +304,7 @@ function pbwDecorate(wi, di) {
   // Narrow window (side panel open): notes drop to their own line instead of running off the edge
   css.textContent = '#pb-session-editor{container-type:inline-size;}'
     + '.pbw-f:focus,.pbw-notes:focus{outline:none;border-color:#818cf8!important;}'
-    + '@container (max-width:760px){.pbw-lift{grid-template-columns:38px minmax(96px,1fr) 34px 50px 92px 46px 42px 58px!important;}'
+    + '@container (max-width:860px){.pbw-lift{grid-template-columns:38px minmax(96px,1fr) 34px 50px 92px 46px 42px 58px!important;}'
     + '.pbw-speed{grid-template-columns:38px minmax(96px,1fr) 34px 38px 50px 54px 44px 58px!important;}'
     + '.pbw-row>.pbw-notes{grid-row:2;grid-column:2/-1;}.pbw-row>.pbw-nh{display:none;}}';
   document.head.appendChild(css);

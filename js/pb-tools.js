@@ -189,10 +189,21 @@
     css.textContent = ''
       + '#prog-tab-builder > div[style*="grid-template-columns:260px"]{grid-template-columns:260px minmax(0,1fr)!important;}'
       + '#prog-tab-builder > div > div{min-width:0;}'
-      + '#pb-day-grid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))!important;}'
+      // Week cards always fill the row (7 · 4+3 · 3+3+1 · 2+2+2+1) and stretch to the left panel's height; the day editor spans both panels
+      + '#prog-tab-builder > div{align-content:start;}'
+      + '#pb-session-editor,#pb-xw,#pb-empty-hint{grid-column:1/-1;}'
+      + '#pb-week-panel{display:flex;flex-direction:column;container-type:inline-size;position:relative;z-index:2;}'
+      + '#pb-day-grid{flex:1 0 auto;}'
+      + '@container (max-width:759px){#pb-day-grid{grid-template-columns:repeat(12,minmax(0,1fr))!important;}#pb-day-grid > div{grid-column:span 3;}#pb-day-grid > div:nth-child(n+5){grid-column:span 4;}}'
+      + '@container (max-width:479px){#pb-day-grid > div:nth-child(n){grid-column:span 4;}#pb-day-grid > div:nth-child(7){grid-column:1/-1;}}'
+      + '@container (max-width:339px){#pb-day-grid > div:nth-child(n){grid-column:span 6;}#pb-day-grid > div:nth-child(7){grid-column:1/-1;}}'
       + '#pb-day-grid > div > div:nth-child(2){-webkit-line-clamp:3!important;font-size:11px!important;}'
       + '#pb-session-editor{overflow-x:auto;max-width:100%;box-sizing:border-box;}'
-      + '@media (max-width:1180px){#prog-tab-builder > div[style*="grid-template-columns:260px"]{grid-template-columns:230px minmax(0,1fr)!important;gap:12px!important;}}';
+      + '@media (max-width:1180px){#prog-tab-builder > div[style*="grid-template-columns:260px"]{grid-template-columns:230px minmax(0,1fr)!important;gap:12px!important;}}'
+      // Very narrow (browser side panel open): setup cards two-up on top, the week full width below
+      + '@media (max-width:900px){#prog-tab-builder > div[style*="grid-template-columns:260px"]{grid-template-columns:minmax(0,1fr)!important;}'
+      + '#prog-tab-builder > div > div:first-child{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-items:start;}'
+      + '#prog-tab-builder > div > div:first-child > .card{grid-column:1;}#prog-tab-builder > div > div:first-child > #pb-setup-full + .card{grid-column:2;grid-row:1/span 5;}}';
     document.head.appendChild(css);
   }
 
