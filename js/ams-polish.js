@@ -105,7 +105,7 @@ var AP_CSS = `
 .ap-btn .mw-i{ opacity:.85; }
 .ap-btn-key{ border-color:var(--mw-accent-line,rgba(255,106,19,.45)); color:#FFB27F; background:var(--mw-accent-soft,rgba(255,106,19,.12)); }
 .ap-btn-key:hover{ border-color:var(--ap-brand); background:rgba(255,106,19,.2); }
-.ap-btn-icon{ padding:5px 7px; }
+.ap-btn-icon{ padding:5px 6px; }
 .ap-segs{ display:inline-flex; padding:3px; border-radius:9px; background:var(--bg3); border:1px solid var(--border); }
 .ap-seg{ padding:5px 11px; border-radius:7px; font:600 12px 'DM Sans',sans-serif; color:var(--text2); background:transparent; border:0; cursor:pointer; }
 .ap-seg.on{ background:rgba(255,255,255,.1); color:#fff; }
@@ -136,10 +136,10 @@ var AP_CSS = `
 .tv-tile-s{ font-size:11px; font-weight:500; color:var(--text3); }
 .tv-card{ padding:0 !important; overflow-x:auto; }
 .tv-table{ width:100%; border-collapse:separate; border-spacing:0; }
-.tv-table th{ position:sticky; top:0; text-align:left; padding:9px 10px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text3); font-weight:700; white-space:nowrap;
+.tv-table th{ position:sticky; top:0; text-align:left; padding:9px 7px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text3); font-weight:700; white-space:nowrap;
   border-bottom:1px solid var(--border2); background:var(--bg2); }
 .tv-table th[onclick]{ cursor:pointer; } .tv-table th.on{ color:#fff; }
-.tv-table td{ padding:8px 9px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; color:#e2e8f0; white-space:nowrap; }
+.tv-table td{ padding:8px 7px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; color:#e2e8f0; white-space:nowrap; }
 .tv-table .tv-name{ position:sticky; left:0; z-index:1; background:var(--bg2); width:176px; min-width:160px; max-width:190px; white-space:nowrap; }
 .tv-name .tv-sub{ overflow:hidden; text-overflow:ellipsis; max-width:170px; }
 .tv-table th.tv-name{ z-index:2; }
@@ -159,7 +159,9 @@ var AP_CSS = `
 .tv-tag{ font-size:10.5px; padding:0 5px; border-radius:4px; background:rgba(255,255,255,.07); color:var(--text2); }
 .tv-chg{ font-size:11.5px; font-weight:700; }
 .tv-act{ text-align:right; }
-.tv-act .ap-btn{ margin-left:4px; }
+.tv-act .ap-btn{ margin-left:3px; }
+.tv-table td.tv-act{ padding-right:10px; }
+.tv-table td.tv-name, .tv-table th.tv-name{ padding-left:12px; }
 .tv-act{ width:1%; }
 .tv-off td{ padding-top:6px; padding-bottom:6px; }
 .tv-off .tv-n1 b{ color:var(--text2); font-weight:600; }
