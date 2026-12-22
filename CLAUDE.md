@@ -138,7 +138,8 @@ ship them, and tell him in plain language what changed.
   area), red / amber / green = status, everything else neutral; training-type colors only as edges and chart fills, never text.
   Older modules' inline colors and sizes are folded in there (`DZ_COLORS`, `DZ_SIZES`, `dzLift`), so write new code with
   `var(--text|text2|text3)` and 12 px or more (14 px body). Filled panels only for what needs him (`tdCard` kind `focus`, `.dz-verdict`).
-  `dzStrip(name)` = 14 days + today (missed = current program only, same as `ofStats`). `dzAvatar` = initials, or the photo
+  `dzStrip(name)` = 14 days + today, Mark's rule: green = anything logged, yellow = link opened, red = planned but not opened,
+  hollow gray = before opens were tracked (`DZ_OPEN_FROM`), dash = nothing planned. Training today uses the same colors. `dzAvatar` = initials, or the photo
   Mark uploads himself (`cubs_sc_photos_v1`, 160 px JPEG) — don't pull player photos from the web. `dzVerdict` opens Year in Review and
   only claims changes beyond the smallest worthwhile change. Plan has one menu (`PLAN_TABS` + `PLAN_TOOLS`); builder tools sit
   above a full-width week. Pages open at the top. Pain has ✓ Resolved (`phResolve`) — clears that report on Team / Spring /

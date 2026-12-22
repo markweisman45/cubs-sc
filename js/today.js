@@ -121,12 +121,12 @@ function renderToday() {
   rows.forEach(function (r) {
     if (r.live) liveN++;
     var o = typeof tvOpened === 'function' ? tvOpened(r.name) : 0; if (o >= startOfDay.getTime()) opened++;
-    var s = tdSession(r.name); if (s) sched.push({ r: r, s: s, o: o >= startOfDay.getTime() });
+    var s = tdSession(r.name); if (s) sched.push({ r: r, s: s, o: o >= startOfDay.getTime(), any: typeof dzDays === 'function' && dzDays(r.name).pop().s === 'd' });
   });
   var chips = sched.map(function (x) {
-    var col = x.s.done ? '#22c55e' : x.s.started ? '#eab308' : x.o ? '#60a5fa' : 'var(--text3)';
-    var st = x.s.done ? '✓ done' : x.s.started ? 'in progress' : x.o ? '👀 opened' : 'not yet';
-    return '<button onclick="tvOpen(\'' + jsq(x.r.name) + '\')" title="' + escHtml(x.s.label) + '" style="padding:6px 10px;border-radius:8px;cursor:pointer;background:var(--bg3);border:1px solid var(--border2);text-align:left;">'
+    var col = x.s.done || x.s.started || x.any ? '#4ade80' : x.o ? '#fbbf24' : '#f87171';   // same rule as the 14-day strip
+    var st = x.s.done ? '✓ done' : x.s.started ? 'in progress' : x.any ? 'logged' : x.o ? '👀 opened' : 'not opened';
+    return '<button onclick="tvOpen(\'' + jsq(x.r.name) + '\')" title="' + escHtml(x.s.label) + '" style="padding:6px 10px;border-radius:8px;cursor:pointer;background:var(--bg3);border:1px solid var(--border2);border-left:3px solid ' + col + ';text-align:left;">'
       + '<div style="font-size:12px;font-weight:700;color:#fff;">' + escHtml(x.r.name.split(' ').slice(-1)[0]) + '</div><div style="font-size:10.5px;color:' + col + ';">' + st + '</div></button>';
   }).join('');
   var doneN = sched.filter(function (x) { return x.s.done; }).length;
