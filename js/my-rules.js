@@ -224,8 +224,11 @@ function mrLoad(name, pct, notes) {
   var rpe = pct >= 92.5 ? 'RPE 9–10' : pct >= 87.5 ? 'RPE 9' : pct >= 82.5 ? 'RPE 8–9' : pct >= 77.5 ? 'RPE 8' : pct >= 70 ? 'RPE 7' : 'RPE 6';
   return { load: rpe, notes: (notes ? notes + ' · ' : '') + '≈' + pct + '% 1RM' };
 }
+var MR_ONE_SIDE = /\b(sl|single[- ]leg|single[- ]arm|sa|1[- ]arm|one[- ]arm|split squat|lunge|step[- ]?ups?|rfe|bulgarian|copenhagen|side plank|suitcase)\b/i;
 function mrLift(x, pair, sets, reps, load, tempo, rest, notes) {
   if (!x) return null;
+  // One-side lifts say "ea" so the athlete knows reps are per side
+  if (/^\s*\d+(\s*[–-]\s*\d+)?\s*$/.test(String(reps)) && MR_ONE_SIDE.test(x.name) && !/\b(hop|bound|jump|mb|med ball|throw|toss)\b/i.test(x.name)) reps = String(reps).trim() + 'ea';
   var o = { type: 'lift', name: x.name, cat: x.cat || ((mrDbEx(x.name) || {}).cat) || '', pair: pair, sets: String(sets), reps: String(reps), load: load || '', tempo: tempo || '', rest: rest || '' };
   if (notes) o.notes = notes;
   return o;
@@ -352,8 +355,9 @@ function mrSpeedBlock(theme, phase, wi, nWeeks, pool, ctx) {
     return pr ? '95–100%' : (cap90 ? '≤ 90%' : '90%');
   };
   var goal = ctx.goal, best = ctx.best;
-  var goalNote = function () {
+  var goalNote = function (kind) {
     if (dl) return 'Deload — smooth, no timing pressure';
+    if (kind === 'agility') return 'Cuts at 90% — sharp and under control; speed PRs are for straight sprints';
     if (pr) return 'PR week — all-out' + (goal ? ' · goal ' + goal + ' mph' : '') + (best ? ' (best ' + best.toFixed(1) + ' mph)' : '');
     if (cap90) return 'Week before the event — no PR attempts, stay ≤ 90%' + (best ? ' (~' + (best * 0.9).toFixed(1) + ' mph)' : '');
     return 'Sub-max week — 90%' + (best ? ' (~' + (best * 0.9).toFixed(1) + ' mph)' : '') + '; PRs every other week';
@@ -365,7 +369,9 @@ function mrSpeedBlock(theme, phase, wi, nWeeks, pool, ctx) {
     var v = plan[kind][wi], x = null;
     (names || []).some(function (n) { var hit = (pool[poolGroup] || []).find(function (p) { return p.name === n; }) || (mrDbEx(n) ? { name: n, cat: mrDbEx(n).cat } : null); if (hit && !used[hit.name]) { x = hit; used[x.name] = 1; return true; } return false; });
     if (!x) x = mrPick(pool, poolGroup, used);
-    rows.push(mrSpd(x, 'C', 1, v.r, v.d, pctFor(kind), rest, goalNote() + (note ? ' · ' + note : '')));
+    // "Sprint (__yd) Decel (__yd)": the note gives this week's split (about 70 / 30), so the athlete isn't left with blanks
+    var split = /_{2,}/.test(x.name) && v.d ? 'Sprint ' + Math.round(v.d * 0.7) + ' yd, stop within ' + (v.d - Math.round(v.d * 0.7)) + ' yd · ' : '';
+    rows.push(mrSpd(x, 'C', 1, v.r, v.d, pctFor(kind), rest, split + goalNote(kind) + (note ? ' · ' + note : '')));
   };
   var early = phase === 'accumulation', mid = phase === 'intensification';
   if (theme === 'accel' || theme === 'accelcurve') {
