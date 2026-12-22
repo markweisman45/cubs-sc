@@ -19,9 +19,19 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   await L.boot(p, base, 3000);
   await p.evaluate(async () => { await loadProgramRows(); enterApp('today'); }); await wait(500);
 
-  // 14-day strip = the same count as "N missed in 14 days"
-  const st = await p.evaluate(() => { const D = dzDays('Nico Hoerner'), n = s => D.filter(x => x.s === s).length; return { d: n('d'), m: n('m'), t: n('t'), len: D.length, missed: ofStats('Nico Hoerner').missed, html: dzStrip('Nico Hoerner') }; });
-  ok('strip: 3 done, missed matches the Team count, today marked', st.len === 15 && st.d === 3 && st.m === st.missed && st.m === 4 && st.t === 1 && /3 done, 4 missed/.test(st.html), st);
+  // 14-day strip: green = anything logged, yellow = opened, red = not opened, gray = before opens were tracked
+  const st = await p.evaluate(() => {
+    DZ_OPEN_FROM = '2026-12-10'; const L = PROGRAM_ROWS.find(x => x.athlete === 'Nico Hoerner').log, T = d => new Date(d + 'T09:00:00').getTime();
+    L['open:2026-12-10'] = { t: T('2026-12-10') };                                                      // opened only
+    L['open:2026-12-15'] = { t: T('2026-12-15') }; L['1-1-0-0-0'] = { done: true, t: T('2026-12-15') };  // one set, never finished
+    L['0-4-0-0-0'] = { done: true, auto: true, t: T('2026-12-12') };                                     // filled by the auto-log, not him
+    const D = Object.fromEntries(dzDays('Nico Hoerner').map(x => [x.iso.slice(5), x.s])), html = dzStrip('Nico Hoerner');
+    ['open:2026-12-10', 'open:2026-12-15', '1-1-0-0-0', '0-4-0-0-0'].forEach(k => delete L[k]); DZ_OPEN_FROM = '2026-12-17';
+    return { D, html, un: dzDays('Nico Hoerner').filter(x => x.s === 'n').length };
+  });
+  ok('strip: finished day and a single set are green', st.D['12-07'] === 'd' && st.D['12-14'] === 'd' && st.D['12-15'] === 'd', st.D);
+  ok('strip: opened only is yellow, not opened is red (today too)', st.D['12-10'] === 'v' && st.D['12-11'] === 'n' && st.D['12-16'] === 'n', st.D);
+  ok('strip: before tracking is gray, no plan is a dash, never a false red', st.D['12-09'] === 'u' && st.D['12-12'] === 'o' && st.un === 0, st);
   ok('strip: nothing drawn without a program', await p.evaluate(() => dzStrip('Dansby Swanson') === ''));
 
   // type floor on the main pages

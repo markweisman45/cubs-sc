@@ -95,13 +95,14 @@ body[data-page="dashboard"] .topbar-left{ flex:1 1 100%; }
 .dz-av img{ width:100%; height:100%; object-fit:cover; display:block; }
 button.dz-av{ cursor:pointer; } button.dz-av:hover{ box-shadow:0 0 0 2px var(--mw-accent); }
 .player-avatar.dz-has img{ width:100%; height:100%; object-fit:cover; border-radius:50%; display:block; }
-/* 14-day strip: tall green = done, hollow amber = missed, dot = nothing planned, last = today */
+/* 14-day strip: green = logged, yellow = opened, red = not opened, hollow gray = before opens were tracked, dash = nothing planned */
 .dz-strip{ display:inline-flex; align-items:center; gap:3px; height:16px; vertical-align:middle; }
 .dz-strip i{ width:5px; height:14px; border-radius:2px; box-sizing:border-box; }
 .dz-strip .d{ background:var(--mw-good); }
-.dz-strip .m{ border:1.5px solid #f59e0b; }
+.dz-strip .v{ background:#fbbf24; }
+.dz-strip .n{ background:#ef4444; }
 .dz-strip .o{ height:3px; background:#4b5263; }
-.dz-strip .t{ border:1.5px solid #7c8497; }
+.dz-strip .u{ border:1px solid #6b7385; }
 .dz-strip .now{ margin-left:3px; }
 .dz-key{ display:inline-flex; gap:14px; align-items:center; font-size:12px; color:var(--text3); flex-wrap:wrap; }
 .dz-key span{ display:inline-flex; gap:5px; align-items:center; }
@@ -129,7 +130,7 @@ body #mwTabs .mw-tab.mw-tab{ color:var(--text2) !important; } body #mwTabs .mw-t
 .tv-table .tv-name{ width:178px; max-width:184px; } .tv-table td, .tv-table th{ padding-left:5px; padding-right:5px; }
 .tv-name .tv-n1{ gap:9px; } .tv-name .tv-pos, .tv-name .tv-sub{ margin:0 0 0 37px; font-size:12px; max-width:134px; }
 .tv-name .tv-n1{ margin-bottom:-4px; } .tv-name .tv-n1 b{ white-space:normal; line-height:1.2; } .tv-name .tv-sub{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; } .tv-name .tv-n1 b{ align-self:flex-start; }
-.tv-clip{ max-width:108px; } .tv-table .dz-strip{ gap:2px; } .tv-table .dz-strip i{ width:4px; } .tv-table .dz-strip .m, .tv-table .dz-strip .t{ border-width:1px; } .tv-act .ap-btn{ margin-left:2px; }
+.tv-clip{ max-width:108px; } .tv-table .dz-strip{ gap:2px; } .tv-table .dz-strip i{ width:4px; } .tv-act .ap-btn{ margin-left:2px; }
 .tv-av{ position:relative; display:inline-flex; }
 .tv-av .tv-dot{ position:absolute; right:-2px; bottom:-1px; box-sizing:content-box; border:2px solid var(--bg2); }
 /* Profile verdict */
@@ -228,31 +229,47 @@ function dzHeader() {
   if (a) { var on = dzPhotoOK(src); a.classList.toggle('dz-has', on); if (on) a.innerHTML = '<img src="' + src + '" alt="">'; else if (a.querySelector('img')) a.textContent = dzInitials(n); }
 }
 
-// ── Last 14 days, one mark a day ────────────────────────────────────────────
-// Missed counts his current program only — the same rule as "N missed in 14 days" (ofStats).
+// ── Last 14 days, one mark a day (Mark's rule, Dec 22) ─────────────────────
+// green = he logged anything at all (a set, a check-in, a finished session) · yellow = opened his link, logged nothing ·
+// red = a session was planned and he never opened it · dash = nothing planned.
+// Opens are only on record from the afternoon of Dec 16, 2026: earlier days with no log are 'u' (unknown), never red.
+var DZ_OPEN_FROM = '2026-12-17';
 function dzDays(name) {
-  var st = typeof ofStats === 'function' ? ofStats(name) : null, t = tvISO(), by = {}, rows = typeof ofRowsFor === 'function' ? ofRowsFor(name) : [];
+  var st = typeof ofStats === 'function' ? ofStats(name) : null, t = tvISO(), plan = {}, logd = {}, opn = {}, rows = typeof ofRowsFor === 'function' ? ofRowsFor(name) : [];
   rows.forEach(function (r) {
     var pb = r.pb, log = r.log || {}; if (!pb || !pb.weekData) return;
-    var cur = !!(st && st.row === r) || !!(st && st.row && st.row.id === r.id);
+    // Planned = his current program, and earlier ones up to the day it started (not a replaced duplicate)
+    var cur = !!(st && st.row && (st.row === r || st.row.id === r.id)), from = st && st.span ? st.span.start : '', at = {};
     pb.weekData.forEach(function (wk, wi) {
       (wk.days || []).forEach(function (d, di) {
-        if (!TC.dayHasWork(d)) return; var dt = TC.dayDate(pb, wi, di); if (!dt) return;
-        var iso = tvISO(dt); if ((log['day:' + wi + '-' + di] || {}).done) by[iso] = 'd'; else if (cur && by[iso] !== 'd') by[iso] = iso < t ? 'm' : 't';
+        var dt = TC.dayDate(pb, wi, di); if (!dt) return; var iso = tvISO(dt); at[wi + '-' + di] = iso;
+        if (TC.dayHasWork(d) && (cur || iso < from)) plan[iso] = 1;
       });
     });
+    Object.keys(log).forEach(function (k) {
+      var v = log[k], m; if (!v) return;
+      if (k.indexOf('open:') === 0) { opn[k.slice(5)] = 1; return; }
+      if (k.indexOf('ready:') === 0) { if (!v.skipped) logd[v.date || k.slice(6, 16)] = 1; return; }
+      if (!(m = /^day:(\d+-\d+)$/.exec(k) || /^(\d+-\d+)-\d+-\d+-\d+$/.exec(k)) || !v.done) return;
+      if (at[m[1]] && (k.indexOf('day:') === 0 || !v.auto)) logd[at[m[1]]] = 1;          // the day it was planned for
+      if (!v.auto && (v.date || v.t)) logd[v.date || tvISO(new Date(v.t))] = 1;            // and the day he logged it
+    });
   });
-  var out = []; for (var i = 14; i >= 0; i--) { var iso = tvAdd(t, -i); out.push({ iso: iso, s: by[iso] || 'o', now: i === 0 }); }
+  var out = [];
+  for (var i = 14; i >= 0; i--) { var iso = tvAdd(t, -i); out.push({ iso: iso, s: logd[iso] ? 'd' : opn[iso] ? 'v' : !plan[iso] ? 'o' : iso < DZ_OPEN_FROM ? 'u' : 'n', now: i === 0 }); }
   return out;
 }
 function dzStrip(name) {
   if (typeof TC === 'undefined') return '';
-  var D = dzDays(name), n = function (s) { return D.filter(function (x) { return x.s === s; }).length; }, lbl = { d: 'done', m: 'missed', o: 'nothing planned in this block', t: 'planned today' };
-  if (!n('d') && !n('m') && !n('t')) return '';
-  return '<span class="dz-strip" role="img" aria-label="Last 14 days: ' + n('d') + ' done, ' + n('m') + ' missed">'
-    + D.map(function (x) { return '<i class="' + x.s + (x.now ? ' now' : '') + '" title="' + escHtml(tvFmt(x.iso)) + ' · ' + lbl[x.s] + '"></i>'; }).join('') + '</span>';
+  var D = dzDays(name), n = function (s) { return D.filter(function (x) { return x.s === s; }).length; }, lbl = { d: 'logged', v: 'opened, nothing logged', n: 'not opened', u: 'nothing logged (opens were not tracked yet)', o: 'nothing planned' };
+  if (n('o') === D.length) return '';
+  return '<span class="dz-strip" role="img" aria-label="Last 14 days and today: ' + n('d') + ' logged, ' + n('v') + ' opened only, ' + n('n') + ' not opened">'
+    + D.map(function (x) { return '<i class="' + x.s + (x.now ? ' now' : '') + '" title="' + escHtml(tvFmt(x.iso)) + ' · ' + lbl[x.s] + (x.now && x.s === 'n' ? ' yet' : '') + '"></i>'; }).join('') + '</span>';
 }
-function dzKey() { return '<div class="dz-key" aria-hidden="true"><span class="dz-strip"><i class="d"></i> done</span><span class="dz-strip"><i class="m"></i> missed</span><span class="dz-strip"><i class="o"></i> nothing planned this block</span><span>last mark is today</span></div>'; }
+function dzKey() {
+  var k = function (c, l) { return '<span class="dz-strip"><i class="' + c + '"></i> ' + l + '</span>'; };
+  return '<div class="dz-key" aria-hidden="true">' + k('d', 'logged') + k('v', 'opened') + k('n', 'not opened') + (tvAdd(tvISO(), -14) < DZ_OPEN_FROM ? k('u', 'before opens were tracked') : '') + k('o', 'nothing planned') + '<span>last mark is today</span></div>';
+}
 
 // ── Profile verdict: speed, jump, power, availability ───────────────────────
 function dzVerdict(name, mlb, ys, B) {
