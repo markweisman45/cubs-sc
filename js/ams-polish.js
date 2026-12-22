@@ -140,8 +140,8 @@ var AP_CSS = `
   border-bottom:1px solid var(--border2); background:var(--bg2); }
 .tv-table th[onclick]{ cursor:pointer; } .tv-table th.on{ color:#fff; }
 .tv-table td{ padding:8px 9px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; color:#e2e8f0; white-space:nowrap; }
-.tv-table .tv-name{ position:sticky; left:0; z-index:1; background:var(--bg2); width:200px; min-width:170px; max-width:215px; white-space:nowrap; }
-.tv-name .tv-sub{ overflow:hidden; text-overflow:ellipsis; max-width:190px; }
+.tv-table .tv-name{ position:sticky; left:0; z-index:1; background:var(--bg2); width:190px; min-width:165px; max-width:205px; white-space:nowrap; }
+.tv-name .tv-sub{ overflow:hidden; text-overflow:ellipsis; max-width:180px; }
 .tv-table th.tv-name{ z-index:2; }
 .tv-row{ cursor:pointer; }
 .tv-row:hover td{ background:#161a22; }

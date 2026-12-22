@@ -326,7 +326,7 @@ function renderTeamView(keepFocus) {
         : '<span style="color:' + (r.never ? '#fbbf24' : 'var(--text2)') + ';">never</span>')
       + sub((r.inProgress ? 'started, not finished · ' : '') + (o ? '<span title="Last time he opened his link (and saw the Daily Play goal)"' + (oAgo < 1 ? ' style="color:#4ade80;"' : '') + '>' + I('eye', 11) + ' ' + (oAgo < 1 ? 'opened today' : 'opened ' + tvAgo(o)) + '</span>' : 'link not opened'));
     var pain = r.pain ? '<span style="color:#f87171;font-weight:700;" title="' + tvEsc(r.pain.txt + (r.pain.level ? ' · ' + r.pain.level + '/10' : '') + (r.pain.ramp ? ' · baseball ramp' : '')) + '">' + I('flag', 12) + ' ' + tvEsc(r.pain.txt.split(',')[0]) + '</span>' + sub(tvFmt(r.pain.date) + (r.pain.seen ? ' · <span style="color:#4ade80;">' + (r.pain.seen.how === 'at' ? 'AT notified' : 'seen') + '</span>' : '')) : dim;
-    var rp = r.rpe, rpTxt = rp.n ? '<span title="Finished sessions in the last 14 days with RPE × minutes: ' + rp.k + ' of ' + rp.n + '. Without it a session adds 0 to load, so totals read low." style="color:' + (rp.pct >= 0.8 ? 'var(--text2)' : '#fbbf24') + ';">RPE ' + rp.k + '/' + rp.n + '</span>' : '';
+    var rp = r.rpe, rpTxt = rp.n && rp.pct < 0.8 ? '<span title="Finished sessions in the last 14 days with RPE × minutes: ' + rp.k + ' of ' + rp.n + '. Without it a session adds 0 to load, so totals read low." style="color:' + (rp.pct >= 0.8 ? 'var(--text2)' : '#fbbf24') + ';">RPE ' + rp.k + '/' + rp.n + '</span>' : '';
     var load = (r.w0 || r.w1 ? '<b>' + r.w0.toLocaleString() + '</b>' + (r.loadChg != null ? ' <span class="tv-chg" style="color:' + (Math.abs(r.loadChg) > 0.2 ? '#fbbf24' : 'var(--text2)') + ';">' + (r.loadChg > 0 ? '+' : '') + Math.round(r.loadChg * 100) + '%</span>' : '')
         : dim) + sub((r.w1 ? 'prev ' + r.w1.toLocaleString() : '') + (r.w1 && rpTxt ? ' · ' : '') + rpTxt);
     var jump = r.jump ? '<b style="color:' + (r.jumpStale ? 'var(--text2)' : '#fff') + ';">' + r.jump.v.toFixed(1) + '</b><span class="tv-u"> cm</span> ' + chg(r.jump.vsNorm, r.jump.band, 5)
@@ -360,8 +360,8 @@ function renderTeamView(keepFocus) {
     + (off ? '' : tile('jump', counts.jump, 'Jump test due', '#60a5fa', '30+ days')) + '</div>'
     + (TV.flt ? '<div class="ap-meta" style="margin:-4px 0 10px;">Showing only this group — <a href="#" onclick="tvSetFilter(TV.flt);return false;">show everyone</a></div>' : '')
     + '<div class="card tv-card"><table class="tv-table"><thead><tr>'
-    + th('status', 'Athlete', 'Sorted by status: red = act today, amber = act this week, ring = watch', 'tv-name') + th('', 'Program') + th('week', 'Week', 'Sessions finished / scheduled this week', 'tv-c') + th('logged', 'Last logged')
-    + (showPain ? th('', 'Pain') : '') + th('load', 'Load 7d', 'Session RPE × minutes this week (Foster, 2001), in arbitrary units. % vs last week shows only with 2+ logs each week and every session rated; amber beyond ±20% (your rule). RPE k/n = sessions with RPE in the last 14 days.')
+    + th('status', 'Athlete', '', 'tv-name') + th('', 'Program') + th('week', 'Week', '', 'tv-c') + th('logged', 'Last logged')
+    + (showPain ? th('', 'Pain') : '') + th('load', 'Load 7d', 'Session RPE × minutes this week (Foster, 2001), in arbitrary units. % vs last week shows only with 2+ logs each week and every session rated; amber beyond ±20% (your rule). RPE k/n (shown when under 80%) = sessions with RPE in the last 14 days.')
     + th('jump', 'CMJ', 'Latest CMJ (mean of the 2 best jumps) vs his own 90-day norm. "Real" only when the change is bigger than his noise band — the larger of his typical error and the smallest worthwhile change (Hopkins). Otherwise ≈ = within noise.')
     + (TV_HAS_RAMP ? th('', 'Ramp') : '') + (!off ? th('', 'ACWR') : '') + th('block', '', '', 'tv-act')
     + '</tr></thead><tbody>' + (body || '<tr><td colspan="' + COLS + '" class="tv-empty">No athletes match.</td></tr>') + offBody + '</tbody></table></div>'
