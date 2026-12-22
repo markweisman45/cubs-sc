@@ -139,18 +139,20 @@ var AP_CSS = `
 .tv-table th{ position:sticky; top:0; text-align:left; padding:9px 10px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text3); font-weight:700; white-space:nowrap;
   border-bottom:1px solid var(--border2); background:var(--bg2); }
 .tv-table th[onclick]{ cursor:pointer; } .tv-table th.on{ color:#fff; }
-.tv-table td{ padding:8px 10px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; color:#e2e8f0; white-space:nowrap; }
-.tv-table .tv-name{ position:sticky; left:0; z-index:1; background:var(--bg2); min-width:190px; max-width:240px; white-space:normal; }
+.tv-table td{ padding:8px 9px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; color:#e2e8f0; white-space:nowrap; }
+.tv-table .tv-name{ position:sticky; left:0; z-index:1; background:var(--bg2); width:210px; min-width:180px; max-width:230px; white-space:nowrap; }
+.tv-name .tv-sub{ overflow:hidden; text-overflow:ellipsis; max-width:200px; }
 .tv-table th.tv-name{ z-index:2; }
 .tv-row{ cursor:pointer; }
 .tv-row:hover td{ background:#161a22; }
-.tv-n1{ display:flex; align-items:center; gap:7px; }
+.tv-n1{ display:flex; align-items:center; gap:7px; overflow:hidden; }
+.tv-n1 b{ overflow:hidden; text-overflow:ellipsis; }
 .tv-n1 b{ color:#fff; font-weight:700; }
 .tv-dot{ display:inline-block; flex-shrink:0; width:9px; height:9px; border-radius:50%; }
 .tv-pos{ font-size:11px; color:var(--text3); }
 .tv-sub{ font-size:11.5px; color:var(--text3); margin-top:2px; line-height:1.35; }
 .tv-name .tv-sub{ margin-left:16px; }
-.tv-clip{ max-width:180px; overflow:hidden; text-overflow:ellipsis; color:#fff; }
+.tv-clip{ max-width:160px; overflow:hidden; text-overflow:ellipsis; color:#fff; }
 .tv-c{ text-align:center; }
 .tv-u{ font-size:11px; color:var(--text3); }
 .tv-dim{ color:var(--text3); } .tv-dim2{ color:var(--text2); font-size:12px; } .tv-dim2 a{ color:#93c5fd; }

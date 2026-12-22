@@ -277,7 +277,7 @@ function renderTeamView(keepFocus) {
     none: all.filter(function (r) { return !r.st && !r.external; }).length,
     ext: all.filter(function (r) { return r.external; }).length
   };
-  var showPain = counts.pain > 0;   // no column of dashes when nobody reported pain — the tile says it
+  var showPain = false;   // pain shows on the athlete's line (red dot + why) and on the tile — no extra column
   var rows = tvRows();
   if (TV.flt) rows = rows.filter(function (r) {
     return TV.flt === 'pain' ? !!r.pain : TV.flt === 'log' ? r.notLogging : TV.flt === 'never' ? r.never : TV.flt === 'block' ? (r.ending || (r.ended && !(r.st && r.st.queued))) : TV.flt === 'jump' ? (r.jumpStale && r.grp !== 'client') : true;
@@ -308,7 +308,7 @@ function renderTeamView(keepFocus) {
     var st = r.st, p = (PLAYERS[r.name] || {});
     var name = '<td class="tv-name"><div class="tv-n1"><span class="tv-dot" title="' + tvEsc(r.why.join(' · ') || 'All good') + '" style="background:' + dot[r.lvl] + ';' + (ring[r.lvl] || '') + '"></span>'
       + '<b>' + tvEsc(r.name) + '</b><span class="tv-pos">' + tvEsc(typeof posLabel === 'function' ? posLabel(p) : (p.pos || '')) + '</span></div>'
-      + (r.why.length && r.lvl !== 'none' ? sub(tvEsc(r.why[0]) + (r.why.length > 1 ? ' <span title="' + tvEsc(r.why.slice(1).join(' · ')) + '">+' + (r.why.length - 1) + '</span>' : ''), whyCol[r.lvl]) : '') + '</td>';
+      + (r.why.length && r.lvl !== 'none' ? '<div class="tv-sub" title="' + tvEsc(r.why.join(' · ')) + '" style="color:' + (whyCol[r.lvl] || 'var(--text3)') + ';">' + tvEsc(r.why[0]) + (r.why.length > 1 ? ' +' + (r.why.length - 1) : '') + '</div>' : '') + '</td>';
     if (r.lvl === 'none') {
       var prog0 = r.external ? 'Own trainer · <a href="#" onclick="event.stopPropagation();tvSetExternal(\'' + tvJsq(r.name) + '\',false);return false;">undo</a>'
         : (st ? 'Last block ended ' + tvFmt(st.span.end) : 'No program') + (st ? '' : ' · <a href="#" title="He trains with his own trainer — not a gap in your programming" onclick="event.stopPropagation();tvSetExternal(\'' + tvJsq(r.name) + '\',true);return false;">own trainer?</a>');
