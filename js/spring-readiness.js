@@ -177,7 +177,7 @@ function renderSpringReadiness() {
       + '<td style="' + td + '">' + (pills || '<span style="color:var(--text3);font-size:11px;">—</span>') + '</td>'
       + '<td style="' + td + '">' + test + '</td>'
       + '<td style="' + td + '">' + prog + '</td>'
-      + '<td style="' + td + 'text-align:center;">' + (r.pain ? '<span style="color:#f87171;font-weight:700;" title="Pain reported in the last 14 days">● ' + srEsc(r.pain.txt || 'pain') + '</span>' : '<span style="color:var(--text3);">—</span>') + '</td></tr>' + detail;
+      + '<td style="' + td + 'text-align:center;">' + (r.pain ? '<span style="color:#f87171;font-weight:700;" title="Pain reported in the last 14 days">● ' + srEsc(r.pain.txt || 'pain') + '</span>' + (typeof phResolveBtn === 'function' ? '<div style="margin-top:4px;">' + phResolveBtn(r.pain, r.name) + '</div>' : '') : '<span style="color:var(--text3);">—</span>') + '</td></tr>' + detail;
   }).join('');
   el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px;">'
     + '<div><div class="section-title" style="font-family:\'Bebas Neue\',sans-serif;font-size:32px;letter-spacing:1px;color:#fff;">Spring Readiness</div>'

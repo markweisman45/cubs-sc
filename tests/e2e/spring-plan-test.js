@@ -25,9 +25,9 @@ const NOW = '2026-12-16T15:00:00';
     shown: ['program', 'programs', 'calendar', 'timeline'].filter(x => { const e = document.getElementById('page-' + x); return e && e.classList.contains('active'); })
   })); };
   const v1 = await visit('program');
-  ok('Program Builder sub tab', v1.page === 'program' && v1.bar === 'flex' && v1.tabs.join() === 'Program Builder*,My Programs,Calendar,Plan Timeline' && v1.active === 'nav-plan' && v1.shown.join() === 'program', v1);
+  ok('Program Builder sub tab', v1.page === 'program' && v1.bar === 'flex' && v1.tabs.join() === 'Program Builder*,My Programs,Calendar,Timeline,Annual Plan,1RM,Exercises,RTP,Workload' && v1.active === 'nav-plan' && v1.shown.join() === 'program', v1);
   const v2 = await visit('calendar'); ok('Calendar sub tab', v2.page === 'calendar' && v2.shown.join() === 'calendar' && v2.tabs[2] === 'Calendar*', v2);
-  const v3 = await visit('timeline'); ok('Plan Timeline sub tab', v3.page === 'timeline' && v3.shown.join() === 'timeline' && v3.tabs[3] === 'Plan Timeline*' && v3.bar === 'flex', v3);
+  const v3 = await visit('timeline'); ok('Plan Timeline sub tab', v3.page === 'timeline' && v3.shown.join() === 'timeline' && v3.tabs[3] === 'Timeline*' && v3.bar === 'flex', v3);
   await shot('timeline');
   const v4 = await visit('programs'); ok('My Programs sub tab', v4.page === 'programs' && v4.shown.join() === 'programs', v4);
   await p.evaluate(() => switchTab('team', document.querySelector('.nav-btn[onclick*="\'team\'"]'))); await wait(200);

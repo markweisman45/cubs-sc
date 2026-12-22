@@ -290,13 +290,13 @@ function pbuGridNames(wi, di, d, col) {
   if (!items.length) return '';
   var MAX = PBU_CARD.max;   // pbuFitCards raises it while there is room beside the left panel
   return '<div style="margin-top:5px;display:flex;flex-direction:column;gap:1px;">' + items.map(function (it, i) {
-    return '<div class="pbu-gx"' + (i >= MAX ? ' hidden' : '') + ' onclick="event.stopPropagation();pbuJump(' + wi + ',' + di + ',' + it.bi + ',' + it.ei + ')" title="Edit ' + pbuEsc(it.ex.name) + '" '
-      + 'style="font-size:11px;line-height:1.3;color:' + (it.spd ? '#fbbf24' : 'var(--text2)') + ';white-space:normal;overflow-wrap:anywhere;cursor:pointer;border-radius:3px;padding:1px 2px 1px 22px;text-indent:-20px;">'
-      + (it.lbl ? '<span style="color:' + col + ';font-family:\'DM Mono\',monospace;font-size:10px;display:inline-block;width:18px;text-indent:0;">' + it.lbl + '</span>' : '') + pbuEsc(it.ex.name) + '</div>';
+    return '<div class="pbu-gx' + (it.spd ? ' dz-spd' : '') + '"' + (i >= MAX ? ' hidden' : '') + ' onclick="event.stopPropagation();pbuJump(' + wi + ',' + di + ',' + it.bi + ',' + it.ei + ')" title="Edit ' + pbuEsc(it.ex.name) + '" '
+      + 'style="font-size:11px;line-height:1.3;color:var(--text2);white-space:normal;overflow-wrap:anywhere;cursor:pointer;border-radius:3px;padding:1px 2px 1px 22px;text-indent:-20px;">'
+      + (it.lbl ? '<span style="color:var(--text3);font-family:\'DM Mono\',monospace;font-size:10px;display:inline-block;width:18px;text-indent:0;">' + it.lbl + '</span>' : '') + pbuEsc(it.ex.name) + '</div>';
   }).join('') + (items.length > MAX ? '<div class="pbu-gmore" style="font-size:9px;color:var(--text3);padding:0 2px;">+' + (items.length - MAX) + ' more</div>' : '') + '</div>';
 }
 // Day cards list 8 exercises, or as many as fit down to the bottom of the left panel (no blank card bottoms)
-var PBU_CARD = { max: 8 };
+var PBU_CARD = { max: 99 };
 function pbuFitCards() {
   var grid = document.getElementById('pb-day-grid'), panel = document.getElementById('pb-week-panel'), left = panel && panel.previousElementSibling;
   if (!grid || !left || !grid.offsetParent) return;

@@ -1897,6 +1897,7 @@ function switchProgTab(tab, btn) {
   if (tab === 'rtp') { if (!_rtpInited) { rtpInit(); _rtpInited = true; } else { rtpRenderLists(); } }
   if (tab === 'workload') { wlInit(); }
   if (tab === 'annual') { initAnnualPlan(); }
+  Hooks.emit('prog:tab', tab);
 }
 
 try {

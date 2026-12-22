@@ -553,9 +553,9 @@ function mtApplyPlan(p, rows, pitcher) {
     h.innerHTML = empty
       ? '<div style="margin:30px auto;max-width:420px;text-align:center;padding:26px;border:1px dashed rgba(255,255,255,0.12);border-radius:12px;">'
         + '<div style="font-size:15px;color:#e2e8f0;font-weight:700;margin-bottom:6px;">No program open</div>'
-        + '<div style="font-size:12px;color:var(--text3);line-height:1.6;margin-bottom:14px;">Pick who it\'s for on the left, then start from a phase template, build from scratch, or open something saved.</div>'
+        + '<div style="font-size:12px;color:var(--text3);line-height:1.6;margin-bottom:14px;">Pick who it\'s for above, then start from a phase template, build from scratch, or open something saved.</div>'
         + '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">'
-        + '<button onclick="mtOpenLibrary()" style="padding:8px 14px;background:#6366f1;border:none;border-radius:7px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📚 Browse Phase Templates</button>'
+        + '<button onclick="mtOpenLibrary()" style="padding:8px 14px;background:rgba(255,255,255,0.05);border:1px solid var(--border2);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">📚 Browse Phase Templates</button>'
         + '<button onclick="pbExpandSetup();pbStartTab(\'scratch\')" style="padding:8px 14px;background:rgba(255,255,255,0.05);border:1px solid var(--border2);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">🔨 From scratch</button>'
         + '<button onclick="pbExpandSetup();pbStartTab(\'saved\')" style="padding:8px 14px;background:rgba(255,255,255,0.05);border:1px solid var(--border2);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">📂 Saved</button></div></div>'
       : 'Pick a day above to program it.';

@@ -10,20 +10,21 @@ var TD = { health: null, healthAt: 0, errs: null, loading: false, fetched: false
 function tdISO(d) { return typeof isoDate === 'function' ? isoDate(d || new Date()) : tvISO(d); }
 function tdBtn(label, onclick, col, title) {
   // One button style; the main move on a line (next block, approve goals) gets the brand outline
-  var key = col === '#f59e0b';
-  return '<button class="ap-btn' + (key ? ' ap-btn-key' : '') + '" onclick="' + onclick + '"' + (title ? ' title="' + escHtml(title) + '"' : '') + '>' + label + '</button>';
+  var key = col === '#f59e0b', quiet = label === 'Open';
+  return '<button class="ap-btn' + (key ? ' ap-btn-key' : quiet ? ' ap-btn-quiet' : '') + '" onclick="' + onclick + '"' + (title ? ' title="' + escHtml(title) + '"' : '') + '>' + label + '</button>';
 }
 function tdLine(col, who, what, sub, btns) {
-  return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--border);">'
-    + '<div style="flex:1;min-width:220px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + col + ';margin-right:8px;vertical-align:middle;"></span>'
-    + (who ? '<b style="color:#fff;">' + escHtml(who) + '</b> ' : '') + '<span style="color:var(--text2);">' + what + '</span>'
-    + (sub ? '<div style="font-size:11px;color:var(--text3);margin:2px 0 0 16px;line-height:1.45;">' + sub + '</div>' : '') + '</div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + (btns || []).join('') + '</div></div>';
+  // An athlete's line leads with him (photo, name, last 14 days); a system line leads with its status dot
+  var dot = '<span class="td-dot" style="background:' + col + ';"></span>';
+  return '<div class="td-line"><div class="td-body">' + (who && typeof dzAvatar === 'function' ? '<span class="tv-av">' + dzAvatar(who, 38) + '<span class="tv-dot" style="background:' + col + ';border-color:#191c24;"></span></span>' : dot) + '<div>'
+    + (who ? '<div class="td-who"><b>' + escHtml(who) + '</b> ' + (typeof dzStrip === 'function' ? dzStrip(who) : '') + '</div>' : '') + '<div class="td-what">' + what + '</div>'
+    + (sub ? '<div class="td-sub">' + sub + '</div>' : '') + '</div></div>'
+    + '<div class="td-acts">' + (btns || []).join('') + '</div></div>';
 }
-function tdCard(title, sub, body, empty) {
-  return '<div class="card" style="padding:14px 16px;margin-bottom:14px;">'
-    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;"><div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fff;">' + title + '</div>'
-    + (sub ? '<div style="font-size:11px;color:var(--text3);">' + sub + '</div>' : '') + '</div>'
+// kind: 'focus' = a filled panel (only while something needs him), 'quiet' = one calm line
+function tdCard(title, sub, body, empty, kind) {
+  return '<div class="card' + (kind ? ' td-' + kind : '') + '">'
+    + '<div class="td-h"><div>' + title + '</div>' + (sub ? '<div>' + sub + '</div>' : '') + '</div>'
     + (body || '<div style="padding:10px 0 2px;font-size:12px;color:var(--text3);">' + (empty || 'Nothing here ✓') + '</div>') + '</div>';
 }
 // His session today: scheduled / finished / started (any set checked) on the current program
@@ -103,7 +104,7 @@ function renderToday() {
   var out = [];
   var dpN = typeof dpPending === 'function' ? dpPending() : 0;
   if (typeof dpOpen === 'function') out.push(tdLine(dpN ? '#f59e0b' : '#22c55e', '', dpN ? '🎬 <b style="color:#fff;">' + dpN + '</b> Daily Play goal' + (dpN > 1 ? 's' : '') + ' waiting for your OK' : '🎬 Daily Play goals approved for today and tomorrow',
-    'Only approved goals reach his link; the clip shows either way.', [tdBtn(dpN ? 'Approve goals' : 'Open Daily Play', 'dpOpen()', '#f59e0b')]));
+    'Only approved goals reach his link; the clip shows either way.', [tdBtn(dpN ? 'Approve goals' : 'Open Daily Play', 'dpOpen()', dpN ? '#f59e0b' : '')]));
   var t = tdISO(), in7 = tvAdd(t, 7);
   (typeof PROGRAM_ROWS !== 'undefined' ? PROGRAM_ROWS : []).forEach(function (r) {
     var s = typeof ofSpan === 'function' ? ofSpan(r) : null; if (!s || s.start <= t || s.start > in7) return;
@@ -162,14 +163,14 @@ function renderToday() {
     + '<div style="font-size:12px;color:var(--text3);margin-top:4px;">' + dateTxt + ' · ' + (off ? '🌙 Off-season' : '⚾ In-season') + (TD.loading ? ' · loading…' : '')
     + ' · ' + liveN + ' on a program · <b style="color:#4ade80;">' + opened + '</b> opened their link today</div></div>'
     + '<div style="display:flex;gap:6px;">' + tdBtn('Team table', 'enterApp(\'team\')') + tdBtn('Inbox' + (open.length ? ' · ' + open.length : ''), 'enterApp(\'inbox\')', '#a5b4fc') + '</div></div>'
-    + tdCard('🔴 Needs you now', now.length ? now.length + ' item' + (now.length > 1 ? 's' : '') : '', now.join(''), 'Nobody needs you right now ✓ — no open pain, messages or red check-ins.')
-    + tdCard('🟠 This week', (week.length ? week.length + ' athlete' + (week.length > 1 ? 's' : '') : '') + (watchN ? (week.length ? ' · ' : '') + watchN + ' to watch on Team' : ''), week.join(''), 'Everyone is logging and has a block lined up ✓')
-    + tdCard('📤 Going out', '', out.join(''))
-    + tdCard('🏋️ Training today', sched.length ? doneN + ' of ' + sched.length + ' done' : '', chips ? '<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;">' + chips + '</div>' : '', 'No sessions scheduled today.')
-    + (restInbox.length ? tdCard('📥 Also in the Inbox', restInbox.length + ' open', '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;"><div style="font-size:12px;color:var(--text2);">'
+    + tdCard('Needs you now', now.length ? now.length + ' item' + (now.length > 1 ? 's' : '') : '', now.join(''), 'Nobody needs you right now ✓ — no open pain, messages or red check-ins.', now.length ? 'focus' : 'quiet')
+    + tdCard('This week', (week.length ? week.length + ' athlete' + (week.length > 1 ? 's' : '') : '') + (watchN ? (week.length ? ' · ' : '') + watchN + ' to watch on Team' : ''), week.join('') + (week.length && typeof dzKey === 'function' ? '<div style="padding-top:12px;border-top:1px solid var(--border);">' + dzKey() + '</div>' : ''), 'Everyone is logging and has a block lined up ✓', week.length ? 'focus' : '')
+    + tdCard('Going out', '', out.join(''))
+    + tdCard('Training today', sched.length ? doneN + ' of ' + sched.length + ' done' : '', chips ? '<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;">' + chips + '</div>' : '', 'No sessions scheduled today.')
+    + (restInbox.length ? tdCard('Also in the Inbox', restInbox.length + ' open', '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;"><div style="font-size:12px;color:var(--text2);">'
         + Object.keys(byType).map(function (k) { return byType[k] + ' ' + (tName[k] || k); }).join(' · ') + '</div>' + tdBtn('Open Inbox', 'enterApp(\'inbox\')', '#a5b4fc') + '</div>') : '')
-    + tdCard('🔎 Can I trust the numbers?', '', trust.join(''))
-    + tdCard('⚙️ System', '', sys || '<div style="padding:10px 0 2px;font-size:12px;color:var(--text3);">' + (TD.loading ? 'Checking…' : 'Sign in to see the nightly job and backups.') + '</div>')
+    + tdCard('Can I trust the numbers?', '', trust.join(''))
+    + tdCard('System', '', sys || '<div style="padding:10px 0 2px;font-size:12px;color:var(--text3);">' + (TD.loading ? 'Checking…' : 'Sign in to see the nightly job and backups.') + '</div>')
     + '</div>';
 }
 function tdAfter(p) { Promise.resolve(p).then(function () { setTimeout(renderToday, 150); }); }
