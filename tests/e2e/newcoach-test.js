@@ -33,8 +33,8 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8897);
 
   // 2. Off-season jump chip is FYI
   const chip = await p.evaluate(() => { switchTab('team', document.querySelector('.nav-btn[onclick*="\'team\'"]')); return document.getElementById('page-team').textContent; });
-  ok('off-season jump chip reads FYI', /off-season, FYI/.test(chip) && !/Jump test due/.test(chip), chip.slice(0, 300));
-  ok('load column shows units', /Load 7d \(AU\)/.test(chip), '');
+  ok('off-season: no jump-test tile (nothing to act on)', !/Jump test due|No jump test/.test(chip), chip.slice(0, 300));
+  ok('load column header explains units', await p.evaluate(() => [...document.querySelectorAll('#page-team th')].some(th => /Load 7d/.test(th.textContent) && /arbitrary units/.test((th.querySelector('.ap-info') || {}).title || ''))), '');
 
   // 3. Sidebar label
   const lbl = await p.evaluate(() => document.querySelector('.nav-btn[onclick*="\'dashboard\'"]').textContent.trim());

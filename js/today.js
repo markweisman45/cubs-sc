@@ -9,8 +9,9 @@ var TD = { health: null, healthAt: 0, errs: null, loading: false, fetched: false
 
 function tdISO(d) { return typeof isoDate === 'function' ? isoDate(d || new Date()) : tvISO(d); }
 function tdBtn(label, onclick, col, title) {
-  col = col || '#60a5fa';
-  return '<button onclick="' + onclick + '"' + (title ? ' title="' + escHtml(title) + '"' : '') + ' style="padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;background:' + col + '1f;border:1px solid ' + col + '73;color:' + col + ';">' + label + '</button>';
+  // One button style; the main move on a line (next block, approve goals) gets the brand outline
+  var key = col === '#f59e0b';
+  return '<button class="ap-btn' + (key ? ' ap-btn-key' : '') + '" onclick="' + onclick + '"' + (title ? ' title="' + escHtml(title) + '"' : '') + '>' + label + '</button>';
 }
 function tdLine(col, who, what, sub, btns) {
   return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--border);">'

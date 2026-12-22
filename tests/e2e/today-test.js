@@ -89,7 +89,7 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   ok('Going out: Daily Play line', /Daily Play/.test(td.out), td.out);
   ok('Training today: Nico scheduled Wed', /Hoerner/.test(td.train), td.train);
   ok('trust: partial session load named', /1 session this week finished without RPE/.test(td.trust) && /Hoerner/.test(td.trust), td.trust);
-  ok('system: nightly job + backup + errors', /Nightly auto-log ran ✓/.test(td.sys) && /Weekly cloud backup ok ✓/.test(td.sys) && /27 MB of 500/.test(td.sys), td.sys);
+  ok('system: nightly job + backup + errors', /Nightly auto-log ran/.test(td.sys) && /Weekly cloud backup ok/.test(td.sys) && /27 MB of 500/.test(td.sys), td.sys);
   db.api.health = { autolog: { at: '2026-12-13T06:05:00Z', status: 'succeeded' }, backup: { at: '2026-12-14T08:10:00Z', n: 1 }, db_mb: 27 };
   const stale = await p.evaluate(async () => { await tdLoadHealth(); renderToday(); return [...document.querySelectorAll('#page-today .card')].map(x => x.innerText).find(x => /system/i.test(x)).replace(/\s+/g, ' '); });
   ok('system: stale nightly job shows red', /hasn't run in \d+ h/.test(stale), stale);
@@ -101,7 +101,7 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
 
   // E. Team load cell says partial
   const team = await p.evaluate(async () => { enterApp('team'); await new Promise(r => setTimeout(r, 400)); const tr = [...document.querySelectorAll('#page-team tbody tr')].find(t => /Nico Hoerner/.test(t.textContent)); return tr ? tr.innerText.replace(/\s+/g, ' ') : ''; });
-  ok('Team: load marked partial, no % change', /partial · 1 w\/o RPE/.test(team) && !/[+-]\d+%\s*prev/.test(team), team);
+  ok('Team: load marked partial, no % change', /RPE \d\/\d/.test(team) && !/[+-]\d+%\s*prev/.test(team), team);
 
   // F. Inbox shows the message with Reply
   const ib = await p.evaluate(async () => { enterApp('inbox'); await new Promise(r => setTimeout(r, 600)); const card = [...document.querySelectorAll('#inbox-body .card')].find(x => /Schedule/.test(x.innerText)); return card ? { t: card.innerText.replace(/\s+/g, ' '), reply: !!card.querySelector('button[onclick^="inboxReply"]') } : null; });

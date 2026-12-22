@@ -469,7 +469,14 @@ function updateSyncIndicator() {
   const m = syncMetaRead();
   const unsynced = syncUnsyncedKeys();
   const last = m.lastSyncAt ? 'Last cloud sync ' + _timeAgo(m.lastSyncAt) : 'No cloud sync recorded yet on this device';
-  if (unsynced.length) {
+  // A change from the last 2 minutes is normal — auto-sync pushes it within ~30 s. Only warn when one is stuck.
+  const stuck = unsynced.filter(function (k) { return Date.now() - (m.modified[k] || 0) > 120000; });
+  if (unsynced.length && !stuck.length) {
+    el.style.color = 'var(--text3)';
+    el.textContent = '☁ Saving to cloud… · ' + last;
+    el.title = 'Syncing now:\n' + unsynced.join('\n');
+    setTimeout(function () { try { updateSyncIndicator(); } catch (e) {} }, 125000);
+  } else if (unsynced.length) {
     el.style.color = 'var(--yellow)';
     el.textContent = '⚠ ' + unsynced.length + ' unsynced change' + (unsynced.length===1?'':'s') + ' · ' + last;
     el.title = 'Not yet in the cloud:\n' + unsynced.join('\n');

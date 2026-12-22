@@ -98,23 +98,32 @@ function yrTeamRank(fn, name, y) {
   return { rank: rows.filter(function (r) { return r.v > me.v; }).length + 1, of: rows.length };
 }
 
-// ── Metric rows: { label, unit, dec, lower, src, cells: {y: {v, tag, col}} } ─
+// Smallest worthwhile change = 0.2 × between-athlete SD on the roster (Hopkins), latest season with 4+ athletes
+function yrSwc(fn, ys) {
+  for (var i = ys.length - 1; i >= 0; i--) {
+    var v = Object.keys(PLAYERS).filter(isTeamAthlete).map(function (n) { try { return fn(n, ys[i]); } catch (e) { return null; } }).filter(function (x) { return x != null && !isNaN(x); });
+    if (v.length >= 4) { var m = v.reduce(function (a, b) { return a + b; }, 0) / v.length, sd = Math.sqrt(v.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0) / (v.length - 1)); return sd > 0 ? 0.2 * sd : null; }
+  }
+  return null;
+}
+// ── Metric rows: { label, unit, dec, lower, src, swc, cells: {y: {v, tag, col}} } ─
 function yrBuild(name) {
   var ys = yrYears(), sv = typeof VA !== 'undefined' && VA.data && VA.data.rows ? VA.data.rows.find(function (x) { return x.roster === name; }) : null;
   var grp = typeof mlbAutoGroup === 'function' ? mlbAutoGroup(name) : 'g2';
   var savRow = function (k, label) {
     var m = SV.M.find(function (q) { return q.k === k; }), x = sv && sv.metrics[k]; if (!m || !x) return null;
     var cells = {}; ys.forEach(function (y) { if (x.vals[y] != null) cells[y] = { v: x.vals[y], tag: x.pcts[y] != null ? 'MLB ' + yrOrd(x.pcts[y]) : '', col: yrPctCol(x.pcts[y]) }; });
-    return { label: label || m.label, unit: m.unit, dec: m.dec, lower: !!m.lower, src: 'Savant', cells: cells };
+    var sf = function (n, y) { var row = VA.data.rows.find(function (q) { return q.roster === n; }); return row && row.metrics[k] ? row.metrics[k].vals[y] : null; };
+    return { label: label || m.label, unit: m.unit, dec: m.dec, lower: !!m.lower, src: 'Savant', cells: cells, swc: yrSwc(sf, ys) };
   };
   var runRow = function (kind, stat, label) {
     var f = function (n, y) { var s = yrStats(yrRuns(n, y, kind)); return s && s.n >= 3 ? s[stat] : null; };
     var cells = {}; ys.forEach(function (y) { var v = f(name, y); if (v == null) return; var r = yrTeamRank(f, name, y), s = yrStats(yrRuns(name, y, kind)); cells[y] = { v: v, tag: (r ? 'Team #' + r.rank + '/' + r.of : '') + ' · ' + s.n + ' runs', col: r ? (r.rank <= Math.ceil(r.of / 4) ? '#22c55e' : r.rank > r.of - Math.ceil(r.of / 4) ? '#f87171' : '#cbd5e1') : 'var(--text3)' }; });
-    return { label: label, unit: 'ft/s', dec: 1, src: 'HE Runs', cells: cells };
+    return { label: label, unit: 'ft/s', dec: 1, src: 'HE Runs', cells: cells, swc: yrSwc(f, ys) };
   };
   var hitRow = function (k, stat, label, unit) {
     var cells = {}; ys.forEach(function (y) { var s = yrStats(yrHit(name, y, k)); if (s) cells[y] = { v: s[stat], tag: s.n + ' events', col: 'var(--text3)' }; });
-    return { label: label, unit: unit, dec: 1, src: 'In-Season', cells: cells };
+    return { label: label, unit: unit, dec: 1, src: 'In-Season', cells: cells, swc: yrSwc(function (n, y) { var s = yrStats(yrHit(n, y, k)); return s ? s[stat] : null; }, ys) };
   };
   var cmjRow = function (k, teamRank) {
     var jm = jpM(k), cells = {};
@@ -127,7 +136,7 @@ function yrBuild(name) {
     // Same wording as the Team page: "Season avg" here, "Latest test · date" for his most recent session
     var all = ((typeof JP !== 'undefined' && JP.data && JP.data.players && JP.data.players[name]) || []).filter(function (t) { return t.t === 'CMJ' && t.v && t.v[k] != null; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; });
     var lt = all[all.length - 1], ltTxt = lt ? ' · latest test ' + (+lt.v[k]).toFixed(jm.dec) + ' (' + yrD(lt.d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ')' : '';
-    return { label: jm.label + ' · season avg', unit: jm.unit, dec: jm.dec, lower: jm.dir === -1, src: (teamRank ? 'VALD · team' : 'VALD · MLB norm') + ltTxt, cells: cells };
+    return { label: jm.label + ' · season avg', unit: jm.unit, dec: jm.dec, lower: jm.dir === -1, src: (teamRank ? 'VALD · team' : 'VALD · MLB norm') + ltTxt, cells: cells, swc: yrSwc(f, ys) };
   };
   var exposure = { label: 'Max-velocity exposures / week', unit: 'runs', dec: 1, src: 'HE Runs', cells: {} };
   ys.forEach(function (y) {
@@ -172,9 +181,11 @@ function yrSpark(r, ys) {
 }
 function yrChange(r, ys) {
   var p = ys.filter(function (y) { return r.cells[y]; }); if (p.length < 2) return '<span style="color:var(--text3);">—</span>';
-  var a = r.cells[p[0]].v, b = r.cells[p[p.length - 1]].v, d = b - a, good = r.lower ? d < 0 : d > 0, flat = Math.abs(d) / Math.abs(a || 1) < 0.01;
-  var c = r.ctx || flat ? 'var(--text2)' : good ? '#22c55e' : '#f87171';
-  return '<span style="color:' + c + ';font-weight:700;font-family:\'DM Mono\',monospace;font-size:12px;">' + (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(r.dec) + '</span><div style="font-size:9px;color:var(--text3);">' + p[0] + '→' + p[p.length - 1] + '</div>';
+  var a = r.cells[p[0]].v, b = r.cells[p[p.length - 1]].v, d = b - a;
+  // Real only beyond the smallest worthwhile change (0.2 × the roster's between-athlete SD, Hopkins); context rows aren't judged
+  var v = r.ctx || typeof sciVerdictHTML !== 'function' ? '<span class="ap-v ap-v-na">' + (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(r.dec) + '</span>'
+    : sciVerdictHTML(d, r.swc, { lower: r.lower, dec: r.dec, short: true, what: p[0] + '→' + p[p.length - 1] + (r.swc ? ' · smallest worthwhile change ' + r.swc.toFixed(r.dec) + ' ' + (r.unit || '') + ' (0.2 × roster SD)' : '') });
+  return v + '<div style="font-size:10px;color:var(--text3);">' + p[0] + '→' + p[p.length - 1] + (r.swc && !r.ctx ? (Math.abs(d) > r.swc ? ' · real' : ' · noise') : '') + '</div>';
 }
 var YR_G = '200px repeat(3,minmax(96px,1fr)) 80px 70px';
 function yrSection(s, ys) {
@@ -320,7 +331,7 @@ async function renderYearInReview() {
   var draw = function () {
     if (currentPlayer !== name) return;
     body.innerHTML = yrSummary(name, mlb, ys, B) + yrNote(name, ys[2]) + B.sections.map(function (s) { return yrSection(s, ys); }).join('') + yrShape(name, ys)
-      + '<div style="font-size:10px;color:var(--text3);margin:4px 2px 20px;line-height:1.6;">MLB percentile = where that season ranks among all MLB players (Baseball Savant) or, for CMJ, against MLB players at his position (VALD 2025 norms). Team # = rank on the current roster that season (internal data, no public league number). Change = first to latest season shown; green is better.</div>';
+      + '<div style="font-size:10px;color:var(--text3);margin:4px 2px 20px;line-height:1.6;">MLB percentile = where that season ranks among all MLB players (Baseball Savant) or, for CMJ, against MLB players at his position (VALD 2025 norms). Team # = rank on the current roster that season (internal data, no public league number). Change = first to latest season shown. ▲/▼ = a real change: bigger than the smallest worthwhile change (0.2 × the roster\'s between-athlete spread, Hopkins). ≈ = within noise. Green is better.</div>';
   };
   draw();
   if (id && !mlb) { mlb = await yrMLB(id); draw(); }
