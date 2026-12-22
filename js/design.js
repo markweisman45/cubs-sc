@@ -129,7 +129,7 @@ body #mwTabs .mw-tab.mw-tab{ color:var(--text2) !important; } body #mwTabs .mw-t
 .tv-table .tv-name{ width:178px; max-width:184px; } .tv-table td, .tv-table th{ padding-left:5px; padding-right:5px; }
 .tv-name .tv-n1{ gap:9px; } .tv-name .tv-pos, .tv-name .tv-sub{ margin:0 0 0 37px; font-size:12px; max-width:134px; }
 .tv-name .tv-n1{ margin-bottom:-4px; } .tv-name .tv-n1 b{ white-space:normal; line-height:1.2; } .tv-name .tv-sub{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; } .tv-name .tv-n1 b{ align-self:flex-start; }
-.tv-clip{ max-width:108px; } .tv-act .ap-btn{ margin-left:2px; }
+.tv-clip{ max-width:108px; } .tv-table .dz-strip{ gap:2px; } .tv-table .dz-strip i{ width:4px; } .tv-table .dz-strip .m, .tv-table .dz-strip .t{ border-width:1px; } .tv-act .ap-btn{ margin-left:2px; }
 .tv-av{ position:relative; display:inline-flex; }
 .tv-av .tv-dot{ position:absolute; right:-2px; bottom:-1px; box-sizing:content-box; border:2px solid var(--bg2); }
 /* Profile verdict */
@@ -247,12 +247,12 @@ function dzDays(name) {
 }
 function dzStrip(name) {
   if (typeof TC === 'undefined') return '';
-  var D = dzDays(name), n = function (s) { return D.filter(function (x) { return x.s === s; }).length; }, lbl = { d: 'done', m: 'missed', o: 'nothing planned', t: 'planned today' };
+  var D = dzDays(name), n = function (s) { return D.filter(function (x) { return x.s === s; }).length; }, lbl = { d: 'done', m: 'missed', o: 'nothing planned in this block', t: 'planned today' };
   if (!n('d') && !n('m') && !n('t')) return '';
   return '<span class="dz-strip" role="img" aria-label="Last 14 days: ' + n('d') + ' done, ' + n('m') + ' missed">'
     + D.map(function (x) { return '<i class="' + x.s + (x.now ? ' now' : '') + '" title="' + escHtml(tvFmt(x.iso)) + ' · ' + lbl[x.s] + '"></i>'; }).join('') + '</span>';
 }
-function dzKey() { return '<div class="dz-key" aria-hidden="true"><span class="dz-strip"><i class="d"></i> done</span><span class="dz-strip"><i class="m"></i> missed</span><span class="dz-strip"><i class="o"></i> nothing planned</span><span>last mark is today</span></div>'; }
+function dzKey() { return '<div class="dz-key" aria-hidden="true"><span class="dz-strip"><i class="d"></i> done</span><span class="dz-strip"><i class="m"></i> missed</span><span class="dz-strip"><i class="o"></i> nothing planned this block</span><span>last mark is today</span></div>'; }
 
 // ── Profile verdict: speed, jump, power, availability ───────────────────────
 function dzVerdict(name, mlb, ys, B) {

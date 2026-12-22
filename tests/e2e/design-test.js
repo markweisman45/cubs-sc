@@ -32,6 +32,14 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   }
   ok('no text under 12 px', Object.values(small).every(x => !x.length), small);
 
+  // Team fits a laptop with every column at its fullest (real rows are wider than bare test rows)
+  const fit = await p.evaluate(async () => {
+    const f = tvRow; window.tvRow = function () { const r = f.apply(this, arguments); if (r && r.st && r.st.row) Object.assign(r, { w0: 1256, w1: 1182, loadChg: .06, rpe: { n: 6, k: 4, pct: .67 }, inProgress: true, never: false, notLogging: true, gap: 9, ending: true, fin: Object.assign({}, r.fin, { last: Date.now() - 864e5, lastAuto: true }), jump: { v: 47.6, date: '2026-09-15', vsNorm: 7.4, band: 2, rsi: { v: .63, vsNorm: 1 } } }); return r; };
+    enterApp('team'); await new Promise(r => setTimeout(r, 300)); const c = document.querySelector('.tv-card'), o = { sw: c.scrollWidth, cw: c.clientWidth, full: /1,256/.test(c.innerText) && /RPE 4\/6/.test(c.innerText), acts: document.querySelectorAll('.tv-act .ap-btn').length };
+    window.tvRow = f; return o;
+  });
+  ok('Team fits 1126 px with full rows, buttons on screen', fit.full && fit.acts >= 3 && fit.sw <= fit.cw + 1, fit);
+
   // pages open at the top
   const top = await p.evaluate(async () => { enterApp('dashboard'); await new Promise(r => setTimeout(r, 400)); window.scrollTo(0, 900); const was = window.scrollY; enterApp('spring'); return { was, now: window.scrollY }; });
   ok('a new page opens at the top', top.now === 0, top);
