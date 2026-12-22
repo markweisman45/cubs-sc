@@ -60,8 +60,6 @@ function paRow(ex, b, w, wi, add) {
     add('yellow', '❓', name + ' has no load — write a %, RPE, lbs or BW');
   if (reps.length === 1 && /^\s*\d+(\s*[–-]\s*\d+)?\s*$/.test(ex.reps || '') && PA_ONE_SIDE.test(name) && !spd && !PA_EXPLOSIVE.test(name) && !/\b(mb|med ball|test|hop|bound|skater)\b/i.test(name) && !/\b(ea|each|per side|per leg|\/side|\/leg)\b/i.test(n))
     add('yellow', '❓', name + ': ' + ex.reps + ' reps — each side or total?', [{ f: 'reps', to: String(ex.reps).trim() + 'ea' }], 'Reps → ' + String(ex.reps).trim() + 'ea');
-  if (!spd && /^[2-9]/.test(ex.tempo || '') && PA_EXPLOSIVE.test(name + ' ' + (ex.cat || '')) && !/iso|hold|pause|eccentric|grip|yielding/i.test(name))
-    add('yellow', '❓', name + ' is explosive but has a slow tempo (' + ex.tempo + ')', [{ f: 'tempo', to: 'X' }], 'Tempo → X');
   ['load', 'pct', 'reps', 'distance', 'rest', 'sets'].forEach(function (f) {
     var v = String(ex[f] == null ? '' : ex[f]), t = v.replace(/(%|yds?|lbs?|kg|ea)(\s*\1)+/gi, '$1').replace(/\s{2,}/g, ' ').trim();
     if (t !== v.trim()) add('red', '❓', name + ': ' + f + ' is typed "' + v + '"', [{ f: f, to: t }], f.charAt(0).toUpperCase() + f.slice(1) + ' → ' + t);
@@ -202,7 +200,7 @@ function paLooksDeload(W, i) {
   return keys.length >= 2 && lighter >= 2 && lighter > keys.length / 2 && sum(b) < sum(a) - 0.5;
 }
 function paProgress(st, push) {
-  var W = st.weekData, soft = {}, after = {};
+  var W = st.weekData, soft = {};
   W.forEach(function (w, i) {
     var lab = String(w.label || ''), m = lab.match(/^\s*W(?:eek)?\s*(\d+)\b/i);
     if (m && +m[1] !== i + 1) push('yellow', '❓', i, 0, null, 'Week ' + (i + 1) + ' is labeled "' + lab + '"', [{ f: 'label', from: m[0], to: lab.slice(0, m.index) + (/week/i.test(m[0]) ? 'Week ' : 'W') + (i + 1) }], 'Label → W' + (i + 1), true);
@@ -213,7 +211,7 @@ function paProgress(st, push) {
     var at = function (wi) { return s.w[wi]; }, main = !s.spd && pbcIsMain(at(Object.keys(s.w)[0]).ex) && !PA_EXPLOSIVE.test(s.name) && !PA_NOT_LIFT.test(s.name);
     // Missing from a middle week
     var have = full.filter(function (i) { return at(i); });
-    if (main && have.length >= 2 && have.length === full.length - 1) full.forEach(function (i) { if (!at(i) && i > have[0] && i < have[have.length - 1]) push('yellow', '📈', i, s.di, null, s.name + ' is in Weeks ' + have.map(function (x) { return x + 1; }).join(', ') + ' but not Week ' + (i + 1)); });
+    if (main && have.length >= 2 && have.length === full.length - 1) full.forEach(function (i) { if (!at(i) && i > have[0] && i < have[have.length - 1]) { var sw = have.filter(function (x) { return x < i; }).pop(), src = at(sw); push('yellow', '📈', i, s.di, null, s.name + ' is in Weeks ' + have.map(function (x) { return x + 1; }).join(', ') + ' but not Week ' + (i + 1), [{ add: { wi: sw, di: s.di, bi: src.bi, ei: src.ei } }], 'Add it to Week ' + (i + 1), true); } });
     var prev = null;
     full.forEach(function (i) {
       var c = at(i); if (!c) return;
@@ -227,15 +225,15 @@ function paProgress(st, push) {
             if (pb < pa - 0.5) push('yellow', '📈', i, s.di, c, s.name + ' drops from ' + a.load + ' in Week ' + (pi + 1) + ' to ' + b.load + ' (not a deload week)');
             else if (pb - pa > 7.5) push('yellow', '📈', i, s.di, c, s.name + ' jumps ' + (pb - pa) + ' points, ' + a.load + ' → ' + b.load);
           }
-          if (main && a.tempo && b.tempo && a.tempo !== b.tempo && !a.method && !b.method) push('yellow', '📈', i, s.di, c, s.name + ' tempo changes from ' + a.tempo + ' to ' + b.tempo + ' (Week ' + (pi + 1) + ' → ' + (i + 1) + ')');
+          if (a.tempo && b.tempo && !/^x$/i.test(a.tempo + b.tempo) && a.tempo !== b.tempo && !a.method && !b.method) push('yellow', '📈', i, s.di, c, s.name + ' tempo changes from ' + a.tempo + ' to ' + b.tempo + ' (Week ' + (pi + 1) + ' → ' + (i + 1) + ')');
         }
         // The week after a deload: heavier, less volume (your rule)
         var gap = W.slice(pi + 1, i).some(function (w, k) { return mrIsDeload(w) || soft[pi + 1 + k]; });
         if (gap && main && paLoadKind(a) === '%' && paLoadKind(b) === '%') {
           var va = (parseInt(a.sets, 10) || 0) * (paRepList(a).reduce(function (x, y) { return x + y; }, 0) / Math.max(1, paRepList(a).length)), vb = (parseInt(b.sets, 10) || 0) * (paRepList(b).reduce(function (x, y) { return x + y; }, 0) / Math.max(1, paRepList(b).length));
-          var A = after[i] = after[i] || { p: pi, heavy: [], vol: [] }, rpa = Math.max.apply(null, paRepList(a).concat(0)), rpb = Math.max.apply(null, paRepList(b).concat(0));
-          if (TC.pctOf(b) <= TC.pctOf(a)) A.heavy.push(s.name + ' ' + a.load + ' → ' + b.load);
-          else if (rpb > rpa) A.vol.push(s.name + ' ' + a.sets + '×' + a.reps + ' → ' + b.sets + '×' + b.reps);
+          var rpa = Math.max.apply(null, paRepList(a).concat(0)), rpb = Math.max.apply(null, paRepList(b).concat(0));
+          if (TC.pctOf(b) <= TC.pctOf(a)) push('yellow', '📈', i, s.di, c, s.name + ': Week ' + (i + 1) + ' should be heavier than Week ' + (pi + 1) + ' (your rule after a deload) — ' + a.load + ' → ' + b.load);
+          else if (rpb > rpa) push('yellow', '📈', i, s.di, c, s.name + ': Week ' + (i + 1) + ' should be heavier with fewer reps a set than Week ' + (pi + 1) + ' (your rule after a deload) — ' + a.sets + '×' + a.reps + ' → ' + b.sets + '×' + b.reps);
         }
       }
       prev = { ex: c.ex, wi: i };
@@ -249,11 +247,7 @@ function paProgress(st, push) {
       if (why.length) push('yellow', '📈', i, s.di, at(i), s.name + ' is faster or longer in the deload than Week ' + (p + 1) + ' (' + why.join(', ') + ')');
     });
   });
-  Object.keys(after).forEach(function (i) {
-    var A = after[i]; i = +i;
-    if (A.heavy.length) push('yellow', '📈', i, 0, null, 'Week ' + (i + 1) + ' should be heavier than Week ' + (A.p + 1) + ' (your rule after a deload): ' + A.heavy.join(', '));
-    if (A.vol.length) push('yellow', '📈', i, 0, null, 'Week ' + (i + 1) + ' should be heavier with fewer reps a set than Week ' + (A.p + 1) + ' (your rule after a deload): ' + A.vol.join(', '));
-  });
+
 }
 
 // Everything, in the shape pbcIssues uses. The same row problem in several weeks is one line ("Weeks 1–4"),
@@ -296,6 +290,13 @@ function paApply(st, f) {
     else { var d = w && w.days[one.di], b = d && d.blocks[one.bi]; e = b && b.exercises[one.ei]; if (!e || e.name !== one.name) return; }
     if (!e) return;
     one.v.forEach(function (x) {
+      if (x.add) {   // copy that week's row into this week, same day and block
+        var src = ((st.weekData[x.add.wi].days[x.add.di] || {}).blocks || [])[x.add.bi], row = src && src.exercises[x.add.ei], day = e.days[x.add.di]; if (!row || !day) return;
+        var c = JSON.parse(JSON.stringify(row)); delete c.uid; day.blocks = day.blocks || [];
+        var tb = day.blocks[x.add.bi] && day.blocks[x.add.bi].blockType === src.blockType ? day.blocks[x.add.bi] : day.blocks.filter(function (b) { return b.blockType === src.blockType; })[0];
+        if (!tb) { tb = { blockType: src.blockType, label: src.label, exercises: [] }; day.blocks.push(tb); }
+        tb.exercises.splice(Math.min(x.add.ei, tb.exercises.length), 0, c); if (day.type === 'off') day.type = 'lift'; ok = true; return;
+      }
       if (x.from !== undefined) { var cur = String(e[x.f] || ''); if (cur.indexOf(x.from) >= 0) { e[x.f] = cur.replace(x.from, x.to); ok = true; } }
       else { e[x.f] = x.to; ok = true; }
       if (x.f === 'isDeload' && x.to && !/deload/i.test(e.label || '')) e.label = (e.label || 'W' + (one.wi + 1)) + ' · Deload';
@@ -303,25 +304,98 @@ function paApply(st, f) {
   });
   return ok;
 }
-function paFixRow(key) {
-  var i = paIssues(PB_STATE).find(function (x) { return x.fix && paKey(x) === key; }); if (!i) return;
-  if (paApply(PB_STATE, i.fix)) { pbuRefresh(); showStatus('✓ ' + i.fixLabel); }
-}
-function paKey(i) { return [i.wi, i.di, i.msg].join('|'); }
 // Under the row in the open day: what doesn't line up, with its fix
 function paDecorate(wi, di) {
   var ed = document.getElementById('pb-session-editor'); if (!ed || !PB_STATE.weekData[wi]) return;
   ed.querySelectorAll('.pa-flag').forEach(function (x) { x.remove(); });
   var by = {};
-  paIssues(PB_STATE).forEach(function (i) { i.rows.forEach(function (r) { if (r.wi === wi && r.di === di) (by[r.bi + '-' + r.ei] = by[r.bi + '-' + r.ei] || []).push(i); }); });
+  pbcIssues(PB_STATE).forEach(function (i) { (i.rows || []).forEach(function (r) { if (r.wi === wi && r.di === di) (by[r.bi + '-' + r.ei] = by[r.bi + '-' + r.ei] || []).push(i); }); });
   Object.keys(by).forEach(function (k) {
     var inp = ed.querySelector('[data-pb-ex="' + k + '"]'), row = inp && inp.closest('.pbw-row'); if (!row) return;
     var red = by[k].some(function (i) { return i.lvl === 'red'; }), c = red ? '#f87171' : '#fbbf24';
     row.style.boxShadow = 'inset 3px 0 0 ' + c;
     var after = row.nextElementSibling && row.nextElementSibling.classList.contains('pbc-last') ? row.nextElementSibling : row;
     after.insertAdjacentHTML('afterend', '<div class="pa-flag" style="margin:-3px 0 7px 48px;font-size:10.5px;color:' + c + ';line-height:1.5;">' + by[k].map(function (i) {
-      return '<div>' + escHtml(i.msg.replace(/^\S+ /, '')) + (i.fix ? ' <button onclick="paFixRow(\'' + jsq(paKey(i)) + '\')" style="margin-left:4px;font-size:10px;padding:1px 7px;border-radius:4px;border:1px solid ' + c + ';background:transparent;color:' + c + ';cursor:pointer;">' + escHtml(i.fixLabel) + '</button>' : '') + '</div>';
+      var p = k.split('-');
+      return '<div>' + escHtml(i.msg.replace(/^\S+ /, '')) + paBtns(i, c, { wi: wi, di: di, bi: +p[0], ei: +p[1] }) + '</div>';
     }).join('') + '</div>');
   });
+}
+// ── Ignore: "that's on purpose" — per program, by message (PB_STATE.chkOk) ───────
+function chkKey(di, msg) { return (di || 0) + '|' + String(msg || '').replace(/^W\d+ \w+: /, '').replace(/ · Weeks [\d, ]+$/, ''); }
+function chkIgnored(st, di, msg) { return !!(st && st.chkOk && st.chkOk[chkKey(di, msg)]); }
+function chkIgnore(di, msg) { PB_STATE.chkOk = PB_STATE.chkOk || {}; PB_STATE.chkOk[chkKey(di, msg)] = 1; pbuRefresh(); if (typeof showStatus === 'function') showStatus('Ignored in this program — it won\'t be flagged again'); }
+Hooks.transform('pb:checkRules', function (out, st) { return out.filter(function (x) { return !chkIgnored(st, x.di, x.msg); }); }, 'ignored checks');
+
+// ── Fix it here ──────────────────────────────────────────────────────────────
+var PA_KEYS = [];
+function paFind(key) { return pbcIssues(PB_STATE).find(function (i) { return chkKey(i.di, i.msg) + '|' + i.wi === key; }); }
+function paFixKey(n) {
+  var i = paFind(PA_KEYS[n]); if (!i || !i.fix) return;
+  if (pbcFix(PB_STATE, i.fix)) { pbuRefresh(); showStatus('✓ ' + (i.fixLabel || 'Fixed')); }
+}
+function paIgnoreKey(n) { var k = PA_KEYS[n], i = paFind(k); if (i) chkIgnore(i.di, i.msg); else if (k) { PB_STATE.chkOk = PB_STATE.chkOk || {}; PB_STATE.chkOk[k.replace(/\|\d+$/, '')] = 1; pbuRefresh(); } }
+function paBtn(c, label, js, title) { return '<button onclick="' + escHtml(js) + '"' + (title ? ' title="' + escHtml(title) + '"' : '') + ' style="margin-left:5px;font-size:10px;padding:1px 7px;border-radius:4px;border:1px solid ' + c + ';background:transparent;color:' + c + ';cursor:pointer;white-space:nowrap;">' + escHtml(label) + '</button>'; }
+// Buttons for one check: its fix, Edit (open the row), Ignore. Keys are kept in PA_KEYS so no text goes into onclick.
+function paBtns(i, c, row) {
+  var n = PA_KEYS.push(chkKey(i.di, i.msg) + '|' + i.wi) - 1;
+  return (i.fix ? paBtn(c, i.fixLabel || 'Fix', 'paFixKey(' + n + ')') : '')
+    + (i.act === 'loads' ? paBtn(c, 'Fix loads', 'pbuLoadsOpen()') : '')
+    + (row ? paBtn('#a5b4fc', '✎ Edit', 'paEditOpen(' + row.wi + ',' + row.di + ',' + row.bi + ',' + row.ei + ')', 'Change the row right here') : '')
+    + paBtn('var(--text3)', 'Ignore', 'paIgnoreKey(' + n + ')', "It's on purpose — stop flagging it in this program");
+}
+// The box at the top of the day: checks that aren't about one row, each with its fix
+function paDayChecksHTML(wi, di) {
+  PA_KEYS = [];
+  var mine = function (x) { return x.iss && (x.iss.rows || []).some(function (r) { return r.wi === wi && r.di === di; }); };
+  var all = pbCheckRules(PB_STATE).filter(function (x) { return x.wi === wi && x.di === di; });
+  var onRows = all.filter(mine).length, list = all.filter(function (x) { return !mine(x); });
+  if (!list.length && !onRows) return '';
+  return '<div id="pa-daybox" style="margin-bottom:10px;padding:8px 10px;border-radius:6px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.25);">'
+    + list.map(function (x) {
+      var c = x.level === 'warn' ? '#fbbf24' : 'var(--text2)', i = x.iss || { di: di, wi: wi, msg: x.msg };
+      return '<div style="font-size:10.5px;line-height:1.9;color:' + c + ';">' + (x.level === 'warn' ? '⚠ ' : 'ⓘ ') + escHtml(x.msg.replace(/^W\d+ \w+: /, '')) + paBtns(i, c, null) + '</div>';
+    }).join('')
+    + (onRows ? '<div style="font-size:10.5px;color:var(--text2);line-height:1.9;">↓ ' + onRows + ' check' + (onRows === 1 ? '' : 's') + ' on rows below — fix each one under its row</div>' : '') + '</div>';
+}
+
+// ── ✎ Edit the row right here ───────────────────────────────────────────────
+// Change any field. "Same change in Weeks …" copies only the fields you changed, and only onto weeks where that
+// field still says what this row said before — a week you set differently on purpose is left alone.
+var PA_EDIT = null;
+function paEditOpen(wi, di, bi, ei) {
+  if (!PB_ACTIVE_DAY || PB_ACTIVE_DAY.weekIdx !== wi || PB_ACTIVE_DAY.dayIdx !== di) { if (typeof pbSelectWeek === 'function') pbSelectWeek(wi); pbOpenDay(wi, di); }
+  var d = PB_STATE.weekData[wi].days[di], b = d && d.blocks[bi], ex = b && b.exercises[ei]; if (!ex) return;
+  var ed = document.getElementById('pb-session-editor'), inp = ed && ed.querySelector('[data-pb-ex="' + bi + '-' + ei + '"]'), row = inp && inp.closest('.pbw-row'); if (!row) return;
+  ed.querySelectorAll('.pa-edit').forEach(function (x) { x.remove(); });
+  var spd = ex.type === 'speed' || b.blockType === 'speed';
+  var F = spd ? [['sets', 'Sets', 50], ['reps', 'Reps', 62], ['distance', 'Distance', 72], ['pct', '%', 70], ['rest', 'Rest', 56]] : [['sets', 'Sets', 50], ['reps', 'Reps', 70], ['load', 'Load', 80], ['tempo', 'Tempo', 62], ['rest', 'Rest', 56]];
+  var twins = pbwTwins(di, bi, ex).filter(function (t) { return t.ex !== ex; });
+  PA_EDIT = { ex: ex, was: JSON.parse(JSON.stringify(ex)), twins: twins };
+  var box = 'background:var(--bg3);border:1px solid var(--border2);border-radius:5px;padding:5px 6px;color:var(--text);font-size:11.5px;font-family:\'DM Mono\',monospace;';
+  var after = row; while (after.nextElementSibling && /pbc-last|pa-flag/.test(after.nextElementSibling.className)) after = after.nextElementSibling;
+  after.insertAdjacentHTML('afterend', '<div class="pa-edit" style="margin:0 0 10px 40px;padding:10px 12px;border:1px solid rgba(129,140,248,.55);border-radius:8px;background:rgba(99,102,241,.07);">'
+    + '<div style="font-size:11px;font-weight:700;color:#c7d2fe;margin-bottom:7px;">✎ ' + escHtml(ex.name) + ' · Week ' + (wi + 1) + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">' + F.map(function (f) { return '<label style="font-size:9.5px;color:var(--text3);display:flex;flex-direction:column;gap:3px;">' + f[1] + '<input data-pa="' + f[0] + '" value="' + escHtml(ex[f[0]] == null ? '' : ex[f[0]]) + '" style="' + box + 'width:' + f[2] + 'px;"></label>'; }).join('') + '</div>'
+    + '<label style="font-size:9.5px;color:var(--text3);display:flex;flex-direction:column;gap:3px;margin-top:8px;">Notes<textarea data-pa="notes" rows="2" style="' + box + 'width:100%;box-sizing:border-box;font-family:inherit;resize:vertical;">' + escHtml(ex.notes || '') + '</textarea></label>'
+    + '<div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap;">' + (twins.length ? '<label style="font-size:11px;color:var(--text2);cursor:pointer;"><input type="checkbox" id="pa-every" checked> Same change in Week' + (twins.length > 1 ? 's ' : ' ') + twins.map(function (t) { return t.wi + 1; }).join(', ') + '</label>' : '')
+    + '<span style="margin-left:auto;display:inline-flex;gap:8px;"><button onclick="paEditClose()" style="padding:5px 12px;background:none;border:1px solid var(--border2);border-radius:6px;color:var(--text3);font-size:11px;cursor:pointer;">Cancel</button><button id="pa-save" onclick="paEditSave()" style="padding:5px 14px;background:#6366f1;border:none;border-radius:6px;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Save</button></span></div></div>');
+  var el = ed.querySelector('.pa-edit');
+  el.addEventListener('keydown', function (e) { if (e.key === 'Escape') paEditClose(); if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); paEditSave(); } });
+  el.scrollIntoView({ block: 'center' }); var first = el.querySelector('[data-pa]'); if (first) first.focus();
+}
+function paEditClose() { PA_EDIT = null; document.querySelectorAll('.pa-edit').forEach(function (x) { x.remove(); }); }
+function paEditSave() {
+  var E = PA_EDIT, el = document.querySelector('.pa-edit'); if (!E || !el) return;
+  var every = (el.querySelector('#pa-every') || {}).checked, ch = {}, n = 0, val = function (o, f) { return String(o[f] == null ? '' : o[f]).trim(); };
+  el.querySelectorAll('[data-pa]').forEach(function (i) {
+    var f = i.getAttribute('data-pa'), v = f === 'notes' ? i.value.trim() : pbwNorm(f, i.value, E.ex);
+    if (val(E.was, f) !== v) ch[f] = v;
+  });
+  var put = function (e, f) { if (f === 'sets') pbwSet(e, 'sets', ch[f]); else e[f] = ch[f]; };
+  Object.keys(ch).forEach(function (f) { put(E.ex, f); });
+  if (every) E.twins.forEach(function (t) { var any = false; Object.keys(ch).forEach(function (f) { if (val(t.ex, f) === val(E.was, f)) { put(t.ex, f); any = true; } }); if (any) n++; });
+  PA_EDIT = null; pbuRefresh();
+  showStatus(Object.keys(ch).length ? '✓ Saved' + (n ? ' — and in ' + n + ' other week' + (n === 1 ? '' : 's') : '') : 'Nothing changed');
 }
 Hooks.on('pb:dayOpened', paDecorate, 'alignment flags');

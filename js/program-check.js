@@ -62,7 +62,7 @@
   function tutChip(ex, w) {
     if (/^\s*X/i.test(ex.tempo || '')) return '';   // ballistic (jumps, throws) — no time under tension
     var s = TUT(ex.tempo, ex.reps); if (s == null) return '';
-    var r = tutRange(ex, w), ok = !r || (s >= r[0] && s <= r[1]);
+    var r = tutRange(ex, w), ok = true;
     return '<span title="Time under tension per set = tempo × reps' + (r ? ' · target ' + r[0] + '–' + r[1] + ' s' : '') + '" style="padding:1px 6px;border-radius:4px;font-family:\'DM Mono\',monospace;'
       + (ok ? 'color:var(--text3);background:rgba(255,255,255,0.04);' : 'color:#fbbf24;background:rgba(251,191,36,0.12);') + '">TUT ' + s + ' s' + (ok ? '' : ' ⚠') + '</span>';
   }
@@ -139,7 +139,8 @@
   }
   function liftBlocks(d) { return (d.blocks || []).map(function (b, bi) { return { b: b, bi: bi }; }).filter(function (x) { return x.b.blockType !== 'speed' && (x.b.exercises || []).length; }); }
 
-  function pcScan(st) {
+  function pcScan(st) { var L = pcScanAll(st); return typeof chkIgnored === 'function' ? L.filter(function (i) { return !chkIgnored(st, i.where ? i.where.di : 0, i.msg); }) : L; }
+  function pcScanAll(st) {
     var out = [];
     (st.weekData || []).forEach(function (w, wi) {
       (w.days || []).forEach(function (d, di) {
@@ -168,13 +169,7 @@
               out.push({ lvl: 'red', where: where, tag: tag, msg: e.name + ' appears twice' + (straight ? ' — straight sets and method sets on the same lift' : ''),
                 fix: straight ? { type: 'drop', wi: wi, di: di, bi: straight.bi, ei: straight.ei } : null, fixLabel: 'Remove the straight sets' });
             } else seen[k] = { e: e, bi: x.bi, ei: ei };
-            var r = tutRange(e, w), s = TUT(e.tempo, e.reps);
-            if (r && s != null && (s < r[0] || s > r[1])) {
-              var t = fitTempo(e.reps, r[0], r[1], e.tempo);
-              out.push({ lvl: s > r[1] ? 'red' : 'yellow', where: where, tag: tag,
-                msg: e.name + ' ' + e.sets + '×' + e.reps + ' @ ' + e.tempo + ' = ' + s + ' s a set — ' + (phaseOf(w) === 'acc' ? 'Accumulation' : phaseOf(w) === 'int' ? 'Intensification' : 'target') + ' range is ' + r[0] + '–' + r[1] + ' s',
-                fix: t ? { type: 'tempo', wi: wi, di: di, bi: x.bi, ei: ei, v: t } : null, fixLabel: t ? 'Tempo → ' + (typeof kiloCompactTempo === 'function' ? kiloCompactTempo(t) : t) : '' });
-            }
+            // Tempo is only checked when it changes across the weeks (js/pb-align.js) — no TUT-range flags
             var list = String(e.reps || '').trim();
             if (/^\d+(\s*,\s*\d+)+$/.test(list) && list.split(',').length !== parseInt(e.sets, 10)) {
               var n = list.split(',').length;
@@ -348,13 +343,16 @@
       return '<div style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12px;">'
         + '<span>' + (i.lvl === 'red' ? '🔴' : '🟡') + '</span><div style="flex:1;"><div style="font-size:10px;color:var(--text3);">' + esc(i.tag) + '</div>' + esc(i.msg) + '</div>'
         + (i.fix ? '<button onclick="pcFixOne(' + x + ')" style="flex-shrink:0;padding:3px 9px;border-radius:6px;border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.12);color:#86efac;font-size:10.5px;font-weight:700;cursor:pointer;">' + esc(i.fixLabel || 'Fix') + '</button>' : '')
+        + (i.act === 'loads' ? '<button onclick="pcClose();pbuLoadsOpen()" style="flex-shrink:0;padding:3px 9px;border-radius:6px;border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.12);color:#86efac;font-size:10.5px;font-weight:700;cursor:pointer;">Fix loads</button>' : '')
+        + (i.where ? '<button onclick="pcGo(' + x + ')" title="Open this row and edit it" style="flex-shrink:0;padding:3px 9px;border-radius:6px;border:1px solid rgba(129,140,248,.45);background:rgba(99,102,241,.12);color:#c7d2fe;font-size:10.5px;font-weight:700;cursor:pointer;">✎ Edit</button>' : '')
+        + '<button onclick="pcIgnore(' + x + ')" title="It\'s on purpose — stop flagging it in this program" style="flex-shrink:0;padding:3px 7px;border-radius:6px;border:1px solid var(--border);background:none;color:var(--text3);font-size:10.5px;cursor:pointer;">Ignore</button>'
         + '</div>';
     }).join('') + (L.length > 200 ? '<div style="padding:8px 0;font-size:11px;color:var(--text3);">+' + (L.length - 200) + ' more</div>' : '');
     m.innerHTML = '<div style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center;" onclick="if(event.target===this)pcClose()">'
       + '<div style="background:var(--bg2,#13161d);border:1px solid var(--border);border-radius:12px;width:min(760px,94vw);max-height:84vh;display:flex;flex-direction:column;">'
       + '<div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;">'
       + '<div><div style="font-weight:800;font-size:15px;">✓ Program Check</div><div style="font-size:11px;color:var(--text3);margin-top:2px;">'
-      + (L.length ? L.length + ' item' + (L.length > 1 ? 's' : '') + (red ? ' · ' + red + ' to fix' : '') + ' · pairs, stacked lifts, tempo × reps (TUT), rep lists, weekly volume' : 'Nothing to fix — pairs, tempo × reps, set schemes and weekly volume all line up.') + '</div></div>'
+      + (L.length ? L.length + ' item' + (L.length > 1 ? 's' : '') + (red ? ' · ' + red + ' to fix' : '') + ' · fix each one here, or ✎ to edit the row' : 'Nothing to fix — everything lines up.') + '</div></div>'
       + '<button onclick="pcClose()" style="background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer;">✕</button></div>'
       + '<div style="padding:4px 18px;overflow:auto;flex:1;">' + (rows || '<div style="padding:24px 0;text-align:center;color:var(--green);font-size:13px;">✅ All clear</div>') + (typeof PB_STATE !== 'undefined' && PB_STATE ? weeklyTable(PB_STATE) : '') + '</div>'
       + '<div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">'
@@ -367,6 +365,15 @@
   window.pcOpen = function (sending) {
     if (typeof PB_STATE === 'undefined' || !PB_STATE || !PB_STATE.weekData) { if (typeof showStatus === 'function') showStatus('⚠️ Open a program in the builder first'); return; }
     PC.list = pcScan(PB_STATE).concat(weeklyIssues(PB_STATE)); pcModal(!!sending);
+  };
+  window.pcGo = function (x) {
+    var i = PC.list[x]; if (!i || !i.where) return; var w = i.where;
+    pcClose(); if (typeof pbSelectWeek === 'function') pbSelectWeek(w.wi); pbOpenDay(w.wi, w.di);
+    if (w.bi != null && typeof paEditOpen === 'function') paEditOpen(w.wi, w.di, w.bi, w.ei);
+  };
+  window.pcIgnore = function (x) {
+    var i = PC.list[x]; if (!i || typeof chkIgnore !== 'function') return;
+    chkIgnore(i.where ? i.where.di : 0, i.msg); PC.list = pcScan(PB_STATE).concat(weeklyIssues(PB_STATE)); pcModal(!!PC.sending);
   };
   window.pcFixOne = function (x) {
     var i = PC.list[x]; if (!i || !i.fix) return;
