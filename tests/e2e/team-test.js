@@ -118,10 +118,10 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
     await loadProgramRows(); enterApp('team'); await new Promise(r => setTimeout(r, 300));
     const row = n => { const tr = [...document.querySelectorAll('#page-team tbody tr')].find(t => t.textContent.indexOf(n) >= 0); return tr ? tr.innerText.replace(/\s+/g, ' ') : null; };
     const chips = [...document.querySelectorAll('#page-team button[onclick^="tvSetFilter"]')].map(b => b.innerText.replace(/\s+/g, ' '));
-    return { nico: row('Nico Hoerner'), busch: row('Michael Busch'), chips, nudge: !!document.querySelector('#page-team button[onclick*="tvNudge(\'Michael Busch\')"]') };
+    return { nico: row('Nico Hoerner'), busch: row('Michael Busch'), chips, nudge: !!document.querySelector('#page-team button[onclick*="tvNudge(\'Michael Busch\')"]'), next: !!document.querySelector('#page-team button[onclick*="ofNextBlock(\'Michael Busch\')"]') };
   });
   ok('Team row: Nico 2/5 this week, pain shown, load', /2\/5/.test(tv.nico || '') && /Hamstring/.test(tv.nico || '') && /780/.test(tv.nico || ''), tv.nico);
-  ok('Team row: Busch not logging + block ending + Nudge', /never/.test(tv.busch || '') && /ends Dec 18/.test(tv.busch || '') && /Next block/.test(tv.busch || '') && tv.nudge, tv.busch);
+  ok('Team row: Busch not logging + block ending + Nudge', /never/.test(tv.busch || '') && /ends Dec 18/.test(tv.busch || '') && tv.next && tv.nudge, tv.busch);
   ok('summary chips count', tv.chips.some(x => /^1 Pain/.test(x)) && tv.chips.some(x => /^1 Block ending/.test(x)) && tv.chips.some(x => /^[1-9]\d* Never logged/.test(x)), tv.chips);
   ok('pain tile shows how many are logging', tv.chips.some(x => /^1 Pain · 14 days 1 of \d+ logging/.test(x)), tv.chips);
   // Review fixes: tiers, finished-session logging, load % guard, program names, own-trainer status
@@ -156,7 +156,7 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
     const nicoStr = inboxItems().filter(i => i.athlete === 'Nico Hoerner' && i.type === 'strength');
     renderTeamView(); const cell = [...document.querySelectorAll('#page-team tbody tr')].find(t => t.textContent.indexOf('Nico Hoerner') >= 0).innerText;
     return { before: before.lvl, after: after.lvl, why: after.why.join(' | '), handoff: !!phStore()[item.id], done: !!INBOX_DONE[item.id], btn: phButton(item),
-      buschMissed: busch.map(i => i.title), nicoStr: nicoStr.map(i => i.title), opened: /opened today/.test(cell), cell: cell.slice(0, 300) };
+      buschMissed: busch.map(i => i.title), nicoStr: nicoStr.map(i => i.title), opened: /today/.test(cell) && /opened his program link/.test(document.querySelector('#page-team tbody').innerHTML), cell: cell.slice(0, 300) };
   });
   ok('pain: red until handled → 🩺 Sent to AT marks it handled, AT notified shown', rv2.before === 'red' && rv2.after !== 'red' && /AT notified/.test(rv2.why) && rv2.handoff && rv2.done && /AT notified/.test(rv2.btn), rv2);
   ok('Team shows 👀 opened today', rv2.opened, rv2.cell);

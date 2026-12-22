@@ -168,6 +168,10 @@ var AP_CSS = `
 .tv-grp td{ cursor:pointer; padding:10px; font-size:12px; font-weight:700; color:var(--text2); background:rgba(255,255,255,.02); }
 .tv-grp td:hover{ color:#fff; }
 .tv-empty{ padding:30px !important; text-align:center; color:var(--text3); }
+/* builder: Check / Save / Send */
+.ap-grp-l{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text3); font-weight:700; margin-top:4px; }
+.ap-send{ width:100%; padding:11px; border:none; border-radius:8px; background:var(--ap-brand); color:#fff; font:700 13px 'DM Sans',sans-serif; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
+.ap-send:hover{ filter:brightness(1.08); }
 /* one athlete context: the athlete card only where a page is about one athlete */
 body[data-page]:not([data-page="dashboard"]) #playerList{ display:none; }
 /* quick find */

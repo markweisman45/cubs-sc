@@ -1291,23 +1291,25 @@ body.offseason #acwrRecs { display: none; }
             <!-- Save & send -->
             <div class="card" style="padding:14px;border-color:rgba(99,102,241,0.35);">
               <div class="card-title" style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
-                <span>2️⃣ SAVE &amp; SEND</span>
+                <span>2️⃣ CHECK, SAVE &amp; SEND</span>
                 <span id="pb-autosave-indicator" style="font-size:9px;font-weight:400;color:var(--text3);opacity:0.5;text-transform:none;letter-spacing:0;font-family:'DM Mono',monospace;">Not yet auto-saved</span>
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;">
                 <input type="text" id="pb-program-name" placeholder="Program name (e.g. Offseason Block 1)" style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:7px 8px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;">
                 <div id="pb-equip-banner"></div>
-                <button onclick="pbAssignAndPush()" title="Saves it to My Programs and sends it to the athlete's phone (Program Check runs first)" style="width:100%;padding:10px;background:#6366f1;border:none;border-radius:7px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📤 Send to athlete</button>
+                <div class="ap-grp-l">Check</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+                  <button class="ap-btn" id="pc-btn" onclick="pcOpen(false)" title="Every check on this program — with a fix for each one" style="justify-content:center;">✓ Check</button>
+                  <button class="ap-btn" id="pbt-view-btn" onclick="pbViewAsAthlete()" title="See his page with this program — his lbs, swaps and RTP limits — before you send. Nothing is sent." style="justify-content:center;">👀 Preview</button>
+                  <button class="ap-btn" onclick="pbgOpen()" title="This program for several athletes side by side — swaps, pounds, missing maxes and one-off changes" style="justify-content:center;">👥 Compare</button>
+                </div>
+                <div class="ap-grp-l">Save <span class="ap-info" title="Drafts never reach a phone. Save draft updates the same program each time; a template is a starting point for any athlete (Phase Templates → My templates).">i</span></div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-                  <button onclick="pbSaveDraftOnly()" title="Saves to My Programs (and the cloud) without sending — updates the same program each time" style="padding:7px 4px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);border-radius:6px;color:var(--green);font-size:11px;font-weight:700;cursor:pointer;">📝 Save draft</button>
-                  <button onclick="pbSaveAsTemplate()" title="A reusable starting point for any athlete — shows in Phase Templates → ⭐ My templates" style="padding:7px 4px;background:rgba(96,165,250,0.12);border:1px solid rgba(96,165,250,0.35);border-radius:6px;color:#60a5fa;font-size:11px;font-weight:700;cursor:pointer;">⭐ Save template</button>
+                  <button class="ap-btn" onclick="pbSaveDraftOnly()" title="Saves to My Programs (and the cloud) without sending — updates the same program each time" style="justify-content:center;">💾 Save draft</button>
+                  <button class="ap-btn" onclick="pbSaveAsTemplate()" title="A reusable starting point for any athlete — shows in Phase Templates → ⭐ My templates" style="justify-content:center;">⭐ Save template</button>
                 </div>
-                <div style="display:flex;gap:12px;justify-content:center;font-size:11px;">
-                  <a href="#" id="pc-btn" onclick="pcOpen(false);return false;" title="Pairs, stacked lifts, tempo × reps (TUT) and set schemes — with one-click fixes" style="color:#86efac;text-decoration:none;font-weight:600;">✓ Program Check</a>
-                  <a href="#" id="pbt-view-btn" onclick="pbViewAsAthlete();return false;" title="See his page with this program — his lbs, swaps and RTP limits — before you send. Nothing is sent." style="color:#93c5fd;text-decoration:none;font-weight:600;">👁 Preview as athlete</a>
-                </div>
-                <div style="text-align:center;font-size:11px;"><a href="#" onclick="pbgOpen();return false;" title="This program for several athletes side by side — swaps, pounds, missing maxes and one-off changes" style="color:#c4b5fd;text-decoration:none;font-weight:600;">👥 Compare athletes</a></div>
-                <div style="font-size:9px;color:var(--text3);line-height:1.5;">Drafts never reach a phone. Sending again updates the same athlete links — logs stay with each exercise. To change one athlete only, use ✏️ Edit a live program below.</div>
+                <div class="ap-grp-l">Send <span class="ap-info" title="Program Check runs first. Sending again updates the same athlete links — logs stay with each exercise. To change one athlete only, use Edit a live program below.">i</span></div>
+                <button onclick="pbAssignAndPush()" title="Saves it to My Programs and sends it to the athlete's phone (Program Check runs first)" class="ap-send">📤 Send to athlete</button>
                 <div id="pb-checks"></div>
               </div>
             </div>
@@ -2812,7 +2814,7 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/app/11-program-engine.js?v=6d97f8b3"></script>
 <script src="js/app/12-program-builder.js?v=0c628219"></script>
 <script src="js/app/13-pb-presets-editor.js?v=a126a73c"></script>
-<script src="js/pb-ux.js?v=722bcb93"></script>
+<script src="js/pb-ux.js?v=c9ef46cc"></script>
 <script src="js/app/14-annual-plan.js?v=4ef575c1"></script>
 <script src="js/app/16-data-import.js?v=af22dbd5"></script>
 <script src="js/app/17-print-pitchers-storage.js?v=fbf07436"></script>
@@ -2928,13 +2930,13 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/references.js?v=0656fdef"></script>
 <script src="js/annual-speed.js?v=b4ec603d"></script>
 <script src="js/plan-timeline.js?v=9f8a377a"></script>
-<script src="js/team-view.js?v=f2b6ff0b"></script>
+<script src="js/team-view.js?v=ebf38b30"></script>
 <script src="js/plan-tabs.js?v=b4351f99"></script>
 <script src="js/spring-readiness.js?v=a6181c7c"></script>
 <script src="js/block-review.js?v=94557cdc"></script>
 <script src="js/ux-newcoach.js?v=f95f2dcd"></script>
 <script src="js/data-trust.js?v=6eb7191a"></script>
 <script src="js/today.js?v=99c75576"></script>
-<script src="js/ams-polish.js?v=c5722f46"></script>
+<script src="js/ams-polish.js?v=0c033797"></script>
 </body>
 </html>

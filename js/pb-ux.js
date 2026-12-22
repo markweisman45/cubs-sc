@@ -291,8 +291,8 @@ function pbuGridNames(wi, di, d, col) {
   var MAX = 8, shown = items.slice(0, MAX);
   return '<div style="margin-top:5px;display:flex;flex-direction:column;gap:1px;">' + shown.map(function (it) {
     return '<div class="pbu-gx" onclick="event.stopPropagation();pbuJump(' + wi + ',' + di + ',' + it.bi + ',' + it.ei + ')" title="Edit ' + pbuEsc(it.ex.name) + '" '
-      + 'style="font-size:9.5px;line-height:1.35;color:' + (it.spd ? '#fbbf24' : 'var(--text2)') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:3px;padding:0 2px;">'
-      + (it.lbl ? '<span style="color:' + col + ';font-family:\'DM Mono\',monospace;font-size:8.5px;margin-right:3px;">' + it.lbl + '</span>' : '') + pbuEsc(it.ex.name) + '</div>';
+      + 'style="font-size:11px;line-height:1.3;color:' + (it.spd ? '#fbbf24' : 'var(--text2)') + ';white-space:normal;overflow-wrap:anywhere;cursor:pointer;border-radius:3px;padding:1px 2px 1px 22px;text-indent:-20px;">'
+      + (it.lbl ? '<span style="color:' + col + ';font-family:\'DM Mono\',monospace;font-size:10px;display:inline-block;width:18px;text-indent:0;">' + it.lbl + '</span>' : '') + pbuEsc(it.ex.name) + '</div>';
   }).join('') + (items.length > MAX ? '<div style="font-size:9px;color:var(--text3);padding:0 2px;">+' + (items.length - MAX) + ' more</div>' : '') + '</div>';
 }
 function pbuJump(wi, di, bi, ei) {
