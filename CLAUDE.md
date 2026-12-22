@@ -100,6 +100,12 @@ ship them, and tell him in plain language what changed.
   "85%%"). Same problem in several weeks = one line; fixes are text edits on the row as it is now, so they stack. Feeds
   `pbcIssues`. Tuned on the real programs (Dec 21: ~6 flags a program); programs built by `mrBuild` must come out with no red.
   Tests: `tests/e2e/align-test.js`.
+  Fix it right there (Dec 21): every check — sidebar day box (`paDayChecksHTML`), under its row (`paDecorate`) and the Program
+  Check window — has its fix button (if one exists), ✎ Edit (`paEditOpen`: inline row editor; the change also goes to the other
+  weeks whose field still matched) and Ignore (`chkIgnore` → `PB_STATE.chkOk`, per program). Set jumps → "Trim to N sets"
+  (`pbcTrim`, support rows only); sprint-yard jumps → "Cut to N yd" (`pbcHsd`, takes reps off before shortening runs); a main
+  lift missing from a middle week → "Add it to Week N". **Tempo is flagged only when a lift's tempo changes across the weeks** —
+  no time-under-tension, slow-plyo or slow-eccentric flags (Mark: 20+ a program of noise).
 - 🎬 Daily Play (`js/daily-play.js`, sidebar under Today; athlete side `dpShow` in program.html): every time his link opens, the
   goal of the day (2–3 sentences, drafted by `dpDraft` from that day's session) + one highlight of HIM from Baseball Savant
   (HR / XBH / 3–5★ catch; strikeouts for pitchers). The dashboard reads Savant player pages + `sporty-videos` directly (CORS

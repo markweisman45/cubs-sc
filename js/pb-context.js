@@ -243,7 +243,7 @@ function pbcIssues(st) {
   if (who) pbuMissingLoads(st, who).forEach(function (x) {
     var at = null;
     W.forEach(function (w, wi) { (w.days || []).forEach(function (d, di) { (d.blocks || []).forEach(function (b) { if (!at && pbcIsLiftBlock(b) && (b.exercises || []).some(function (e) { return e && e.name === x.name && pbcIsMain(e); })) at = [wi, di]; }); }); });
-    if (at) add('yellow', at[0], at[1], x.name + ' is a main lift with no max — ' + who + ' will see ' + x.load + ', not pounds. Use Fix loads', null, '', true);
+    if (at) { add('yellow', at[0], at[1], x.name + ' is a main lift with no max — ' + who + ' will see ' + x.load + ', not pounds', null, '', true); out[out.length - 1].act = 'loads'; }
   });
 
   W.forEach(function (w, wi) {
@@ -255,9 +255,9 @@ function pbcIssues(st) {
       if (!d || d.type === 'off') return;
       var prev = p >= 0 ? (W[p].days || [])[di] : null, a = p >= 0 && S[p].days[di], b = S[wi].days[di];
       if (a && !dl && a.sets >= 10 && b.sets - a.sets >= 4 && b.sets > a.sets * (1 + PBC_WEEK_CAP))
-        add('red', wi, di, b.sets + ' lift sets, up from ' + a.sets + ' in Week ' + (p + 1) + ' (' + pbcPctText(a.sets, b.sets) + ')');
+        add('red', wi, di, b.sets + ' lift sets, up from ' + a.sets + ' in Week ' + (p + 1) + ' (' + pbcPctText(a.sets, b.sets) + ')', F('trim', wi, di, 0, 0, Math.floor(a.sets * (1 + PBC_WEEK_CAP))), 'Trim to ' + Math.floor(a.sets * (1 + PBC_WEEK_CAP)) + ' sets');
       if (!dl && ya[d.day] > 0 && yb[d.day] > ya[d.day] * (1 + MR_RULES.speedHsdCap) + 0.5)
-        add('yellow', wi, di, 'high-speed distance ' + Math.round(ya[d.day]) + ' → ' + Math.round(yb[d.day]) + ' yd from Week ' + (p + 1) + ' (' + pbcPctText(ya[d.day], yb[d.day]) + ', your cap is +10%)');
+        add('yellow', wi, di, 'high-speed distance ' + Math.round(ya[d.day]) + ' → ' + Math.round(yb[d.day]) + ' yd from Week ' + (p + 1) + ' (' + pbcPctText(ya[d.day], yb[d.day]) + ', your cap is +10%)', F('hsd', wi, di, 0, 0, Math.floor(ya[d.day] * (1 + MR_RULES.speedHsdCap))), 'Cut to ' + Math.floor(ya[d.day] * (1 + MR_RULES.speedHsdCap)) + ' yd');
       var long = [], longMin = 0;
       (d.blocks || []).forEach(function (bk, bi) {
         if (!pbcIsLiftBlock(bk)) return;
@@ -288,12 +288,14 @@ function pbcIssues(st) {
   }); });
   // Notes vs rows, progressions, unclear rows (js/pb-align.js)
   if (typeof paIssues === 'function') { try { out = out.concat(paIssues(st)); } catch (e) { __errLog.caught(e, 'alignment check'); } }
+  // "Ignore" — on purpose in this program
+  if (typeof chkIgnored === 'function') out = out.filter(function (i) { return !chkIgnored(st, i.di, i.msg); });
   return out;
 }
 function pbcTag(st, i) { var d = st.weekData[i.wi].days[i.di] || {}; return i.whole ? 'Whole program' : i.weekOnly ? 'Week ' + (i.wi + 1) : 'W' + (i.wi + 1) + ' · ' + (d.day || '') + ' ' + (d.label || ''); }
 // For the ✓ Program Check window (js/program-check.js)
 function pbcCheckItems(st) {
-  return pbcIssues(st).map(function (i) { return { lvl: i.lvl === 'red' ? 'red' : 'yellow', where: { wi: i.wi, di: i.di }, tag: pbcTag(st, i), msg: i.msg, fix: i.fix, fixLabel: i.fixLabel }; });
+  return pbcIssues(st).map(function (i) { var r = (i.rows || []).filter(function (x) { return x.wi === i.wi; })[0]; return { lvl: i.lvl === 'red' ? 'red' : 'yellow', where: { wi: i.wi, di: i.di, bi: r ? r.bi : null, ei: r ? r.ei : null }, tag: pbcTag(st, i), msg: i.msg, fix: i.fix, fixLabel: i.fixLabel, act: i.act }; });
 }
 function pbcSwapRows(st) {
   var to = {}, rows = []; ((st.arApplied || {}).swaps || []).forEach(function (s) { to[s[1]] = 1; });
@@ -311,9 +313,36 @@ function pbcFix(st, f) {
     (d.blocks || []).forEach(function (b) { if (pbcIsLiftBlock(b)) (b.exercises || []).forEach(function (e) { if (e && pbParseRestSeconds(e.rest) > PBC_REST_MAX && !/[AB]/.test(pbcPairL(e)) && !pbcIsMain(e)) e.rest = '1:00'; }); });
     return true;
   }
+  if (f.op === 'trim') return pbcTrim(d, f.v);
+  if (f.op === 'hsd') return pbcHsd(st.weekData[f.wi], d, f.v);
   var e = d.blocks[f.bi] && d.blocks[f.bi].exercises[f.ei]; if (!e || !e.setLoads) return false;
   var n = e.setLoads.length; e.sets = String(n);
   if (String(e.reps).indexOf(',') > 0) e.reps = String(e.reps).split(',').slice(0, n).map(function (x) { return x.trim(); }).join(',');
+  return true;
+}
+
+// Take a set off supporting lifts (C, D, E… — never the main pairs), last rows first, until the day is at the cap
+function pbcTrim(d, cap) {
+  var rows = []; (d.blocks || []).forEach(function (b) { if (pbcIsLiftBlock(b)) (b.exercises || []).forEach(function (e) { if (e && e.name && e.type !== 'speed' && !/[AB]/.test(pbcPairL(e)) && !pbcIsMain(e)) rows.push(e); }); });
+  var guard = 0, changed = false;
+  while (pbcDayStats(d).sets > cap && guard++ < 60) {
+    var r = rows.slice().reverse().filter(function (e) { return pbcSets(e) > 1; }).sort(function (a, b) { return pbcSets(b) - pbcSets(a); })[0]; if (!r) break;
+    r.sets = String(pbcSets(r) - 1); if (typeof pbwFitSets === 'function') pbwFitSets(r); changed = true;
+  }
+  return changed;
+}
+// Bring the day's high-speed yards (acceleration, max velocity, curves) down to the cap: take reps off the biggest
+// row first (so runs and their notes stay as written); shorten distances only if reps can't get there
+function pbcHsd(w, d, cap) {
+  var cur = function () { return (mrWeekSpeed({ days: [d] }).hsd[d.day]) || 0; }; if (!(cur() > cap)) return false;
+  var rows = []; (d.blocks || []).forEach(function (b) { (b.exercises || []).forEach(function (e) { var k = e && e.type === 'speed' && mrSpeedKind(e); if (k === 'accel' || k === 'maxv' || k === 'curve') rows.push(e); }); });
+  var guard = 0;
+  while (cur() > cap && guard++ < 40) {
+    var r = rows.filter(function (e) { return (parseInt(e.sets, 10) || 1) * (parseInt(e.reps, 10) || 1) > 1; }).sort(function (a, b) { return mrRowYd(b) - mrRowYd(a); })[0]; if (!r) break;
+    if ((parseInt(r.reps, 10) || 1) > 1) r.reps = String(parseInt(r.reps, 10) - 1); else r.sets = String((parseInt(r.sets, 10) || 1) - 1);
+  }
+  guard = 0;
+  while (cur() > cap && guard++ < 60) { var big = rows.filter(function (e) { return !e.totalDist && !/float/i.test(e.name); }).sort(function (a, b) { return mrYd(b.distance) - mrYd(a.distance); })[0]; if (!big || mrYd(big.distance) <= 5) break; big.distance = (mrYd(big.distance) - 1) + 'yd'; }
   return true;
 }
 
@@ -321,7 +350,7 @@ function pbcFix(st, f) {
 Hooks.transform('pb:checkRules', function (out, state) {
   return out.concat(pbcIssues(state).map(function (i) {
     var d = state.weekData[i.wi].days[i.di] || {};
-    return { wi: i.wi, di: i.di, level: i.lvl === 'info' ? 'info' : 'warn', msg: (i.whole || i.weekOnly ? '' : 'W' + (state.weekData[i.wi].week || i.wi + 1) + ' ' + d.day + ': ') + i.msg };
+    return { wi: i.wi, di: i.di, iss: i, level: i.lvl === 'info' ? 'info' : 'warn', msg: (i.whole || i.weekOnly ? '' : 'W' + (state.weekData[i.wi].week || i.wi + 1) + ' ' + d.day + ': ') + i.msg };
   }));
 }, 'builder checks');
 Hooks.on('pb:dayGrid', function () { pbcRenderTotals(); pbcDecorateCards(); }, 'week totals + dates');

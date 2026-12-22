@@ -938,11 +938,11 @@ function mtMethodWarnings(ex) {
     var rng = String(ex.reps || '').match(/(\d+)\s*[–-]\s*(\d+)\s*s\b/i); if (rng) mx = Math.max(mx, +rng[2]);
     if (mx > 40) w.push('Isometric set is ' + mx + ' s — keep time under tension under 40 s for athletes (KILO)');
   }
-  var pct = mtPct(ex.load), ecc = parseInt(String(ex.tempo || '').split(/[-\/]/)[0]);
-  if (pct != null && pct > 85 && ecc >= 5 && !supra) w.push('Slow eccentric above 85% — Triphasic caps slow eccentrics at 85%');
-  // Triphasic HS quality reps per set at ≥ 80%
+  // (Tempo is only checked when it changes across the weeks — the Alignment check does that.)
+  var pct = mtPct(ex.load);
+  // Triphasic HS quality reps per set at ≥ 80% (the Alignment check says this once when it's loaded)
   var reps = parseInt(ex.reps);
-  if (pct != null && reps && !/\+|,|\//.test(String(ex.reps))) {
+  if (typeof paIssues !== 'function' && pct != null && reps && !/\+|,|\//.test(String(ex.reps))) {
     var q = pct >= 87.5 ? 1 : pct >= 80 ? 2 : pct >= 77.5 ? 3 : null;
     if (q && reps > q + 2 && !/cluster/i.test(ex.notes || '')) w.push(reps + ' reps at ' + pct + '% — quality reps per set are ' + (q === 1 ? '1' : q === 2 ? '1–2' : '1–3') + ' (Triphasic HS rep-scheme table)');
   }

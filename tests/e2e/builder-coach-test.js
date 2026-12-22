@@ -51,6 +51,8 @@ function block() {
   has(/yellow W3 Belt Squat keeps Week 2/, 'deload keeps the main lift volume'); has(/red W1 5:00 rest on 2 accessory lifts = 35 min/, 'long accessory rest'); has(/red W2 23 lift sets, up from 19/, 'day set jump'); has(/high-speed distance 120 → 150 yd.*\+25%/, '10% sprint rule');
   const oldIss = iss.filter(x => !/[❓📝📈]/.test(x));
   ok(!oldIss.some(x => /W4 .*deload/.test(x)) && !oldIss.some(x => /Depth Jump/.test(x)), 'contrast rest and full weeks are not flagged', oldIss);
+  const auto = await p.evaluate(() => { const st = JSON.parse(JSON.stringify(PB_STATE)); const L = pbcIssues(st); const h = L.find(i => /high-speed distance 120/.test(i.msg)), t = L.find(i => /23 lift sets/.test(i.msg)); pbcFix(st, h.fix); pbcFix(st, t.fix); return { hsd: mrWeekSpeed(st.weekData[1]).hsd.Mon, sets: pbcDayStats(st.weekData[1].days[4]).sets, main: st.weekData[1].days[0].blocks[1].exercises[0].sets }; });
+  ok(auto.hsd <= 132 && auto.hsd >= 100 && auto.sets <= 22 && auto.main === '4', 'one-click fixes: sprint yards to +10%, sets to +20% (main lifts untouched)', auto);
   ok(await p.evaluate(() => { const t = document.getElementById('pb-checks').innerText; return /program check/.test(t) && !/passed/.test(t); }), 'sidebar no longer says passed');
   await p.evaluate(() => pcOpen(false)); await wait(200); await L.shot(p, 'builder-coach', '02-check');
   const fixed = await p.evaluate(() => { pcFixAll(0); pcClose(); const W = PB_STATE.weekData; return { squat: W[0].days[0].blocks[1].exercises[0].name, dl: W[2].days[0].blocks[1].exercises[2], rest: W[0].days[4].blocks[0].exercises.slice(-2).map(e => e.rest), left: pbcIssues(PB_STATE).map(i => i.msg) }; });
@@ -62,8 +64,8 @@ function block() {
   ok(await p.evaluate(() => pbcIssues(PB_STATE).some(i => i.lvl === 'info' && /lands on Christmas/.test(i.msg) && i.wi === 0 && i.di === 4) && pbcIssues(PB_STATE).some(i => /New Year's Day/.test(i.msg) && i.wi === 1)), 'holiday notes');
   await L.shot(p, 'builder-coach', '03-dates');
   // ── 7 type-in boxes
-  await p.evaluate(() => pbOpenDay(0, 0)); await wait(100);
-  await p.click('[data-pbf="1-3-tempo"]'); ok(await p.evaluate(() => document.querySelectorAll('#pbw-pop [data-v]').length > 8), 'list opens on click');
+  await p.evaluate(() => pbOpenDay(0, 0)); await wait(400);
+  await p.click('[data-pbf="1-3-tempo"]'); await wait(100); ok(await p.evaluate(() => document.querySelectorAll('#pbw-pop [data-v]').length > 8), 'list opens on click');
   await p.keyboard.type('20x0'); await p.keyboard.press('Tab'); await wait(150);
   ok(await p.evaluate(() => document.activeElement.getAttribute('data-pbf')) === '1-3-rest', 'Tab moves to the next box after the redraw', await p.evaluate(() => document.activeElement.outerHTML.slice(0, 200)));
   await p.keyboard.type('90'); await p.keyboard.press('Tab'); await wait(150);

@@ -885,6 +885,7 @@ function pbRenderChecks() {
     }).join('') + '</div></details>';
 }
 function pbDayChecksHTML(wi, di) {
+  if (typeof paDayChecksHTML === 'function') return paDayChecksHTML(wi, di);   // with fix / edit / ignore (js/pb-align.js)
   var list = pbCheckRules(PB_STATE).filter(function (x) { return x.wi === wi && x.di === di; });
   if (!list.length) return '';
   return '<div style="margin-bottom:10px;padding:8px 10px;border-radius:6px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.25);">'
