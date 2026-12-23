@@ -35,13 +35,16 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8911);
 
   const rea = await p.evaluate(() => {
     const st = mrBuild({ athlete: T.pit, phase: 'realization', weeks: 4, days: 3, pitcher: true });
-    return { start: mrSpeedStart(T.pit).themes, Mon: T.grid(st, 'Mon'), Wed: T.grid(st, 'Wed'), Thu: T.grid(st, 'Thu'), Fri: T.grid(st, 'Fri'), ck: mrCheck(st), iss: pbcIssues(st).filter(i => /speed|sprint|yd/i.test(i.msg)).map(i => i.lvl + ' ' + i.msg), names: T.ex(st, 0, 'Mon').map(e => e.name), kinds: T.ex(st, 0, 'Mon').filter(e => mrSpeedKind(e) === 'accel').map(e => e.name) };
+    return { start: mrSpeedStart(T.pit).themes, Mon: T.grid(st, 'Mon'), Wed: T.grid(st, 'Wed'), Sat: T.grid(st, 'Sat'), Fri: T.grid(st, 'Fri'), ck: mrCheck(st), iss: pbcIssues(st).filter(i => /speed|sprint|yd/i.test(i.msg)).map(i => i.lvl + ' ' + i.msg), names: T.ex(st, 0, 'Mon').map(e => e.name), kinds: T.ex(st, 0, 'Mon').filter(e => mrSpeedKind(e) === 'accel').map(e => e.name) };
   });
   if (process.env.SHOW) console.log(JSON.stringify(rea, null, 1));
   ok('accel day: A drills → B bounds → C–E sprints', rea.names.length === 7 && /^A Dribbles/.test(rea.Mon[0]) && /^C 2pt Start/.test(rea.Mon[4]) && !/Pogo/.test(rea.names.join()), rea.Mon);
   ok('the free sprint is a start, never the 1080', rea.kinds.join() === '2pt Start (LSV)', rea.kinds);
   ok('pitcher day 3 = accel + decel + snake sprint', /Ground Start/.test(rea.Fri[0]) && /Prowler Push/.test(rea.Fri[1]) && rea.Fri.some(x => /Sprint \(__yd\) Decel/.test(x)) && rea.Fri.some(x => /Snake/.test(x)), rea.Fri);
-  ok('ESD day Thursday', /Tempo Runs/.test(rea.Thu[0]), rea.Thu);
+  const off = await p.evaluate(() => { const f = (days, phase) => mrBuild({ athlete: T.pit, phase, weeks: 5, days, pitcher: days === 3 }).weekData.map(w => w.days.filter(d => d.type !== 'lift').map(d => d.day + ' ' + d.label + ' [' + d.blocks.map(b => b.blockType + ' ' + b.exercises.map(e => e.name).join('+')).join(' / ') + ']')); return { d3: f(3, 'realization'), d4: f(4, 'intensification') }; });
+  if (process.env.SHOW) console.log(JSON.stringify([off.d3[0], off.d4[0]], null, 1));
+  ok('3-day: Tue bike + mobility, Thu PAILs / RAILs, Sat tempos + mobility, every week', off.d3.every(w => w.length === 4 && /^Tue .*speed Assault Bike \/ mobility Hip/.test(w[0]) && /^Thu PAILs.*Hip ER\/IR Phase 3\+PAILs/.test(w[1]) && /^Sat .*speed Tempo Runs \/ mobility/.test(w[2]) && /^Sun OFF/.test(w[3])), off.d3);
+  ok('4-day: Wed mobility, Sat tempos + mobility, every week', off.d4.every(w => w.length === 3 && /^Wed Mobility \[mobility/.test(w[0]) && /Phase 2/.test(w[0]) && /^Sat .*speed Tempo Runs \/ mobility/.test(w[1])), off.d4);
   ok('passes his speed rules', !rea.ck.length, rea.ck);
 
   // Every phase × layout × start: rules hold, letters in order, whole reps, nothing missing from the library
@@ -69,15 +72,15 @@ const root = process.argv[2] || L.ROOT, port = +(process.argv[3] || 8911);
   const redo = await p.evaluate(async () => {
     mrBuildIntoBuilder({ athlete: T.pit, phase: 'realization', weeks: 4, days: 3, pitcher: true });
     const day = PB_STATE.weekData[0].days[0]; day.blocks[0].exercises = [{ type: 'speed', name: '1080 Sprint', cat: 'Acceleration', pair: 'C', sets: '1', reps: '7', distance: '25yd', pct: '90%' }];
-    day.blocks[1].exercises[0].name = 'MY LIFT EDIT'; Object.assign(PB_STATE.weekData[0].days[3], { type: 'off', label: 'OFF', blocks: [] });
+    day.blocks[1].exercises[0].name = 'MY LIFT EDIT'; [1, 3, 5].forEach(i => Object.assign(PB_STATE.weekData[0].days[i], { type: 'off', label: 'OFF', blocks: [] }));
     pbRenderDayGrid(); await new Promise(r => setTimeout(r, 700));
     MR.tab = 'speed'; mrOpenRules('speed'); await new Promise(r => setTimeout(r, 300));
     const cards = document.querySelectorAll('.ssn-card').length, btn = !!document.getElementById('ssn-redo'); document.getElementById('ssn-redo').click();
     const d2 = PB_STATE.weekData[0].days[0];
-    const out = { cards, btn, n: d2.blocks[0].exercises.length, lift: d2.blocks[1].exercises[0].name, esd: PB_STATE.weekData[0].days[3].type };
+    const out = { cards, btn, n: d2.blocks[0].exercises.length, lift: d2.blocks[1].exercises[0].name, esd: [1, 3, 5].map(i => PB_STATE.weekData[0].days[i].type).join() };
     await new Promise(r => setTimeout(r, 700)); pbUndo(); out.undo = PB_STATE.weekData[0].days[0].blocks[0].exercises.length; pbRedo(); return out;
   });
-  ok('speed tab + redo speed only, lifts kept, undo works', redo.cards >= 5 && redo.btn && redo.n === 7 && redo.lift === 'MY LIFT EDIT' && redo.esd === 'esd' && redo.undo === 1, redo);
+  ok('speed tab + redo speed only, lifts kept, undo works', redo.cards >= 5 && redo.btn && redo.n === 7 && redo.lift === 'MY LIFT EDIT' && redo.esd === 'esd,recovery,esd' && redo.undo === 1, redo);
 
   // Save his own session from the open program, use it, reset it
   const own = await p.evaluate(() => {

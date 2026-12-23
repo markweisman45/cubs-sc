@@ -3,7 +3,7 @@
 //   Taken row by row from the programs he built and sent (Oct–Dec 2026: Accumulation 1 and
 //   Intensification, position player and pitcher) and his Realization template / Spring Ramp:
 //   A warm-up drills for that day's theme → B bounds / hops → C–E the main sprints, short to
-//   resisted, plus an ESD day. MR_RULES still decides HOW MUCH: the yards come from ctx.plans
+//   resisted, plus his mobility / bike / tempo days between lifts. MR_RULES still decides HOW MUCH: the yards come from ctx.plans
 //   (+10% cap, start from his last program, week-3 deload, PRs every other week). This file
 //   only decides WHICH rows carry them.
 //   • Fixed row  [names, pair, sets by week, reps, distance, %, rest, cue]
@@ -115,11 +115,13 @@ var SSN_SEED = {
 SSN_SEED.accumulation.agilitycurve = SSN_SEED.accumulation.agility.concat([SSN_SNAKE]);
 SSN_SEED.intensification.agilitycurve = SSN_SEED.intensification.agility.concat([
   [['Resisted Curve Sprint', 'Curve Sprint'], 'F', [2, 2, 1, 2, 2], '1ea', '15yd', '85%', '2:00', 'Drive through the arc, stay low and powerful']]);
-// ESD day: every off-season week he builds has one. [tempo sets, reps by week, yd, %], bike sets by week
+// Days between lifts (Mark, Dec 23). 4-day: Wed mobility · Sat tempos + mobility.
+// 3-day: Tue assault bike + mobility · Thu PAILs / RAILs · Sat tempos + mobility.
+// t = tempo [sets, reps] by week (tp = pitchers); bike sets by week × 8. PAILs / RAILs video phase follows the training phase.
 var SSN_ESD = {
-  accumulation: { t: [[2, 6], [2, 7], [1, 6], [3, 5], [3, 5]], tp: [[1, 10], [1, 12], [1, 8], [2, 7], [2, 7]], d: 50, pct: '65%', bike: [2, 2, 1, 2, 2], reps: 8, dist: '20s', rest: '3:00', note: '20 s on / 10 s off, 3 min between sets' },
-  intensification: { t: [[1, 10], [1, 12], [1, 6], [1, 12], [1, 12]], d: 50, pct: '65%', bike: [2, 2, 1, 2, 2], reps: 1, dist: '1 mile', rest: '5:00', note: '1 mile in 2:20, rest 5 min, repeat' },
-  realization: { t: [[2, 6], [2, 6], [1, 6], [2, 6], [2, 6]], d: 50, pct: '60%' }
+  accumulation: { t: [[2, 6], [2, 7], [1, 6], [3, 5], [3, 5]], tp: [[1, 10], [1, 12], [1, 8], [2, 7], [2, 7]], pct: '65%', bike: [1, 2, 1, 2, 2], on: '20s', note: '20 s on / 10 s off, 3 min between sets', pr: 1 },
+  intensification: { t: [[1, 10], [1, 12], [1, 6], [1, 12], [1, 12]], pct: '65%', bike: [2, 2, 1, 2, 2], on: '10s', note: '10 s on / 20 s off, 3 min between sets', pr: 2 },
+  realization: { t: [[2, 6], [2, 6], [1, 6], [2, 6], [2, 6]], pct: '60%', bike: [1, 1, 1, 1, 1], on: '10s', note: '10 s on / 20 s off', pr: 3 }
 };
 SSN_ESD.french = SSN_ESD.realization;
 var SSN_LABEL = { accel: 'Acceleration', maxv: 'Max velocity', agility: 'COD & agility', accelcurve: 'Acceleration 2 / Curvilinear', agilitycurve: 'COD & agility + Curvilinear', acceldecel: 'Acceleration + Decel' };
@@ -242,10 +244,22 @@ function ssnBlock(theme, phase, wi, nWeeks, ctx) {
   });
   return { blockType: 'speed', label: '⚡ ' + SSN_LABEL[theme], exercises: ex };
 }
-function ssnEsdDay(phase, wi, pitcher) {
-  var E = SSN_ESD[phase], t = (pitcher && E.tp ? E.tp : E.t)[wi], ex = [mrSpd({ name: ssnName(['Tempo Runs']) }, 'A', t[0], t[1], E.d, E.pct, '1:00', 'Aerobic base: upright, relaxed arms, never a sprint')];
-  if (E.bike) { var b = mrSpd({ name: ssnName(['Assault Bike']) }, 'B', E.bike[wi], E.reps, '', '', E.rest, E.note); b.distance = E.dist; ex.push(b); }
-  return { type: 'esd', label: 'ESD Day', blocks: [{ blockType: 'speed', label: 'ESD / Conditioning', exercises: ex }] };
+function ssnMob(L) { return { blockType: 'mobility', label: 'Mobility', exercises: L.map(function (x) { return mrLift({ name: x[0], cat: 'Mobility' }, x[1], x[2], x[3], 'BW', '', x[4] || ':20', x[5] || ''); }) }; }
+function ssnPails(k, pair, n) { return [k === 'hip' ? 'PAILs / RAILs Hip ER/IR Phase ' + n : n === 2 ? 'PAILs / RAILs Ankle, ADD, UB Phase 2' : 'PAILs / RAILs Ankle, ADD/ABD Phase ' + n, pair, 1, '1', ':30', 'Follow the full video']; }
+// { Tue: day, … } for one week
+function ssnOffDays(days, phase, wi, pitcher) {
+  var E = SSN_ESD[phase], t = (pitcher && E.tp ? E.tp : E.t)[wi];
+  var tempo = { blockType: 'speed', label: 'Tempo runs', exercises: [mrSpd({ name: ssnName(['Tempo Runs']) }, 'A', t[0], t[1], 50, E.pct, '1:00', 'Upright, relaxed arms, never a sprint')] };
+  var m9090 = ['Hip 90/90 Series', 'A', 2, '5ea'], wgs = ['World\'s Greatest Stretch', 'A', 2, '5ea'], ham = ['Supine Hamstring P/R', 'B', 2, '3ea', ':20', 'Contract-relax'], dors = ['HK Dorsiflexion P/R', 'B', 2, '3ea', ':20', 'Drive the knee past the toes with control'],
+    ts = ['T-Spine Wall Walks', 'B', 2, '8'], jeff = ['Jefferson Curls', 'B', 2, '5', ':30', 'Light. Curl down one vertebra at a time'], hipC = ['Quadruped Hip CARs', 'A', 2, '3ea', ':20', 'Biggest circle you own'], shC = ['Shoulder CARs', 'A', 2, '3ea', ':20', 'Ribs down, no low-back movement'];
+  if (days === 4) return {
+    Wed: { type: 'recovery', label: 'Mobility', blocks: [ssnMob([m9090, wgs, ts, jeff, ssnPails('hip', 'C', E.pr)])] },
+    Sat: { type: 'esd', label: 'Tempo runs + Mobility', blocks: [tempo, ssnMob([hipC, shC, ham, dors, ssnPails('ankle', 'C', E.pr)])] } };
+  var bike = mrSpd({ name: ssnName(['Assault Bike']) }, 'A', E.bike[wi], 8, '', '', '3:00', E.note); bike.distance = E.on;
+  return {
+    Tue: { type: 'esd', label: 'Assault bike + Mobility', blocks: [{ blockType: 'speed', label: 'Assault bike', exercises: [bike] }, ssnMob([m9090, wgs, ts, jeff])] },
+    Thu: { type: 'recovery', label: 'PAILs / RAILs', blocks: [Object.assign(ssnMob([ssnPails('hip', 'A', E.pr), ssnPails('ankle', 'B', E.pr)]), { label: 'PAILs / RAILs' })] },
+    Sat: { type: 'esd', label: 'Tempo runs + Mobility', blocks: [tempo, ssnMob([hipC, shC, ham, dors])] } };
 }
 
 // ── Speed only: redo the open program's speed from these rules, lifts untouched ──
@@ -262,7 +276,7 @@ function ssnRedo() {
       if (at >= 0) d.blocks[at] = nb; else d.blocks.unshift(nb);
       n++;
     });
-    F.days.forEach(function (d) { if (d.type !== 'esd') return; var o = w.days.find(function (x) { return x.day === d.day; }); if (o && o.type === 'off' && !(o.blocks || []).length) Object.assign(o, d); });
+    F.days.forEach(function (d) { if (d.type === 'lift' || d.type === 'off') return; var o = w.days.find(function (x) { return x.day === d.day; }); if (o && o.type === 'off' && !(o.blocks || []).length) Object.assign(o, d); });
   });
   R.speedStart = fresh.mrRules.speedStart;
   if (typeof pbRenderWeekTabs === 'function') pbRenderWeekTabs();
@@ -303,7 +317,7 @@ function ssnTab() {
   var td = 'padding:3px 8px;font-size:12px;color:var(--text2);white-space:nowrap;';
   var redo = typeof PB_STATE !== 'undefined' && PB_STATE && PB_STATE.mrRules && +PB_STATE.mrRules.days !== 6 && (PB_STATE.weekData || []).length;
   return '<div style="font-size:12px;color:var(--text2);line-height:1.5;margin-bottom:10px;">Every generated speed day uses these rows, taken from your own programs and templates. Yards below are the standard off-season chain; each athlete\'s own come from his last program, never more than +10% a session.</div>'
-    + (redo ? '<div style="margin-bottom:12px;"><button id="ssn-redo" onclick="ssnRedo()" class="ap-btn-key" style="padding:8px 14px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">Redo speed in the open program</button> <span style="font-size:12px;color:var(--text2);">Lifts stay as they are. Undo works.</span></div>' : '')
+    + (redo ? '<div style="margin-bottom:12px;"><button id="ssn-redo" onclick="ssnRedo()" class="ap-btn-key" style="padding:8px 14px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">Redo speed in the open program</button> <span style="font-size:12px;color:var(--text2);">Lifts stay as they are; empty days get your bike, tempo and mobility work. Undo works.</span></div>' : '')
     + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' + MR_RULES.order.map(function (p) { return chip('phase', p, MR_RULES.phases[p].label); }).join('') + '<span style="width:10px;"></span>' + chip('pitcher', false, 'Position player') + chip('pitcher', true, 'Pitcher') + '</div>'
     + themes.map(function (t) {
       var own = ssnSaved(SSN.phase, t, SSN.pitcher), W = [0, 1, 2, 3].map(function (w) { return ssnBlock(t, SSN.phase, w, 4, ctx).exercises; }), names = [];
