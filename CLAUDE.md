@@ -77,6 +77,12 @@ ship them, and tell him in plain language what changed.
   recent sent program as of today (Mark: assume they follow it); not on it → a level Mark picks
   (`cubs_sc_speed_start_v1`). The generator and the 🌵 Spring Ramp (`mrRampFit`, a `mt:template`
   transform) build from there at ≤ +10% a session; the ramp reports how many weeks short of full volume.
+- ⚡ Speed sessions (`js/speed-sessions.js`, `ssn…`; My Rules → Speed sessions): the ROWS of every generated speed day, by phase × theme ×
+  position / pitcher, taken from the programs Mark built (Oct–Dec 2026) and his Realization template: A drills → B bounds / hops → C–E main
+  sprints + resisted, plus an ESD day (Sat; 3-day: Thu). `MR_RULES` / `mrSpeedPlanFrom` still set the yards; `ssnFit` splits them over the
+  main rows in 5-yd steps. His pool stars don't pick speed rows (✕ does hide them). 3-day pitchers: day 3 = accel + decel + snake sprint.
+  `ssnRedo()` replaces only the speed in the open program; `cubs_sc_speed_sessions_v1` = sessions he saved over the seed. The 6-day
+  Realization keeps its own speed. Tests: `tests/e2e/speed-sessions-test.js`.
 - Annual Plan (`js/annual-speed.js`): a block can be "from my rules" (`b.mrPhase`, `b.mrDays`; set in the block
   modal via `annual:blockModal` / `annual:blockSave`) — 🚀 Start Program builds it with `mrBuild`. ⚡ Speed rows:
   high-speed yd / PR weeks per week from the live or linked program, else the block template, else projected from

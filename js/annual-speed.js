@@ -96,7 +96,8 @@ function aspSpeedModel(M) {
         plans[key] = { P: P, n: n, pr: mrPrWeeks(n, false), days: six ? 6 : w.b.mrDays === 3 ? 3 : 4 };
       }
       var pl = plans[key], i = (w.wkInBlock - 1) % pl.n, v = function (t) { var x = pl.P[t][i]; return x.yd != null ? x.yd : x.r * x.d; };
-      var hsd = (pl.days === 4 ? 2 : 1) * v('accel') + v('maxv') + v('curve');
+      // 4-day intensification: his second accel day is resisted curves + decels, so no free-sprint yards there
+      var noFri = w.b.mrPhase === 'intensification' && pl.days !== 6, hsd = (pl.days === 4 && !noFri ? 2 : 1) * v('accel') + v('maxv') + (noFri ? 0 : v('curve'));
       e = { hsd: Math.round(hsd), days: null, pr: pl.pr[i], dl: i === 2, total: Math.round(hsd + v('agility')), src: 'rules' };
       if (i !== 2) { cur = {}; ['accel', 'maxv', 'agility', 'curve'].forEach(function (t) { cur[t] = pl.days === 6 && t === 'maxv' ? [Math.max(1, Math.round(v(t) / 30)), 30] : pl.days === 6 && t === 'agility' ? [Math.max(1, Math.round(v(t) / 20)), 20] : [pl.P[t][i].r, pl.P[t][i].d]; }); }
     }
@@ -105,7 +106,7 @@ function aspSpeedModel(M) {
       if (prev && !e.dl) {
         var over = [];
         if (e.days && prev.days) Object.keys(e.days).forEach(function (d) { if (prev.days[d] > 0 && e.days[d] > prev.days[d] * 1.1 + 0.5) over.push(d + ' ' + Math.round(prev.days[d]) + '→' + Math.round(e.days[d]) + ' yd'); });
-        else if (prev.hsd > 0 && e.hsd > prev.hsd * 1.1 + 0.5) over.push(Math.round(prev.hsd) + '→' + e.hsd + ' yd a week');
+        else if (e.src !== 'rules' && prev.hsd > 0 && e.hsd > prev.hsd * 1.1 + 0.5) over.push(Math.round(prev.hsd) + '→' + e.hsd + ' yd a week');
         if (over.length) e.flag = 'High-speed distance up more than 10%: ' + over.join(', ');
       }
       if (e.pr && prevWeek && prevWeek.pr && !e.dl && !prevWeek.dl) e.flag = (e.flag ? e.flag + ' · ' : '') + 'Speed PRs in back-to-back weeks';

@@ -41,7 +41,8 @@ var MR_RULES = {
   // Speed theme for each lift of the week (always before the lift)
   speed4: ['accel', 'maxv', 'agility', 'accelcurve'],
   speed3: ['accel', 'maxv', 'agilitycurve'],   // same order as his 3-day templates
-  themeLabel: { accel: 'Acceleration', maxv: 'Max velocity', agility: 'Agility / Deceleration', accelcurve: 'Acceleration / Curvilinear', maxvcurve: 'Max velocity / Curvilinear', agilitycurve: 'Agility / Decel + Curvilinear' },
+  speed3p: ['accel', 'maxv', 'acceldecel'],    // pitchers: day 3 is accel + decel + snake sprint, as in his pitcher programs
+  themeLabel: { accel: 'Acceleration', maxv: 'Max velocity', agility: 'Agility / Deceleration', accelcurve: 'Acceleration / Curvilinear', maxvcurve: 'Max velocity / Curvilinear', agilitycurve: 'Agility / Decel + Curvilinear', acceldecel: 'Acceleration + Decel' },
   speedHsdCap: 0.10,          // session to session
   speedWeekBuild: [0.10, 0.20],
   prPct: 95, eventMax: 90
@@ -84,7 +85,8 @@ function mrSpeedKind(ex) {
   var n = String(ex.name || ''), c = String(ex.cat || '');
   if (/Prowler|1080|Sled|Hill Sprint|Vest|Wearable|Resisted/i.test(n)) return 'resisted';
   if (/Tempo|MAS|LiS|MiS|HiS|Bike|Erg|Rope|RSA|Zone/i.test(n) || c === 'ESD') return 'tempo';
-  if (/Curve|Curved/i.test(n)) return 'curve';
+  if (/^(Lateral Shuffle|Carioca)\b|\bBound(s|ing)?\b/i.test(n)) return 'drill';   // warm-up / bounds, as in his own pool
+  if (/Curve|Curved|Snake Sprint/i.test(n)) return 'curve';
   if (/Decel|Cut|Agility|Shuffle|Carioca|Vector|5-10-5/i.test(n) || /COD|Decel/.test(c)) return 'agility';
   if (/Fly|Wicket|Upright|Float|Segment|Dribble-Bleed/i.test(n) || c === 'Max Velocity Running' && !/Bound/i.test(n)) return 'maxv';
   if (/Start|Sprint|Accel|Chaser/i.test(n) || c === 'Acceleration') return 'accel';
@@ -123,6 +125,9 @@ var MR_NEW_EX = [
   ['Deadlift Variations', 'Overcoming Iso Pull (pins)', '', 'Bar under pins just below the knee, pull 3–6 s at max intent — mimic the deadlift that follows'],
   ['UB Horizontal Push', 'Overcoming Iso Bench (pins)', '', 'Bar 2–3 in off the chest under pins, press 3–6 s at max intent'],
   ['UB Horizontal Pull', 'Overcoming Iso Row (strap)', '', 'Strap or pins fixed at mid-range, row 3–6 s at max intent'],
+  ['Max Velocity Running', 'Build Ups', '', 'Build the first third, then fly'],
+  ['Acceleration', 'Band Assisted Sprint', '', 'Band pulls him forward — drive the ground back, not down'],
+  ['Curvilinear', 'Snake Sprint', '', 'Weave through the cones at speed — drive through each cut'],
   ['LB Plyos', 'Band-Assisted Squat Jump', '', 'Bands overhead pull you up — accelerated (overspeed) plyo for French contrast']
 ];
 // Pitchers: barbell pressing / overhead / catches swapped (same list as the phase templates)
@@ -294,7 +299,8 @@ function mrSpeedFromWeek(w) {
     var by = {};
     (d.blocks || []).forEach(function (b) { (b.exercises || []).forEach(function (e) {
       if (!e || e.type !== 'speed') return;
-      var k = mrSpeedKind(e); if (!/^(accel|maxv|agility|curve)$/.test(k)) return;
+      var k = mrSpeedKind(e); if (/Resisted Curve/i.test(e.name)) k = 'curve';   // his intensification curve work carries into the next phase
+      if (!/^(accel|maxv|agility|curve)$/.test(k)) return;
       var yd = mrRowYd(e), dist = mrYd(e.distance); if (!yd || !dist) return;
       if (e.totalDist) dist = Math.min(dist, 30);   // distance is the whole run (Sprint-Fly-Float-Fly), not a fly zone
       var o = (by[k] = by[k] || { yd: 0, d: 0 }); o.yd += yd; if (dist > o.d) o.d = dist;
@@ -346,49 +352,7 @@ function mrPrWeeks(n, eventAfter) {
   if (eventAfter) pr[n - 1] = false;        // week before the event: no PR, nothing ≥ 95%
   return pr;
 }
-function mrSpeedBlock(theme, phase, wi, nWeeks, pool, ctx) {
-  var used = {}, rows = [], plan = ctx.plans, pr = ctx.pr[wi], dl = wi === 2, last = wi === nWeeks - 1;
-  var cap90 = ctx.eventAfter && last;
-  var pctFor = function (kind) {
-    if (dl) return '85%';
-    if (kind === 'agility') return '90%';
-    return pr ? '95–100%' : (cap90 ? '≤ 90%' : '90%');
-  };
-  var goal = ctx.goal, best = ctx.best;
-  var goalNote = function (kind) {
-    if (dl) return 'Deload — smooth, no timing pressure';
-    if (kind === 'agility') return 'Cuts at 90% — sharp and under control; speed PRs are for straight sprints';
-    if (pr) return 'PR week — all-out' + (goal ? ' · goal ' + goal + ' mph' : '') + (best ? ' (best ' + best.toFixed(1) + ' mph)' : '');
-    if (cap90) return 'Week before the event — no PR attempts, stay ≤ 90%' + (best ? ' (~' + (best * 0.9).toFixed(1) + ' mph)' : '');
-    return 'Sub-max week — 90%' + (best ? ' (~' + (best * 0.9).toFixed(1) + ' mph)' : '') + '; PRs every other week';
-  };
-  // warm-up drills (his: dribbles, A-skips)
-  var d1 = mrPick(pool, 'drill', used), d2 = mrPick(pool, 'drill', used);
-  rows.push(mrSpd(d1, 'A', 2, 2, 10, '75%', ':30'), mrSpd(d2, 'A', 2, 2, 10, '75%', ':30'));
-  var main = function (kind, poolGroup, names, rest, note) {
-    var v = plan[kind][wi], x = null;
-    (names || []).some(function (n) { var hit = (pool[poolGroup] || []).find(function (p) { return p.name === n; }) || (mrDbEx(n) ? { name: n, cat: mrDbEx(n).cat } : null); if (hit && !used[hit.name]) { x = hit; used[x.name] = 1; return true; } return false; });
-    if (!x) x = mrPick(pool, poolGroup, used);
-    // "Sprint (__yd) Decel (__yd)": the note gives this week's split (about 70 / 30), so the athlete isn't left with blanks
-    var split = /_{2,}/.test(x.name) && v.d ? 'Sprint ' + Math.round(v.d * 0.7) + ' yd, stop within ' + (v.d - Math.round(v.d * 0.7)) + ' yd · ' : '';
-    rows.push(mrSpd(x, 'C', 1, v.r, v.d, pctFor(kind), rest, split + goalNote(kind) + (note ? ' · ' + note : '')));
-  };
-  var early = phase === 'accumulation', mid = phase === 'intensification';
-  if (theme === 'accel' || theme === 'accelcurve') {
-    if (early || mid) { var rs = mrPick(pool, 'resisted', used); if (rs) rows.push(mrSpd(rs, 'B', 1, dl ? 3 : 4, early ? 10 : 15, early ? 'Heavy' : 'Light', '2:00', early ? 'Resisted early — horizontal force, drive posture' : 'Lighter sled — transfer to free sprints')); }
-    main('accel', 'accel', null, '1:30', 'Free sprint from a 2-point start');
-    if (theme === 'accelcurve') main('curve', 'curve', ['Curve Sprint', 'Curved Sprint (1st to 3rd)'], '2:30', 'Lean in from the ankles, outside arm drives across');
-  } else if (theme === 'maxv' || theme === 'maxvcurve') {
-    if (early) { var tp = mrPick(pool, 'tempo', used); if (tp) rows.push(mrSpd(tp, 'B', 1, dl ? 4 : 6, 50, '65%', ':45', 'Tempo — not high speed')); }
-    main('maxv', 'maxv', early ? ['Build-Fly-Float-Fly', 'Wickets'] : ['Build-Fly-Float-Fly', 'Fly (variation)'], '3:00', 'Distance = the fly zone; full build-up before it · rest 30–60 s per second of sprinting');
-    if (theme === 'maxvcurve') main('curve', 'curve', ['Curve Sprint', 'Curved Sprint (1st to 3rd)'], '2:30', 'Lean in from the ankles, outside arm drives across');
-  } else if (theme === 'agility' || theme === 'agilitycurve') {
-    var names = early ? ['Sprint (__yd) Decel (__yd)', 'Sprint-Cut-Decel'] : mid ? ['Sprint-Cut-Decel'] : phase === 'realization' ? ['Pro Agility Test', 'Pro Agility (5-10-5)'] : ['8 Vector Cuts', 'Shuffle To Sprint'];
-    main('agility', 'agility', names, '1:30', 'Decelerations matched 1:1 with accelerations');
-    if (theme === 'agilitycurve') main('curve', 'curve', ['Curve Sprint', 'Curved Sprint (1st to 3rd)'], '2:30', 'Lean in from the ankles, outside arm drives across');
-  }
-  return { blockType: 'speed', label: '⚡ ' + MR_RULES.themeLabel[theme], exercises: rows.filter(Boolean) };
-}
+// The rows of a speed session are in js/speed-sessions.js (ssn…); the yards come from ctx.plans above.
 
 // ── Lift days ───────────────────────────────────────────────────────────────
 function mrMainRow(x, pair, P, w, wi, method, pitcherNote) {
@@ -513,21 +477,22 @@ function mrBuild(opt) {
     hpull: mrPick(pool, 'hpull', mainUsed)
   };
   var best = null; try { var mss = typeof mtMSS === 'function' ? mtMSS(opt.athlete) : null; if (mss) best = mss.v * 2.237; } catch (e) {}
-  var ctx = { pr: mrPrWeeks(n, opt.eventAfter), eventAfter: !!opt.eventAfter, goal: opt.goal || null, best: best, plans: {} };
+  var ctx = { pr: mrPrWeeks(n, opt.eventAfter), eventAfter: !!opt.eventAfter, goal: opt.goal || null, best: best, plans: {}, pitcher: !!opt.pitcher };
   var start = mrSpeedStart(opt.athlete, opt.startLevel);
   ['accel', 'maxv', 'agility', 'curve'].forEach(function (t) { ctx.plans[t] = start ? mrSpeedPlanFrom(start, t, n) : mrSpeedPlan(t, opt.phase, n); });
   var layout = days === 4
     ? [['Mon', 'upper-push', 'Lift 1 · Upper (push)'], ['Tue', 'lower-squat', 'Lift 2 · Lower (squat)'], ['Thu', 'upper-pull', 'Lift 3 · Upper (pull)'], ['Fri', 'lower-hinge', 'Lift 4 · Lower (deadlift)']]
     : [['Mon', 'tb-lower', 'Lift 1 · Total body — lower emphasis'], ['Wed', 'tb-upper', 'Lift 2 · Total body — upper emphasis'], ['Fri', 'tb-split', 'Lift 3 · Total body split — lower compound first']];
-  var themes = days === 4 ? MR_RULES.speed4 : MR_RULES.speed3;
+  var themes = ssnThemes(days, opt.pitcher);
   var weekData = [];
   for (var wi = 0; wi < n; wi++) {
     var wr = P.weeks[wi], byDay = {};
     layout.forEach(function (L, li) {
       var lift = mrLiftDay(L[1], opt.phase, wi, opt, pool, mains);
       var label = L[2] + ' · ' + MR_RULES.themeLabel[themes[li]];
-      byDay[L[0]] = { type: 'lift', label: label, blocks: [mrSpeedBlock(themes[li], opt.phase, wi, n, pool, ctx), { blockType: 'lift', label: opt.phase === 'french' ? 'French contrast + assistance' : 'Lift', exercises: lift }] };
+      byDay[L[0]] = { type: 'lift', label: label, blocks: [ssnBlock(themes[li], opt.phase, wi, n, ctx), { blockType: 'lift', label: opt.phase === 'french' ? 'French contrast + assistance' : 'Lift', exercises: lift }] };
     });
+    byDay[days === 4 ? 'Sat' : 'Thu'] = ssnEsdDay(opt.phase, wi, opt.pitcher);   // his off-season weeks always have one
     var lab = 'W' + (wi + 1) + ' ' + P.label + (wr.dl ? ' · Deload' : '') + (ctx.pr[wi] ? ' · Speed PR week' : '') + (opt.eventAfter && wi === n - 1 ? ' · Pre-event' : '');
     weekData.push({ week: wi + 1, isDeload: !!wr.dl, label: lab, progMod: { label: 'W' + (wi + 1), sets: 1, reps: 1, load: 1 },
       days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) { return byDay[d] ? Object.assign({ day: d }, byDay[d]) : { day: d, type: 'off', label: 'OFF', blocks: [] }; }) });
@@ -642,7 +607,7 @@ function mrRenderBuilder() {
     + '<span>' + (mss ? 'Best ' + (mss.v * 2.237).toFixed(1) + ' mph (' + mrEsc(mss.src) + ')' : 'No top speed on file yet') + '</span>'
     + '<label>Goal <input id="mr-goal" type="number" step="0.1" min="10" max="30" value="' + mrEsc(String(f.goal || '')) + '" placeholder="mph" style="width:64px;' + sel + 'padding:4px 6px;"> mph</label>'
     + '<label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" id="mr-event"' + (f.eventAfter ? ' checked' : '') + '> Event right after this phase (spring report / competition)</label></div>'
-    + '<div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-bottom:12px;">' + (six ? 'Mon acceleration + max upper · Tue max-V + max lower · Wed mobility / recovery · Thu curvilinear / football routes + dynamic effort total body · Fri accel / decel / agility + higher-rep total body · Sat tempo + mobility · Sun off.' : f.days === 4 ? 'Lift 1 acceleration · Lift 2 max-V (lower) · Lift 3 agility/decel · Lift 4 acceleration/curvilinear.' : 'Lift 1 acceleration · Lift 2 max-V · Lift 3 agility/decel + curvilinear.')
+    + '<div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-bottom:12px;">' + (six ? 'Mon acceleration + max upper · Tue max-V + max lower · Wed mobility / recovery · Thu curvilinear / football routes + dynamic effort total body · Fri accel / decel / agility + higher-rep total body · Sat tempo + mobility · Sun off.' : f.days === 4 ? 'Lift 1 acceleration · Lift 2 max-V (lower) · Lift 3 agility/decel · Lift 4 acceleration/curvilinear.' : 'Lift 1 acceleration · Lift 2 max-V · Lift 3 ' + (f.pitcher ? 'acceleration + decel' : 'agility/decel + curvilinear') + '.') + (six ? '' : ' ESD day ' + (f.days === 4 ? 'Saturday' : 'Thursday') + '. Rows come from <a href="#" onclick="mrOpenRules(\'speed\');return false;" style="color:#a5b4fc;">your speed sessions</a>.')
     + ' High-speed distance never rises more than 10% session to session; speed PRs every other week; deloads never flag. Exercises come from your pool — <a href="#" onclick="mrOpenRules(\'pool\');return false;" style="color:#a5b4fc;">edit your pool</a>.</div>'
     + '<div style="display:flex;gap:8px;justify-content:flex-end;"><button onclick="mrOpenRules(\'rules\')" style="padding:8px 14px;background:none;border:1px solid rgba(255,255,255,0.14);border-radius:7px;color:var(--text2);font-size:12px;cursor:pointer;">📏 My rules</button>'
     + '<button id="mr-go" style="padding:8px 18px;background:#6366f1;border:none;border-radius:7px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Build it → Program Builder</button></div>';
@@ -765,7 +730,8 @@ function mrRulesTab() {
     + mrH('French contrast peak')
     + mrRuleList(['Lower 1 squat variation · Upper 1 horizontal push · Lower 2 deadlift from the floor · Upper 2 horizontal pull', 'Classic: 1 heavy compound · 2 bodyweight plyo · 3 loaded jump · 4 overspeed jump', 'Overcoming option: 1 overcoming mimic isometric · 2 heavy compound · 3 loaded jump · 4 overspeed jump', '3 → 5 rounds through the phase; the deload week is 2 rounds'])
     + mrH('Speed')
-    + mrRuleList(['4-day: Lift 1 acceleration · Lift 2 max velocity (lower) · Lift 3 agility / deceleration · Lift 4 acceleration / curvilinear', '3-day: Lift 1 acceleration · Lift 2 max velocity · Lift 3 agility / deceleration + curvilinear',
+    + mrRuleList(['4-day: Lift 1 acceleration · Lift 2 max velocity (lower) · Lift 3 agility / deceleration · Lift 4 acceleration / curvilinear', '3-day: Lift 1 acceleration · Lift 2 max velocity · Lift 3 agility / deceleration + curvilinear (pitchers: acceleration + decel)',
+      'Every session is built the way I write it: A warm-up drills for that day → B bounds / hops → C–E main sprints and resisted work. ESD day Saturday (3-day: Thursday). See the Speed sessions tab',
       'Continuity: the French contrast peak ends where the Spring Training Ramp starts; the ramp holds that volume, PRs in week 2 and tapers into camp (≤ 90%)',
       'Every athlete starts from his own volume: on my program → the last full week of his most recent program (he did it); not on my program → a starting level I pick. From there it builds ≤ 10% a session — and the Spring Ramp says how many weeks short of full volume he is', 'Resisted sprints early → free sprints → flys / max speed; accels + tempo → flys → max velocity → game speed / curves', 'Intensity by ALTIS zones (% of max speed) and total yards a week, building 10–20%',
       '<b>High-speed distance never goes up more than 10% from session to session</b> (deload weeks ignored)', '<b>Never PR back-to-back weeks</b> — every other week (Les Spellman)', '<b>The week before an event: no PRs and nothing at 95% of max</b>', 'A deload never causes a flag', 'Decelerations matched 1:1 with accelerations'])
@@ -813,9 +779,9 @@ function mrRenderRules() {
   var host = document.getElementById('mr-rules'); if (!host) return;
   var tab = MR.tab || 'rules';
   var t = function (k, l) { return '<span class="mr-tab" data-t="' + k + '" style="' + (tab === k ? MT_CHIP_ON : MT_CHIP) + '">' + l + '</span>'; };
-  host.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">' + t('rules', '📏 Rules') + t('pool', '🧢 My exercise pool') + t('methods', '🧪 Methods — how I use them') + t('check', '✓ Check the program') + t('athletes', '🧍 Athlete rules')
+  host.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">' + t('rules', '📏 Rules') + t('speed', '⚡ Speed sessions') + t('pool', '🧢 My exercise pool') + t('methods', '🧪 Methods — how I use them') + t('check', '✓ Check the program') + t('athletes', '🧍 Athlete rules')
     + '<button onclick="mrOpenBuilder()" style="margin-left:auto;padding:6px 12px;background:#6366f1;border:none;border-radius:6px;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">🧩 Build from my rules</button></div>'
-    + '<div>' + (tab === 'athletes' && typeof arTab === 'function' ? arTab() : tab === 'pool' ? mrPoolTab() : tab === 'methods' ? mrMethodsTab() : tab === 'check' ? mrCheckTab() : mrRulesTab()) + '</div>';
+    + '<div>' + (tab === 'athletes' && typeof arTab === 'function' ? arTab() : tab === 'speed' ? ssnTab() : tab === 'pool' ? mrPoolTab() : tab === 'methods' ? mrMethodsTab() : tab === 'check' ? mrCheckTab() : mrRulesTab()) + '</div>';
   host.querySelectorAll('.mr-tab').forEach(function (el) { el.onclick = function () { MR.tab = el.getAttribute('data-t'); mrRenderRules(); }; });
 }
 
