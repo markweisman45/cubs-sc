@@ -990,7 +990,7 @@ function pbAutoSaveDebounced() {
   clearTimeout(_pbAutoSaveTimer);
   _pbAutoSaveTimer = setTimeout(function() {
     try {
-      localStorage.setItem(PB_AUTOSAVE_KEY, JSON.stringify({ savedAt: new Date().toISOString(), state: PB_STATE }));
+      localStorage.setItem(PB_AUTOSAVE_KEY, JSON.stringify({ savedAt: new Date().toISOString(), name: (document.getElementById('pb-program-name') || {}).value || '', state: PB_STATE }));
       // If this session started from an existing My Programs entry, save
       // the changes back into that specific program too — otherwise edits
       // (sync, field changes, anything) only ever lived in a generic
@@ -1030,6 +1030,10 @@ function pbCheckAutoSaveRestore() {
     // No pop-up: unsaved work is put back in the builder on its own (Mark, Dec 2026)
     var when = new Date(saved.savedAt).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
     PB_STATE = saved.state;
+    // bring back who it's for and its name too, not just the days
+    pbSetMode(PB_STATE.athlete && PB_STATE.athlete !== '(Sandbox)' ? 'athlete' : 'sandbox');
+    var nmEl = document.getElementById('pb-program-name');
+    if (nmEl && !nmEl.value) nmEl.value = saved.name || (PB_STATE.phaseLabel ? PB_STATE.phaseLabel + (PB_STATE.athlete !== '(Sandbox)' ? ' — ' + PB_STATE.athlete : '') : '');
     pbRenderDayGrid();
     if (typeof pbRenderWeekTargets === 'function') pbRenderWeekTargets();
     showStatus('✅ Restored unsaved work from ' + when + ' (' + (saved.state.athlete || '') + ')');

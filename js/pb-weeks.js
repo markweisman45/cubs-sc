@@ -5,6 +5,8 @@
 //     distance, % effort for speed rows). Edit any cell in place.
 //   • Rows line up by exercise name inside each block, so a swap or a dropped
 //     exercise in one week shows as its own row instead of shifting everything
+//   • Change the exercise right in its row (same picker as the day editor): every week that has it changes,
+//     each week keeps its own sets / reps / load, and the old exercise's cue is replaced
 //   • Row tools: 🧪 / ⚡ method for the whole row, ⇢ copy Week 1 to the rest,
 //     + add the exercise to a week that's missing it, × take it out of one week
 //   • Progression bar: re-apply Linear / Wave / DUP / Block to this day or the
@@ -123,7 +125,7 @@ function xwRenderCore() {
     h.innerHTML = html; return;
   }
 
-  html += '<div style="overflow-x:auto;"><table style="border-collapse:collapse;min-width:100%;"><tr><th style="' + th + 'text-align:left;min-width:150px;position:sticky;left:0;z-index:1;background:var(--bg2);">Exercise</th>'
+  html += '<div style="overflow-x:auto;"><table style="border-collapse:collapse;min-width:100%;"><tr><th style="' + th + 'text-align:left;min-width:190px;position:sticky;left:0;z-index:1;background:var(--bg2);">Exercise</th>'
     + W.map(function (w, wi) {
       var m = w.progMod || {};
       return '<th style="' + th + (w.isDeload ? 'color:#94a3b8;' : '') + '">'
@@ -139,7 +141,7 @@ function xwRenderCore() {
       for (var wi = 0; wi < W.length; wi++) if (r.cells[wi]) { first = r.cells[wi]; firstWi = wi; break; }
       var meth = first && first.ex.method ? (speed ? (typeof mtSpeedPreset === 'function' ? mtSpeedPreset(first.ex.method) : null) : (typeof mtMethod === 'function' ? mtMethod(first.ex.method) : null)) : null;
       html += '<tr><td style="padding:6px;border-bottom:1px solid rgba(255,255,255,0.05);vertical-align:top;position:sticky;left:0;z-index:1;background:var(--bg2);">'
-        + '<div style="font-size:12px;color:#fff;font-weight:600;">' + (r.pair ? '<span style="color:var(--text3);font-family:\'DM Mono\',monospace;font-size:10px;margin-right:4px;">' + xwEsc(r.pair) + '</span>' : '') + xwEsc(r.name) + '</div>'
+        + '<div style="display:flex;align-items:center;gap:5px;">' + (r.pair ? '<span style="color:var(--text3);font-family:\'DM Mono\',monospace;font-size:12px;">' + xwEsc(r.pair) + '</span>' : '') + xwNameInput(b.bi, ri, r) + '</div>'
         + (meth ? '<div style="font-size:10px;color:#fbbf24;margin-top:2px;">' + xwEsc(meth[2]) + '</div>' : '')
         + '<div style="display:flex;gap:4px;margin-top:4px;">'
         + (typeof mtMethodMenu === 'function' ? '<button onclick="xwMethod(' + firstWi + ',' + b.bi + ',' + first.ei + ')" title="Pick a method for this row — applies to the weeks you choose" style="' + btn + '">' + (speed ? '⚡' : '🧪') + ' method</button>' : '')
@@ -162,6 +164,44 @@ function xwRenderCore() {
   });
   html += '</table></div><div style="font-size:10px;color:var(--text3);margin-top:8px;line-height:1.5;">Edits save as you go. Click a day card above (or switch this view off) to edit rest, notes, order and new exercises in the full day editor.</div></div>';
   h.innerHTML = html;
+}
+
+// ── Change the exercise for every week ───────────────────────────────────────
+function xwNameInput(bi, ri, r) {
+  return '<input class="xw-name" data-xw="' + bi + '-' + ri + '" value="' + xwEsc(r.name) + '" autocomplete="off" title="' + xwEsc(r.name) + ' — click to change it in every week" '
+    + 'onclick="xwNameOpen(this,' + bi + ',' + ri + ')" oninput="pbuPickFilter()" onkeydown="pbuPickKey(event)" onblur="pbuPickBlur(event)" '
+    + 'style="flex:1;min-width:0;width:100%;box-sizing:border-box;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:5px 7px;color:var(--text);font-size:12px;font-weight:600;font-family:\'DM Sans\',sans-serif;text-overflow:ellipsis;">';
+}
+function xwNameOpen(inp, bi, ri) {
+  var r = xwFindRow(bi, ri); if (!r || typeof pbuPickOpen !== 'function') return;
+  if (typeof PBP !== 'undefined' && PBP.inp === inp && PBP.el) return;
+  var di = XW.di;
+  pbuPickOpen(inp, bi, 0, true, function (name) { if (XW.di === di) xwRename(bi, r.key, name); });
+  inp.select();
+}
+function xwRename(bi, key, name) {
+  var b = xwRows(XW.di).find(function (x) { return x.bi === bi; }), r = b && b.rows.find(function (x) { return x.key === key; }); if (!r) return;
+  name = String(name || '').trim();
+  if (!name || name === r.name) { xwRender(); return; }
+  var db = typeof EXERCISE_DB !== 'undefined' ? EXERCISE_DB.find(function (e) { return e && e.name && e.name.toLowerCase() === name.toLowerCase(); }) : null, old = r.name, twice = [];
+  if (db) name = db.name;
+  var wks = Object.keys(r.cells).map(Number).sort(function (a, c) { return a - c; }), rows = [], W = xwWeeks();
+  wks.forEach(function (wi) {
+    var ex = r.cells[wi].ex;
+    if (W[wi].days[XW.di].blocks[bi].exercises.some(function (e) { return e && e !== ex && e.name === name; })) twice.push(wi + 1);
+    ex.name = name; if (db && db.cat) ex.cat = db.cat;
+    ex.notes = ''; delete ex.totalDist;   // the old exercise's cue and run layout don't fit the new one
+    if (/Float/i.test(name) && ex.type === 'speed') ex.totalDist = 1;
+    rows.push(ex);
+  });
+  xwAfter();
+  var all = wks.length === W.length;
+  if (typeof showStatus === 'function') showStatus((twice.length ? '⚠️ ' : '✓ ') + old + ' → ' + name + ' in ' + (all ? 'all ' + W.length + ' weeks' : 'Week' + (wks.length === 1 ? ' ' : 's ') + wks.map(function (i) { return i + 1; }).join(', ')) + (twice.length ? ' — it was already in this block in Week ' + twice.join(', ') : ''));
+  // one new cue for the row, written once and put in every week (unless he typed his own meanwhile)
+  if (typeof pbCueFor === 'function') pbCueFor(rows[0], W[wks[0]].days[XW.di]).then(function (t) {
+    var n = 0; rows.forEach(function (ex) { if (ex.name === name && !ex.notes && t) { ex.notes = t; n++; } });
+    if (n && typeof pbRenderDayGrid === 'function') pbRenderDayGrid();
+  }).catch(function (e) { console.warn('[xwRename] no cue:', e.message); });
 }
 
 // ── Edits ────────────────────────────────────────────────────────────────────

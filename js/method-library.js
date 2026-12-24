@@ -1120,6 +1120,6 @@ Hooks.on('pb:dayOpened', function () { mtDecorateDay(); }, 'day checks');
 // ── ▦ Day across weeks + method scope + progression re-apply (js/pb-weeks.js) ──
 (function () {
   if (typeof xwToggle === 'function') return;
-  var s = document.createElement('script'); s.src = 'js/pb-weeks.js?v=83c5cf8f';
+  var s = document.createElement('script'); s.src = 'js/pb-weeks.js?v=f1e01500';
   document.head.appendChild(s);
 })();

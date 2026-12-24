@@ -710,6 +710,35 @@ function pbConfirmSync(bi, ei) {
   if (typeof showStatus === 'function') showStatus(msg);
 }
 
+// One short AI coaching cue for an exercise as programmed ('' if none came back; throws when the service fails)
+async function pbCueFor(ex, day) {
+  var athLabel = (typeof PB_STATE !== 'undefined' && PB_STATE.athlete !== '(Sandbox)') ? PB_STATE.athlete : 'a baseball player';
+  var dbEx = (typeof getExerciseByName === 'function') ? getExerciseByName(ex.name) : null;
+  var presc = [];
+  if (ex.sets) presc.push(ex.sets + ' sets');
+  if (ex.reps) presc.push(ex.reps + ' reps');
+  if (ex.load) presc.push('@ ' + ex.load);
+  if (ex.distance) presc.push(ex.distance);
+  if (ex.tempo) presc.push('tempo ' + ex.tempo);
+
+  var prompt = 'You are an expert strength and conditioning coach (MLB level).\n'
+    + 'Give ONE short coaching cue for this exercise as programmed — 4 to 10 words, plain text.\n'
+    + 'Exercise: ' + ex.name + (dbEx && dbEx.cat ? ' (' + dbEx.cat + ')' : '') + '\n'
+    + (presc.length ? 'Prescription: ' + presc.join(', ') + '\n' : '')
+    + 'Context: ' + (day.label || day.type || 'training day') + ', ' + (PB_STATE.phase || '') + ' phase, for ' + athLabel + '\n'
+    + 'Return ONLY the cue text — no quotes, no labels, no extra commentary, no period at the end.';
+
+  var res = await fetch(SUPA_URL + '/functions/v1/enrich-exercise', {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json', 'Authorization':'Bearer '+SUPA_KEY, 'apikey':SUPA_KEY },
+    body: JSON.stringify({ mode:'program_design', prompt:prompt }),
+  });
+  if (!res.ok) throw new Error('Function error ' + res.status);
+  var data = await res.json();
+  if (data.error) throw new Error(data.error);
+  var text = (data.result || data.text || '').replace(/```[a-z]*|```/g,'').trim();
+  return text.replace(/^["']+|["']+$/g, '').trim();
+}
 async function pbGenerateExerciseNote(bi, ei) {
   if (!PB_ACTIVE_DAY) {
     console.warn('[pbGenerateExerciseNote] PB_ACTIVE_DAY not set — bi:', bi, 'ei:', ei);
@@ -730,33 +759,7 @@ async function pbGenerateExerciseNote(bi, ei) {
   pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);
 
   try {
-    var athLabel = (typeof PB_STATE !== 'undefined' && PB_STATE.athlete !== '(Sandbox)') ? PB_STATE.athlete : 'a baseball player';
-    var dbEx = (typeof getExerciseByName === 'function') ? getExerciseByName(ex.name) : null;
-    var presc = [];
-    if (ex.sets) presc.push(ex.sets + ' sets');
-    if (ex.reps) presc.push(ex.reps + ' reps');
-    if (ex.load) presc.push('@ ' + ex.load);
-    if (ex.distance) presc.push(ex.distance);
-    if (ex.tempo) presc.push('tempo ' + ex.tempo);
-
-    var prompt = 'You are an expert strength and conditioning coach (MLB level).\n'
-      + 'Give ONE short coaching cue for this exercise as programmed — 4 to 10 words, plain text.\n'
-      + 'Exercise: ' + ex.name + (dbEx && dbEx.cat ? ' (' + dbEx.cat + ')' : '') + '\n'
-      + (presc.length ? 'Prescription: ' + presc.join(', ') + '\n' : '')
-      + 'Context: ' + (day.label || day.type || 'training day') + ', ' + (PB_STATE.phase || '') + ' phase, for ' + athLabel + '\n'
-      + 'Return ONLY the cue text — no quotes, no labels, no extra commentary, no period at the end.';
-
-    var res = await fetch(SUPA_URL + '/functions/v1/enrich-exercise', {
-      method: 'POST',
-      headers: { 'Content-Type':'application/json', 'Authorization':'Bearer '+SUPA_KEY, 'apikey':SUPA_KEY },
-      body: JSON.stringify({ mode:'program_design', prompt:prompt }),
-    });
-    if (!res.ok) throw new Error('Function error ' + res.status);
-    var data = await res.json();
-    if (data.error) throw new Error(data.error);
-    var text = (data.result || data.text || '').replace(/```[a-z]*|```/g,'').trim();
-    text = text.replace(/^["']+|["']+$/g, '').trim();
-    ex.notes = text || '';
+    ex.notes = (await pbCueFor(ex, day)) || '';
   } catch(err) {
     console.error('[pbGenerateExerciseNote]', err);
     ex.notes = prevNotes === '⏳ …' ? '' : prevNotes;

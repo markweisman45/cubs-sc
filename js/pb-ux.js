@@ -365,11 +365,12 @@ function pbExSearch(bi, ei, ex) {
     + 'style="background:var(--bg3);border:1px solid ' + (ex.name && !known ? 'rgba(245,158,11,0.5)' : 'var(--border)') + ';border-radius:4px;padding:5px 7px;color:var(--text);font-size:11px;font-family:\'DM Sans\',sans-serif;min-width:0;width:100%;box-sizing:border-box;">';
 }
 // force = opened by a click (always); a plain focus opens only on an empty row
-function pbuPickOpen(inp, bi, ei, force) {
+// cb(name) = what to do with the pick (Day across weeks); without it the open day's row changes
+function pbuPickOpen(inp, bi, ei, force, cb) {
   if (PBP.inp === inp && PBP.el) return;
   if (!force && inp.value) return;
   pbuPickClose();
-  PBP.inp = inp; PBP.bi = bi; PBP.ei = ei; PBP.orig = inp.value; PBP.hi = -1; PBP.eq = PBP.eq || '';
+  PBP.inp = inp; PBP.cb = cb || null; PBP.bi = bi; PBP.ei = ei; PBP.orig = inp.value; PBP.hi = -1; PBP.eq = PBP.eq || '';
   var day = typeof pbDayRef === 'function' ? pbDayRef() : null, blk = day && day.blocks[bi];
   PBP.pat = blk && blk.blockType === 'speed' && !inp.value ? 'Speed' : '';
   var el = document.createElement('div'); el.id = 'pbu-pick'; PBP.el = el;
@@ -381,7 +382,7 @@ function pbuPickPlace() {
   if (!PBP.el || !PBP.inp) return;
   var r = PBP.inp.getBoundingClientRect(), w = Math.max(r.width, 420), h = 340;
   var below = window.innerHeight - r.bottom > h + 10 || r.top < h;
-  PBP.el.style.cssText = 'position:fixed;z-index:10000;left:' + Math.max(6, Math.min(r.left, window.innerWidth - w - 6)) + 'px;' + (below ? 'top:' + (r.bottom + 3) : 'top:' + Math.max(6, r.top - h - 3)) + 'px;width:' + w + 'px;max-height:' + h + 'px;'
+  PBP.el.style.cssText = 'position:fixed;z-index:10000;left:' + Math.max(6, Math.min(r.left, window.innerWidth - w - 6)) + 'px;' + (below ? 'top:' + (r.bottom + 3) : 'bottom:' + Math.max(6, window.innerHeight - r.top + 3)) + 'px;width:' + w + 'px;max-height:' + h + 'px;'
     + 'display:flex;flex-direction:column;background:var(--bg2,#13161d);border:1px solid rgba(99,102,241,0.45);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-family:\'DM Sans\',sans-serif;';
 }
 function pbuPickClose() {
@@ -448,18 +449,19 @@ function pbuPickHi(i) {
   PBP.hi = i;
   PBP.el.querySelectorAll('.pbu-pi').forEach(function (r) { r.style.background = +r.getAttribute('data-i') === i ? 'rgba(99,102,241,0.22)' : ''; });
 }
+function pbuPickDone(bi, ei, name, cb) { if (cb) cb(name); else pbPickExercise(bi, ei, name); }
 function pbuPickChoose(i) {
-  var e = PBP.list[i], bi = PBP.bi, ei = PBP.ei; if (!e) return;
+  var e = PBP.list[i], cb = PBP.cb, bi = PBP.bi, ei = PBP.ei; if (!e) return;
   pbuPushRecent(e.name);
   if (PBP.inp) PBP.inp.value = e.name;
   PBP.orig = e.name;
   pbuPickClose();
-  pbPickExercise(bi, ei, e.name);
+  pbuPickDone(bi, ei, e.name, cb);
 }
 function pbuPickCommit() {
-  var inp = PBP.inp, bi = PBP.bi, ei = PBP.ei, orig = PBP.orig;
+  var inp = PBP.inp, cb = PBP.cb, bi = PBP.bi, ei = PBP.ei, orig = PBP.orig;
   pbuPickClose();
-  if (inp && inp.value.trim() !== orig) { if (inp.value.trim()) pbuPushRecent(inp.value.trim()); pbPickExercise(bi, ei, inp.value); }
+  if (inp && inp.value.trim() !== orig) { if (inp.value.trim()) pbuPushRecent(inp.value.trim()); pbuPickDone(bi, ei, inp.value, cb); }
 }
 function pbuPickKey(ev) {
   if (!PBP.el) { if (ev.key === 'ArrowDown' && ev.target) { ev.target.click(); ev.preventDefault(); } else if (ev.key === 'Enter') ev.target.blur(); return; }

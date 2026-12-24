@@ -149,6 +149,26 @@ function block() {
   });
   ok(sw.st === sw.B && sw.sel === sw.B && sw.name.includes(sw.B) && !sw.a1, 'a program built for B is his, whoever was picked before', sw);
   ok(sw.toA === 'Nico Hoerner' && sw.showsA && sw.back === sw.B && !sw.staleA && sw.name2.includes(sw.B), 'switching athlete refreshes the checks and the open day', sw);
+  // Day across weeks: change the exercise in its row → every week, each week's numbers kept
+  await p.setViewportSize({ width: 1126, height: 763 });
+  const x0 = await p.evaluate(async () => {
+    mrBuildIntoBuilder({ athlete: 'Nico Hoerner', phase: 'realization', weeks: 4, days: 4 }); await new Promise(r => setTimeout(r, 700));
+    window._cue = 0; window.pbCueFor = async () => { window._cue++; return 'Test cue'; };
+    XW.di = 0; xwToggle(true); const row = xwRows(0)[0].rows, ri = row.findIndex(r => r.name === 'Prowler Sprint');
+    return { ri, rx: Object.values(row[ri].cells).map(c => c.ex.sets + 'x' + c.ex.reps + ' ' + c.ex.distance + ' ' + c.ex.pct) };
+  });
+  await p.click('.xw-name[data-xw="0-' + x0.ri + '"]'); await p.keyboard.type('steal start'); await wait(150); await L.shot(p, 'builder-coach', '09-xw-pick');
+  await p.click('#pbu-pick .pbu-pi'); await wait(500);
+  const x1 = await p.evaluate(() => { const r = xwRows(0)[0].rows.find(r => /Steal Start/.test(r.name)); return { n: r && Object.keys(r.cells).length, rx: r && Object.values(r.cells).map(c => c.ex.sets + 'x' + c.ex.reps + ' ' + c.ex.distance + ' ' + c.ex.pct), notes: r && Object.values(r.cells).map(c => c.ex.notes), gone: !/Prowler Sprint/.test(JSON.stringify(PB_STATE.weekData.map(w => w.days[0]))), cue: window._cue, open: !!document.getElementById('pbu-pick') }; });
+  ok(x1.n === 4 && x1.rx.join() === x0.rx.join() && x1.gone && x1.cue === 1 && x1.notes.every(n => n === 'Test cue') && !x1.open, 'day across weeks: pick a new exercise → all 4 weeks, sets / reps / yards kept, one new cue', { x0, x1 });
+  await p.click('.xw-name[data-xw="0-0"]'); await p.keyboard.type('zzz'); await p.keyboard.press('Escape'); await wait(100);
+  const x2 = await p.evaluate(() => { const same = xwRows(0)[0].rows[0].name; pbUndo(); return { same, undo: /Prowler Sprint/.test(JSON.stringify(PB_STATE.weekData[0].days[0])) || (pbUndo(), /Prowler Sprint/.test(JSON.stringify(PB_STATE.weekData[0].days[0]))) }; });
+  ok(/Dribbles/.test(x2.same) && x2.undo, 'Escape changes nothing; undo brings the old exercise back', x2);
+  // Reload: the draft comes back with its athlete and name
+  const nm = await p.evaluate(async () => { document.getElementById('pb-program-name').value = 'My block'; xwToggle(false); pbRenderDayGrid(); await new Promise(r => setTimeout(r, 1700));
+    PB_STATE = Object.assign({}, PB_STATE, { athlete: '(Sandbox)', weekData: [] }); document.getElementById('pb-program-name').value = ''; pbSetMode('sandbox'); pbCheckAutoSaveRestore();
+    return { mode: pbMode, ath: PB_STATE.athlete, sel: document.getElementById('pb-athlete').value, name: document.getElementById('pb-program-name').value }; });
+  ok(nm.mode === 'athlete' && nm.ath === 'Nico Hoerner' && nm.sel === 'Nico Hoerner' && nm.name === 'My block', 'a restored draft keeps its athlete and name', nm);
   ok(!errs.length, 'no page errors', errs);
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
