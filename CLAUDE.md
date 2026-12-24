@@ -99,6 +99,8 @@ ship them, and tell him in plain language what changed.
   ▤ set schemes from `MR_RULES` / `RZ6`, 💾 saved blocks (`cubs_sc_saved_blocks_v1`), ☑ select rows. `js/pb-group.js` (`pbg…`) =
   👥 Compare athletes; one-off changes live in `PB_STATE.pbgOv` by exercise uid, are applied in `send:prepare` after his rules, and must
   always be stripped from what an athlete receives. Tests: `tests/e2e/builder-coach-test.js`.
+- ▦ Day across weeks (`js/pb-weeks.js`, `xw…`): the exercise name in each row is the picker (`pbuPickOpen(…, cb)`); `xwRename` changes it in
+  every week that has it, keeps each week's numbers and writes one new cue (`pbCueFor`). The auto-saved draft keeps its program name and athlete.
 - 🔎 Alignment check (`js/pb-align.js`, `pa…`): every row agrees with itself and every week follows from the last — notes vs
   the row (%, ≈N% 1RM, work-up sets, Sub-max/PR week, yd totals / phase splits / "Week N (a/b yd)", sets/reps/rest, equipment),
   progressions (main-lift % drops/jumps, after-deload rule = heavier with fewer reps a set, unmarked deloads, % ↔ RPE switches,
