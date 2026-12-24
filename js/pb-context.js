@@ -362,3 +362,12 @@ Hooks.on('pb:pushModal', function (progId) {
   if (!p || !el || (p.pushes || []).length || !p.pbState || !p.pbState.startDate) return;
   el.value = p.pbState.startDate; el.dispatchEvent(new Event('change'));
 }, 'builder start date');
+
+// ── Athlete switched → redraw everything that names him (checks, open day, dates, last logged sets) ──
+Hooks.on('pb:athlete', function () {
+  if (typeof PB_STATE === 'undefined' || !PB_STATE || !(PB_STATE.weekData || []).length) return;
+  if (typeof pbRenderDayGrid === 'function') pbRenderDayGrid();
+  if (typeof pbRenderChecks === 'function') pbRenderChecks();
+  var a = typeof PB_ACTIVE_DAY !== 'undefined' ? PB_ACTIVE_DAY : null;
+  if (a && PB_STATE.weekData[a.weekIdx] && PB_STATE.weekData[a.weekIdx].days[a.dayIdx] && typeof pbOpenDay === 'function') pbOpenDay(a.weekIdx, a.dayIdx);
+}, 'builder context · athlete switched');

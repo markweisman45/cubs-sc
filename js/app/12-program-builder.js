@@ -42,7 +42,11 @@ function pbSetMode(mode) {
     if (athleteBtn) { athleteBtn.style.background='rgba(99,102,241,0.2)'; athleteBtn.style.color='#818cf8'; athleteBtn.style.borderColor='rgba(99,102,241,0.5)'; athleteBtn.style.fontWeight='700'; }
     if (sandboxBtn) { sandboxBtn.style.background='transparent'; sandboxBtn.style.color='var(--text3)'; sandboxBtn.style.borderColor='rgba(255,255,255,0.1)'; sandboxBtn.style.fontWeight='400'; }
     if (athleteRow) athleteRow.style.display='block';
-    PB_STATE.athlete = (document.getElementById('pb-athlete')||{}).value || currentPlayer;
+    // A program that already has an athlete keeps him, and the dropdown follows. Reading the dropdown here
+    // put a freshly loaded program under whoever was picked before it.
+    var aSel = document.getElementById('pb-athlete'), own = PB_STATE.athlete;
+    if (own && own !== '(Sandbox)' && aSel && [].some.call(aSel.options, function (o) { return o.value === own; })) aSel.value = own;
+    else PB_STATE.athlete = (aSel || {}).value || currentPlayer;
   }
 }
 
@@ -84,6 +88,7 @@ function pbLoadDraft(id) {
   if (draft.athlete === '(Sandbox)') {
     pbSetMode('sandbox');
   } else {
+    if (draft.athlete) PB_STATE.athlete = draft.athlete;
     pbSetMode('athlete');
     var athEl = document.getElementById('pb-athlete');
     if (athEl) athEl.value = draft.athlete;

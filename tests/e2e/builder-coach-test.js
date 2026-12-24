@@ -136,6 +136,19 @@ function block() {
   await p.setViewportSize({ width: 1126, height: 763 }); await p.evaluate(() => pbOpenDay(0, 0)); await wait(300);
   const nar = await p.evaluate(() => { const e = document.getElementById('pb-session-editor').getBoundingClientRect(); return [...document.querySelectorAll('.pbw-notes')].every(n => { const r = n.getBoundingClientRect(); return r.width > 150 && r.right <= e.right; }); });
   ok(nar, 'notes fit a narrow window'); await L.shot(p, 'builder-coach', '08-narrow');
+  // Building for B while the dropdown still shows A: the program is B's at once, and no check names A
+  const sw = await p.evaluate(async () => {
+    const zz = ms => new Promise(r => setTimeout(r, ms)), sel = document.getElementById('pb-athlete'), names = [...sel.options].map(o => o.value).filter(v => PLAYERS[v]);
+    const A = 'Nico Hoerner', B = names.find(n => n !== A && !isPitcherPos(PLAYERS[n].pos)), red = () => pbcIssues(PB_STATE).map(i => i.msg), page = () => ['pb-checks', 'pa-daybox', 'pb-session-editor'].map(i => { const e = document.getElementById(i); if (!e) return ''; const c = e.cloneNode(true); c.querySelectorAll('option').forEach(o => o.remove()); return c.textContent; }).join(' ');
+    await new Promise(r => mtEnsure(r));
+    sel.value = A; pbAthleteChanged(); await zz(100);
+    mrBuildIntoBuilder({ athlete: B, phase: 'realization', weeks: 4, days: 4 });
+    const out = { B, st: PB_STATE.athlete, sel: sel.value, name: document.getElementById('pb-program-name').value }; pbOpenDay(0, 0); await zz(500); out.a1 = page().includes(A);
+    sel.value = A; sel.dispatchEvent(new Event('change')); await zz(500); out.toA = PB_STATE.athlete; pbOpenDay(0, 0); await zz(300); out.showsA = page().includes(A);
+    sel.value = B; sel.dispatchEvent(new Event('change')); await zz(500); out.back = PB_STATE.athlete; out.staleA = page().includes(A); out.name2 = document.getElementById('pb-program-name').value; return out;
+  });
+  ok(sw.st === sw.B && sw.sel === sw.B && sw.name.includes(sw.B) && !sw.a1, 'a program built for B is his, whoever was picked before', sw);
+  ok(sw.toA === 'Nico Hoerner' && sw.showsA && sw.back === sw.B && !sw.staleA && sw.name2.includes(sw.B), 'switching athlete refreshes the checks and the open day', sw);
   ok(!errs.length, 'no page errors', errs);
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
