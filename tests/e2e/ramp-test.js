@@ -123,6 +123,16 @@ const RAMP = { v: 1, importedAt: '2026-12-01T00:00:00Z', plans: { 'Middle IF': p
   ok('cell tooltip has volumes', /3\/3 days logged/.test(coach.cellTitle || '') && /Swings 135 \/ 130/.test(coach.cellTitle || ''), coach.cellTitle);
   ok('modal day by day', /as planned/.test(coach.mt) && /arm\/shoulder/.test(coach.mt) && /Arm tight at the end/.test(coach.mt) && /94%/.test(coach.mt) && /upcoming/.test(coach.mt), coach.mt);
   ok('inbox: pain + above plan, with week button', coach.items.some(x => /^pain:🚩 Ramp — sore: arm/.test(x)) && coach.items.some(x => /^ramp:⚡ Ramp — above planned intensity.*swing 94% vs plan 65%/.test(x)) && coach.btns >= 2, { items: coach.items, btns: coach.btns });
+  // Import: 'Spring (no lockout)' is the spring track, new athletes start on Lockout, peak swings come in
+  const im = await p.evaluate(async () => {
+    window.confirm = () => true;
+    const plan = 'Date,Track,Position,Throwing,Hitting,Running,Week,Phase,Throws,Swings\n2027-02-15,Spring (no lockout),CF,Camp,Cage 50,x,7,Spring training,25,50\n2027-02-15,Lockout,CF,Own,Cage 40,x,7,Lockout,50,40\n';
+    const ros = 'Athlete,Position,Position group,Long-toss cap (ft),Throws,Swings\nPete Crow-Armstrong,CF,CF,300,90,110\n';
+    await rampImport([new File([plan], 'Daily Plan.csv'), new File([ros], 'Roster.csv')]);
+    const a = rampData().athletes['Pete Crow-Armstrong'];
+    return { track: a.track, peak: a.peakSwings, codes: rampData().plans.CF.map(d => d[1]).join(''), wk: rampWeekAgg('Pete Crow-Armstrong')['2027-02-15'].throws };
+  });
+  ok('import: spring and lockout days kept apart, lockout by default', im.track === 'L' && im.peak === 110 && im.codes === 'LS' && im.wk === 50, im);
   ok('coach no errors', c.errors.length === e0, c.errors.slice(e0));
   console.log(JSON.stringify(R, null, 1));
   console.log(Object.values(R).every(v => v === 'PASS') ? 'ALL PASSED' : 'SOME FAILED');

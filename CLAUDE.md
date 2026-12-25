@@ -88,6 +88,9 @@ ship them, and tell him in plain language what changed.
   high-speed yd / PR weeks per week from the live or linked program, else the block template, else projected from
   the rules carrying the last week's volume on; > 10% jumps and back-to-back PRs outlined. 🏃 Total running adds
   the Baseball Ramp sheet's sprint yd (`rampWeekAgg`).
+- ⚾ Ramp starting points (`js/ramp-start.js`, `rs…`): `rampPersonal(name, athlete, days)` turns the position-group plan into his own (Mark, Dec 24:
+  `RS_START`), on both pages. Lockout is the default track. Hoerner / PCA / Busch / Murray run from their strength program (`athlete.runWeeks`,
+  synced from `PROGRAM_ROWS`). Swings build to Roster › Swings. Limits: week ≤ +15–18%, ACWR ≤ 1.3. Tests: `tests/ramp-start.test.js`, `ramp-test.js`.
 - 🧍 Athlete rules (`js/athlete-rules.js`, My Rules → 🧍 Athlete rules): per-athlete likes / won't-do (`cubs_sc_athlete_rules_v1`,
   seeded from `AR_SEED` — Hoerner, Busch, PCA, Rolison, Rea, Dec 15). A rule = movement class (`AR_CLASSES`) or exact exercise ×
   slot (main A/B, support C/D/E) → one exercise / by phase / alternate each block (vs his last earlier program) / DB version.
