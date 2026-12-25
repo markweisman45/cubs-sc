@@ -70,6 +70,17 @@ function ofCurrent(athlete) {
 }
 function ofQueuedAfter(athlete, x) { return ofRowsFor(athlete).some(function (r) { var s = ofSpan(r); return s && r.id !== x.r.id && s.start > x.s.start; }); }
 
+// Programs whose dates really overlap (a block queued for after this one is not a duplicate).
+//   now  = running today, more than one: his link shows only the newest → 'Fix' can take the others down
+//   next = [earlier, later] when a queued block starts before the one ahead of it ends → dates to check, never taken down
+function ofOverlaps(athlete) {
+  var t = ofISO(new Date()), L = ofRowsFor(athlete).map(function (r) { return { r: r, s: ofSpan(r) }; }).filter(function (x) { return x.s && x.s.end >= t; })
+    .sort(function (a, b) { return a.s.start < b.s.start ? -1 : a.s.start > b.s.start ? 1 : 0; });
+  var now = L.filter(function (x) { return x.s.start <= t; }), next = null;
+  for (var i = 1; i < L.length && !next; i++) if (L[i].s.start > t) for (var j = 0; j < i; j++) if (L[j].s.end >= L[i].s.start) { next = [L[j], L[i]]; break; }
+  return now.length > 1 || next ? { now: now.length > 1 ? now.map(function (x) { return x.r; }) : null, next: next } : null;
+}
+
 // ── 3. Home tests (logged on his page as LOG['test:YYYY-MM-DD']) ─────────────
 function ofTests(athlete) {
   var out = [];
@@ -104,10 +115,9 @@ function ofStats(athlete) {
     if (k.indexOf('day:') === 0 && v.pain && (v.date || '') >= since) pain++;
     if (k.indexOf('ready:') === 0 && !v.skipped && (!ready || (v.t || 0) > (ready.t || 0))) ready = v;
   });
-  var live = ofRowsFor(athlete).filter(function (x) { var s = ofSpan(x); return s && s.end >= t; });
   var tests = ofTests(athlete);
   return { athlete: athlete, row: r, span: cur.s, curWeek: curWeek, wkSched: wkSched, wkDone: wkDone, missed: missed, pain: pain, ready: ready, lastT: lastT, lastDone: lastDone,
-    dupes: live.length > 1 ? live : null, queued: ofQueuedAfter(athlete, cur), daysLeft: Math.round((ofParse(cur.s.end) - ofParse(t)) / 864e5),
+    dupes: ofOverlaps(athlete), queued: ofQueuedAfter(athlete, cur), daysLeft: Math.round((ofParse(cur.s.end) - ofParse(t)) / 864e5),
     t10: ofLatest(tests, 't10'), t30: ofLatest(tests, 't30'), bw: ofLatest(tests, 'bw'), nTests: tests.length };
 }
 
@@ -153,9 +163,11 @@ function renderRosterBoard() {
     + '<label style="font-size:11px;color:var(--text3);">Athlete pages show percentiles: <select onchange="ofSetPct(this.value)" style="background:var(--bg3);border:1px solid var(--border2);border-radius:5px;color:var(--text);font-size:11px;padding:3px 6px;">'
     + [['all', 'All'], ['50', '50th+ only'], ['off', 'Off']].map(function (o) { return '<option value="' + o[0] + '"' + (mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>'
     + dupes.map(function (s) {
-      return '<div class="card" style="padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-color:rgba(204,52,51,.4);font-size:12px;">'
-        + '<span><b style="color:#fff;">' + ofEsc(s.athlete) + '</b> has ' + (s.dupes.length + 1) + ' live programs at once — his link shows one.</span>'
-        + '<button onclick="ofFixDupes(\'' + ofJsq(s.athlete) + '\')" style="padding:4px 10px;border-radius:5px;font-size:11px;cursor:pointer;background:rgba(204,52,51,.15);border:1px solid rgba(204,52,51,.4);color:var(--red);">Fix</button></div>';
+      var card = function (txt, btn) { return '<div class="card of-dupe" style="padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;"><span><b style="color:var(--text);">' + ofEsc(s.athlete) + '</b> ' + txt + '</span>' + btn + '</div>'; };
+      var D = s.dupes, h = '';
+      if (D.now) h += card('has ' + D.now.length + ' programs running on the same dates. His link shows only "' + ofEsc(s.row.name) + '".', '<button class="ap-btn" onclick="ofFixDupes(\'' + ofJsq(s.athlete) + '\')">Fix</button>');
+      if (D.next) h += card('has blocks that overlap: "' + ofEsc(D.next[0].r.name) + '" ends ' + ofFmt(D.next[0].s.end) + ', but "' + ofEsc(D.next[1].r.name) + '" starts ' + ofFmt(D.next[1].s.start) + '.', '<button class="ap-btn" onclick="planOpen(\'timeline\')">See timeline</button>');
+      return h;
     }).join('');
 }
 // 📦 Bulk assign lives in js/bulk-assign.js — loaded the first time it's opened
@@ -167,8 +179,8 @@ function ofBulkAssign() {
   document.head.appendChild(s);
 }
 async function ofFixDupes(athlete) {
-  var st = ofStats(athlete); if (!st || !st.dupes) return;
-  var keep = st.row, drop = st.dupes.filter(function (r) { return r.id !== keep.id; });
+  var st = ofStats(athlete); if (!st || !st.dupes || !st.dupes.now) return;
+  var keep = st.row, drop = st.dupes.now.filter(function (r) { return r.id !== keep.id; });
   var list = drop.map(function (r) { var s = ofSpan(r); return '• ' + r.name + ' (Week 1 ' + ofFmt(s.start) + ')'; }).join('\n');
   if (!confirm('Keep "' + keep.name + '" (Week 1 ' + ofFmt(st.span.start) + ') and take down:\n\n' + list + '\n\nHis link keeps working and shows the one you keep.')) return;
   if (typeof llLoad === 'function') await llLoad();
