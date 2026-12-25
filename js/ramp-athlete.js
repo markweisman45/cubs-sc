@@ -94,8 +94,9 @@
   function prep() {
     DAYS = [];
     if (!RAMP || !RAMP.athlete || !RAMP.plan) return;
-    var t = RAMP.athlete.track || 'S';
+    var t = RAMP.athlete.track || 'L';
     DAYS = RAMP.plan.filter(function (d) { return d[IX.track] === 'B' || d[IX.track] === t; });
+    DAYS = rampPersonal((PROG && PROG.athlete) || '', RAMP.athlete, DAYS);   // his own starting point (js/ramp-start.js)
     if (!SEL) {
       var td = todayISO(), first = DAYS.length ? DAYS[0][IX.date] : td, last = DAYS.length ? DAYS[DAYS.length - 1][IX.date] : td;
       SEL = td < first ? first : td > last ? last : td;
@@ -237,7 +238,7 @@
   }
   function rampHTML() {
     var A = RAMP.athlete, d = dayOf(SEL), sel = D(SEL), ws = monday(sel), td = todayISO();
-    var trk = (A.track || 'S') === 'L' ? 'Lockout track' : 'Spring track';
+    var trk = (A.track || 'L') === 'L' ? 'Lockout track' : 'Spring track';
     var h = '<div class="hero"><div class="hero-date">⚾ BASEBALL RAMP' + (SEL === td ? ' <span class="today-pill">TODAY</span>' : '') + '</div>'
       + '<div class="hero-name">' + e(sel.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })) + '</div>'
       + '<div class="hero-prog">' + (d ? 'Week ' + d[IX.week] + ' · ' + e(d[IX.phase]) + ' · ' : '') + trk + '</div>';
@@ -252,14 +253,16 @@
       h += '<div class="rp-off">' + (DAYS.length && SEL < DAYS[0][IX.date] ? 'The ramp starts ' + D(DAYS[0][IX.date]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '.' : 'Nothing on the ramp this day.') + '</div>';
     } else {
       if (d[IX.note] && !/^off$/i.test(d[IX.note])) h += '<div class="rp-note">📌 ' + e(d[IX.note]) + '</div>';
-      var rest = !d[IX.throwing] && !d[IX.hitting] && !d[IX.running] && !d[IX.defense];
+      var prog = rsStart((PROG && PROG.athlete) || '', A).run === 'program' && (A.runWeeks || []).indexOf(iso(ws)) >= 0 && !/^off$/i.test(d[IX.note]);
+      var rest = !prog && !d[IX.throwing] && !d[IX.hitting] && !d[IX.running] && !d[IX.defense];
       if (rest) h += '<div class="rp-off">🛌 Off — recover.</div>';
       else {
         var thr = String(d[IX.throwing] || '').replace(/position cap/i, A.cap ? A.cap + ' ft' : 'position cap');
         h += card('🎯', 'Throwing', 'tc', thr, target(d[IX.tp], A.maxThrow, 0) + (d[IX.throws] ? '<div class="g"><div><b>' + d[IX.throws] + '</b><span>THROWS</span></div><div><b>' + e(/^\d+$/.test(d[IX.maxThrow]) ? d[IX.maxThrow] + ' ft' : (String(d[IX.maxThrow]) === 'cap' && A.cap ? A.cap + ' ft' : (String(d[IX.maxThrow] || '—').replace(/^\w/, function (c) { return c.toUpperCase(); })))) + '</b><span>LONGEST</span></div><div><b>' + (A.maxThrow || '—') + '</b><span>YOUR MAX MPH</span></div></div>' : ''), d[IX.tc], TL);
         h += card('🧤', 'Defense', '', d[IX.defense], '', 0, TL);
         h += card('🏏', 'Hitting', 'hc', d[IX.hitting], target(d[IX.sp], A.maxBat, 0) + (d[IX.swings] ? '<div class="g"><div><b>' + d[IX.swings] + '</b><span>SWINGS</span></div><div><b>' + (d[IX.pitches] || '—') + '</b><span>LIVE PITCHES</span></div><div><b>' + (A.maxBat || '—') + '</b><span>YOUR MAX MPH</span></div></div>' : ''), d[IX.hc], HL);
-        h += card('🏃', 'Running', 'rc', d[IX.running], target(d[IX.rp], A.maxSprint, 1) + (d[IX.sprintYd] || d[IX.accels] ? '<div class="g"><div><b>' + (d[IX.sprintYd] || 0) + '</b><span>SPRINT YD</span></div><div><b>' + (d[IX.accels] || 0) + '</b><span>ACCELS</span></div><div><b>' + (d[IX.curved] || 0) + '</b><span>CURVED</span></div></div>' : ''), d[IX.rc], RL);
+        if (prog) h += card('🏃', 'Running', '', 'Follow the speed work in your strength program (TODAY tab).', '', 0, RL);
+        else h += card('🏃', 'Running', 'rc', d[IX.running], target(d[IX.rp], A.maxSprint, 1) + (d[IX.sprintYd] || d[IX.accels] ? '<div class="g"><div><b>' + (d[IX.sprintYd] || 0) + '</b><span>SPRINT YD</span></div><div><b>' + (d[IX.accels] || 0) + '</b><span>ACCELS</span></div><div><b>' + (d[IX.curved] || 0) + '</b><span>CURVED</span></div></div>' : ''), d[IX.rc], RL);
         h += logHTML(d);
       }
     }

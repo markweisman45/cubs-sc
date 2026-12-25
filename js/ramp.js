@@ -72,7 +72,7 @@
     }
     return -1;
   }
-  function trackCode(t) { t = String(t || '').toLowerCase(); return /lock/.test(t) ? 'L' : /spring/.test(t) ? 'S' : 'B'; }
+  function trackCode(t) { t = String(t || '').toLowerCase(); return /spring|no lock/.test(t) ? 'S' : /lock/.test(t) ? 'L' : 'B'; }   // 'Spring (no lockout)' is the spring track
   function txt(v) { var s = String(v == null ? '' : v).trim(); return s === '—' ? '' : s; }
 
   function parseDailyPlan(rows) {
@@ -97,13 +97,13 @@
     return plans;
   }
   function parseRoster(rows) {
-    var h = rows[0], C = { name: col(h, ['athlete']), pos: col(h, ['position group']), p: col(h, ['position']), cap: col(h, ['long-toss']), mt: col(h, ['max throw']), mb: col(h, ['max bat']), ms: col(h, ['max sprint']) };
+    var h = rows[0], C = { name: col(h, ['athlete']), pos: col(h, ['position group']), p: col(h, ['position']), cap: col(h, ['long-toss']), mt: col(h, ['max throw']), mb: col(h, ['max bat']), ms: col(h, ['max sprint']), sw: col(h, ['swings']) };
     if (C.p === C.pos) C.p = h.findIndex(function (x) { return String(x).trim().toLowerCase() === 'position'; });
     if (C.name < 0 || C.pos < 0) throw new Error('Roster CSV needs Athlete and Position group columns.');
     var A = {};
     rows.slice(1).forEach(function (r) {
       var n = txt(r[C.name]); if (!n) return;
-      A[n] = { pos: C.p >= 0 ? txt(r[C.p]) : '', group: txt(r[C.pos]), cap: C.cap >= 0 ? toNum(r[C.cap]) : 0, maxThrow: C.mt >= 0 ? toNum(r[C.mt]) : 0, maxBat: C.mb >= 0 ? toNum(r[C.mb]) : 0, maxSprint: C.ms >= 0 ? toNum(r[C.ms]) : 0 };
+      A[n] = { pos: C.p >= 0 ? txt(r[C.p]) : '', group: txt(r[C.pos]), cap: C.cap >= 0 ? toNum(r[C.cap]) : 0, maxThrow: C.mt >= 0 ? toNum(r[C.mt]) : 0, maxBat: C.mb >= 0 ? toNum(r[C.mb]) : 0, maxSprint: C.ms >= 0 ? toNum(r[C.ms]) : 0, peakSwings: C.sw >= 0 ? toNum(r[C.sw]) : 0 };
     });
     return A;
   }
@@ -141,7 +141,7 @@
       var old = R || { athletes: {}, plans: {} };
       var next = { v: 1, importedAt: new Date().toISOString(), plans: plans || old.plans || {}, athletes: {} };
       var src = athletes || old.athletes || {};
-      Object.keys(src).forEach(function (n) { next.athletes[n] = Object.assign({}, src[n], { track: (old.athletes && old.athletes[n] && old.athletes[n].track) || 'S' }); });
+      Object.keys(src).forEach(function (n) { var o = (old.athletes || {})[n] || {}; next.athletes[n] = Object.assign({}, src[n], { track: o.track || 'L' }, o.start ? { start: o.start } : {}, o.runWeeks ? { runWeeks: o.runWeeks } : {}); });
       var groups = Object.keys(next.plans), days = groups.reduce(function (s, g) { return s + next.plans[g].length; }, 0);
       var miss = Object.keys(next.athletes).filter(function (n) { return !next.plans[next.athletes[n].group]; });
       if (!confirm('Update the baseball ramp?\n\n' + seen.join('\n') + '\n\n' + groups.length + ' position groups · ' + days + ' plan days\n' + Object.keys(next.athletes).length + ' athletes: ' + Object.keys(next.athletes).join(', ')
@@ -162,7 +162,37 @@
   function daysFor(a) {
     if (!R || !a) return [];
     var P = R.plans[a.group] || [];
-    return P.filter(function (d) { return d[IX.track] === 'B' || d[IX.track] === (a.track || 'S'); });
+    var days = P.filter(function (d) { return d[IX.track] === 'B' || d[IX.track] === (a.track || 'L'); });
+    var name = a.name || Object.keys(R.athletes).filter(function (n) { return R.athletes[n] === a; })[0];
+    return rampPersonal(name, a, days);   // his own starting point (js/ramp-start.js)
+  }
+  // Athletes whose running is their strength program: the weeks that program has speed work
+  function syncRunWeeks() {
+    if (!R || !R.athletes || typeof PROGRAM_ROWS === 'undefined' || !PROGRAM_ROWS.length || typeof mrWeekSpeed !== 'function') return;
+    var changed = false;
+    Object.keys(R.athletes).forEach(function (n) {
+      var a = R.athletes[n]; if (rsStart(n, a).run !== 'program') return;
+      var set = {};
+      PROGRAM_ROWS.forEach(function (row) {
+        var pb = row.pb; if (row.athlete !== n || !pb || !pb.startDate || !pb.weekData) return;
+        var ws = monday(D(pb.startDate));
+        pb.weekData.forEach(function (w, i) { var t = 0; try { t = mrWeekSpeed(w).total; } catch (e) {} if (t > 0) set[iso(add(ws, i * 7))] = 1; });
+      });
+      var list = Object.keys(set).filter(function (w) { return w >= '2026-12-28'; }).sort();
+      if (list.join() !== (a.runWeeks || []).join()) { a.runWeeks = list; changed = true; }
+    });
+    if (changed) save();
+  }
+  window.rampSyncRunWeeks = syncRunWeeks;
+  Hooks.on('programs:rowsLoaded', syncRunWeeks, 'baseball ramp · running from the program');
+  function startLabel(n) {
+    var a = R.athletes[n], S = rsStart(n, a), t = [];
+    if (S.all === 'plus') t.push('starts slightly above the plan');
+    if (S.hit === 'ahead') t.push('hitting starts at week 3');
+    if (S.run === 'program') t.push('running from his strength program');
+    if (S.run === 'zero') t.push('running builds from zero');
+    if (a.peakSwings) t.push('peak swing day ' + a.peakSwings);
+    return t.length ? ' · ' + t.join(' · ') : '';
   }
   function weekAgg(days) {
     var W = {};
@@ -357,13 +387,13 @@
 
         // Whose numbers: the athlete, or (group) the first member in the ramp; the group header lists the rest
         var lead = R.athletes[inRamp[0]], days = daysFor(lead), A = weekAgg(days);
-        var tracks = inRamp.map(function (n) { return R.athletes[n].track || 'S'; }), allL = tracks.every(function (t) { return t === 'L'; }), allS = tracks.every(function (t) { return t === 'S'; });
+        var tracks = inRamp.map(function (n) { return R.athletes[n].track || 'L'; }), allL = tracks.every(function (t) { return t === 'L'; }), allS = tracks.every(function (t) { return t === 'S'; });
         var tgt = esc(who).replace(/'/g, '&#39;');
         var sw = P ? (allL ? 'Lockout track' : allS ? 'Spring track' : 'Mixed tracks')
           : 'Track: <span class="rmp-pill' + (allS ? ' on' : '') + '" onclick="rampSetTrack(\'' + tgt + '\',\'S\')">Spring</span><span class="rmp-pill lk' + (allL ? ' on' : '') + '" onclick="rampSetTrack(\'' + tgt + '\',\'L\')">Lockout</span>';
         var info = isGrp
           ? esc(inRamp.length + ' of ' + members.length + ' in the ramp' + (inRamp.length < members.length ? ' (add the rest to the Sheet Roster)' : '') + ' · numbers shown: ' + inRamp[0] + ' (' + lead.group + ')')
-          : esc(lead.group + (lead.pos ? ' · ' + lead.pos : '') + (lead.cap ? ' · long-toss cap ' + lead.cap + ' ft' : '') + (lead.maxThrow ? ' · arm ' + lead.maxThrow + ' / bat ' + lead.maxBat + ' / sprint ' + lead.maxSprint + ' mph' : ''));
+          : esc(lead.group + (lead.pos ? ' · ' + lead.pos : '') + (lead.cap ? ' · long-toss cap ' + lead.cap + ' ft' : '') + (lead.maxThrow ? ' · arm ' + lead.maxThrow + ' / bat ' + lead.maxBat + ' / sprint ' + lead.maxSprint + ' mph' : '') + startLabel(inRamp[0]));
         var rows = head(sw + ' · ' + info + (R.importedAt ? ' · updated ' + fmt(R.importedAt.slice(0, 10)) : '') + imp);
         var get = function (w) { return A[key(w)]; };
         var mx = { throws: 1, swings: 1, pitches: 1, sprintYd: 1 };
