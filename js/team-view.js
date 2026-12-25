@@ -137,6 +137,11 @@ function tvOpened(name) {
   return last;
 }
 // Display name: drop a leading emoji and the athlete's own name (he's already in the row)
+// Team table: just the phase ("Phase 2 Intensification (C. Rea)" → "Intensification"); the full name is on hover
+function tvProgShort(prog, athlete) {
+  var s = tvProgName(prog, athlete), m = s.match(/accumulation|intensification|realization|french contrast|in-season|structural balance|deload|reload|spring ramp|return to performance/i);
+  return m ? m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase() : s.replace(/^[\s·—–-]+/, '') || 'Program';
+}
 function tvProgName(prog, athlete) {
   var s = String(prog || '').replace(/^[^A-Za-z0-9(]+/, '').trim();
   var parts = String(athlete || '').toLowerCase().split(/\s+/).filter(Boolean), first = parts[0] || '', last = parts[parts.length - 1] || '';
@@ -198,14 +203,14 @@ function tvRow(name) {
   if (st && st.ready && st.ready.level === 'red') { lvl = 'red'; why.push('Red check-in'); }
   if (as && as.status === 'RED') { lvl = 'red'; why = why.concat(as.reasons || ['In-season status red']); }
   var amber = [], watch = [];
-  if (never) amber.push('Never logged a session · started ' + tvFmt(st.span.start));
+  if (never) amber.push('Never logged since ' + tvFmt(st.span.start));
   if (notLogging) (gap >= 7 ? amber : watch).push(logAgo != null && logAgo > sinceStart
-    ? 'Nothing since this block started ' + tvFmt(st.span.start)
-    : 'No finished session in ' + gap + ' days');
-  if (ending) amber.push('Block ends ' + tvFmt(st.span.end) + ' — nothing queued');
+    ? 'Nothing since ' + tvFmt(st.span.start)
+    : 'No session in ' + gap + ' days');
+  if (ending) amber.push('Ends ' + tvFmt(st.span.end) + ', none next');
   if (inProgress) watch.push('Session started, not finished');
   if (painSeen && tvDays(pain.date, t) <= 7) watch.unshift('Pain: ' + pain.txt + ' (' + tvFmt(pain.date) + ') · ' + (painSeen.how === 'at' ? '🩺 AT notified' : 'seen ✓'));
-  if (st && st.missed >= 2 && !never) watch.push(st.missed + ' missed in 14 days');
+  if (st && st.missed >= 2 && !never) watch.push(st.missed + ' missed, 14 days');
   if (loadChg != null && Math.abs(loadChg) > 0.2) watch.push('Session load ' + (loadChg > 0 ? '+' : '') + Math.round(loadChg * 100) + '% vs last week');
   if (ramp && ramp.pain.length) watch.push('Ramp soreness');
   if (lvl !== 'red') lvl = amber.length ? 'amber' : watch.length ? 'watch' : lvl;
@@ -319,7 +324,7 @@ function renderTeamView(keepFocus) {
       var nxt = st && st.row ? '<button class="ap-btn" onclick="event.stopPropagation();ofNextBlock(\'' + tvJsq(r.name) + '\')">' + I('right') + 'Next block</button>' : '';
       return '<tr class="tv-row tv-off" onclick="tvOpen(\'' + tvJsq(r.name) + '\')">' + name + '<td colspan="' + (COLS - 3) + '" class="tv-dim2">' + prog0 + '</td><td>' + jump0 + '</td><td class="tv-act">' + nxt + '</td></tr>';
     }
-    var prog = '<div class="tv-clip" title="' + tvEsc(st.row.name || '') + '">' + tvEsc(tvProgName(st.row.name, r.name)) + '</div>'
+    var prog = '<div class="tv-clip" title="' + tvEsc(st.row.name || '') + '">' + tvEsc(tvProgShort(st.row.name, r.name)) + '</div>'
       + sub(st.curWeek === 0 ? 'Starts ' + tvFmt(st.span.start) : 'Wk ' + Math.min(st.curWeek, st.span.weeks) + '/' + st.span.weeks + ' · ends ' + tvFmt(st.span.end));
     var week = st.wkSched ? '<b style="color:' + (st.wkDone >= st.wkSched ? '#4ade80' : '#fff') + ';">' + st.wkDone + '/' + st.wkSched + '</b>'
       + (typeof dzStrip === 'function' ? '<div style="line-height:1;margin-top:3px;">' + dzStrip(r.name) + '</div>' : st.missed && !r.never ? sub(st.missed + ' missed') : '') : dim;
@@ -354,7 +359,7 @@ function renderTeamView(keepFocus) {
     + '<div><div class="ap-h1">Team</div>'
     + '<div class="ap-meta">' + dateTxt + ' · ' + (off ? 'Off-season' : 'In-season') + ' · ' + all.filter(function (r) { return r.lvl !== 'none'; }).length + ' on a program' + (TV.loading ? ' · loading…' : '') + '</div></div>'
     + '<div class="tv-ctl"><div class="ap-segs">' + grpBtn('all', 'All') + grpBtn('position', 'Position') + grpBtn('pitcher', 'Pitchers') + grpBtn('client', 'Clients') + '</div>'
-    + '<input id="tv-q" class="ap-input" placeholder="Search" value="' + tvEsc(TV.q) + '" oninput="tvSearch(this.value)"></div></div>'
+    + '<input id="tv-q" class="ap-input" placeholder="Search" value="' + tvEsc(TV.q) + '" oninput="tvSearch(this.value)"><button class="ap-btn" onclick="dzPhotosOpen()">' + I('user', 14) + 'Photos</button></div></div>'
     + '<div class="tv-tiles">'
     + tile('pain', counts.pain, 'Pain · 14 days', '#ef4444', counts.reporting + ' of ' + all.filter(function (r) { return r.st; }).length + ' logging')
     + tile('never', counts.never, 'Never logged', '#f59e0b')

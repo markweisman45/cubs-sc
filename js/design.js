@@ -127,10 +127,10 @@ body #mwTabs .mw-tab.mw-tab{ color:var(--text2) !important; } body #mwTabs .mw-t
 .tv-tile{ background:transparent; border-color:transparent; padding-left:2px; margin-right:12px; }
 .tv-tile-n{ font-size:34px; }
 .tv-table th{ text-transform:none; letter-spacing:0; }
-.tv-table .tv-name{ width:178px; max-width:184px; } .tv-table td, .tv-table th{ padding-left:5px; padding-right:5px; }
-.tv-name .tv-n1{ gap:9px; } .tv-name .tv-pos, .tv-name .tv-sub{ margin:0 0 0 37px; font-size:12px; max-width:134px; }
-.tv-name .tv-n1{ margin-bottom:-4px; } .tv-name .tv-n1 b{ white-space:normal; line-height:1.2; } .tv-name .tv-sub{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; } .tv-name .tv-n1 b{ align-self:flex-start; }
-.tv-clip{ max-width:108px; } .tv-table .dz-strip{ gap:2px; } .tv-table .dz-strip i{ width:4px; } .tv-act .ap-btn{ margin-left:2px; }
+.tv-table .tv-name{ width:212px; max-width:212px; } .tv-table td, .tv-table th{ padding-left:5px; padding-right:5px; }
+.tv-name .tv-n1{ gap:9px; } .tv-name .tv-pos, .tv-name .tv-sub{ margin:0 0 0 37px; font-size:12px; max-width:170px; }
+.tv-name .tv-n1{ margin-bottom:-4px; } .tv-name .tv-n1 b{ white-space:nowrap; line-height:1.2; } .tv-name .tv-sub{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .tv-name .tv-n1 b{ align-self:flex-start; }
+.tv-clip{ max-width:118px; } .tv-table .dz-strip{ gap:2px; } .tv-table .dz-strip i{ width:4px; } .tv-act .ap-btn{ margin-left:2px; }
 .tv-av{ position:relative; display:inline-flex; }
 .tv-av .tv-dot{ position:absolute; right:-2px; bottom:-1px; box-sizing:content-box; border:2px solid var(--bg2); }
 /* Profile verdict */
@@ -203,6 +203,18 @@ function dzPhotoSave(name, src) {
   lsSave(DZ_PHOTO_KEY, JSON.stringify(m), 'Athlete photo · ' + name);
   if (typeof syncToSupabase === 'function') setTimeout(syncToSupabase, 800);
   dzHeader();
+  if (document.getElementById('dzPhotos')) dzPhotosDraw();
+  if (typeof renderTeamView === 'function' && document.querySelector('#page-team .tv-table')) renderTeamView(true);
+}
+// Every athlete's photo in one window (Team → Photos): click a circle to add, change or remove his picture
+function dzPhotosOpen() {
+  var m = document.getElementById('dzPhotos'); if (!m) { m = document.createElement('div'); m.id = 'dzPhotos'; m.className = 'modal-overlay'; m.style.display = 'none'; document.body.appendChild(m); }
+  dzPhotosDraw(); openModal('dzPhotos');
+}
+function dzPhotosDraw() {
+  var m = document.getElementById('dzPhotos'), P = dzPhotos(), L = typeof tvRoster === 'function' ? tvRoster() : Object.keys(PLAYERS);
+  m.innerHTML = '<div class="modal-box" style="width:720px;max-width:96vw;max-height:88vh;overflow:auto;"><div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:16px;"><div><div class="ap-h1">Athlete photos</div><div class="ap-meta">Click a circle to add, change or remove a picture. ' + L.filter(function (n) { return dzPhotoOK(P[n]); }).length + ' of ' + L.length + ' added.</div></div><button class="ap-btn" style="align-self:flex-start;" onclick="closeModal(\'dzPhotos\')">Done</button></div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 10px;">' + L.map(function (n) { return '<div style="text-align:center;font-size:13px;color:var(--text2);"><div style="display:flex;justify-content:center;margin-bottom:6px;">' + dzAvatar(n, 64, true) + '</div>' + escHtml(n) + '</div>'; }).join('') + '</div></div>';
 }
 function dzPhotoPick(name) {
   if (dzPhotos()[name] && confirm('Remove the current photo of ' + name + '? Choose Cancel to pick a new one instead.')) { dzPhotoSave(name, null); return; }

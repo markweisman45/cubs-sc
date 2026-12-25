@@ -91,6 +91,11 @@ ship them, and tell him in plain language what changed.
 - ⚾ Ramp starting points (`js/ramp-start.js`, `rs…`): `rampPersonal(name, athlete, days)` turns the position-group plan into his own (Mark, Dec 24:
   `RS_START`), on both pages. Lockout is the default track. Hoerner / PCA / Busch / Murray run from their strength program (`athlete.runWeeks`,
   synced from `PROGRAM_ROWS`). Swings build to Roster › Swings. Limits: week ≤ +15–18%, ACWR ≤ 1.3. Tests: `tests/ramp-start.test.js`, `ramp-test.js`.
+- Athlete page look (Dec 24): program.html matches the dashboard — orange = the action (`--blue*` variables hold it now, dark text on it: `--on-key`),
+  green / amber / red = status only, DM Sans + Bebas Neue, line icons (`js/athlete-look.js`, `al…`). No gradients. Baseball tab = one big number a card,
+  "Did it as planned" as the one key button, details behind "Change something".
+- Ramp chart (`js/ramp-chart.js`, `rc…`, shared; `js/ramp-chart-coach.js` = Athlete Profile card + `rcPrint` one-pager): throws / swings / sprint yards
+  by week with `RC_MARKS`; gray = sprints in his strength program. Team → Photos (`dzPhotosOpen`) = every athlete's picture in one window.
 - 🧍 Athlete rules (`js/athlete-rules.js`, My Rules → 🧍 Athlete rules): per-athlete likes / won't-do (`cubs_sc_athlete_rules_v1`,
   seeded from `AR_SEED` — Hoerner, Busch, PCA, Rolison, Rea, Dec 15). A rule = movement class (`AR_CLASSES`) or exact exercise ×
   slot (main A/B, support C/D/E) → one exercise / by phase / alternate each block (vs his last earlier program) / DB version.
@@ -133,7 +138,7 @@ ship them, and tell him in plain language what changed.
   (cat pain / schedule / load / other) → Inbox type `msg` (pain = pri 1) and Today. Replies use the normal Inbox reply.
 - AMS polish (Dec 22, consultant review — `js/ams-polish.js`, `ap…`): **icons, not emoji** on the coach dashboard — a
   MutationObserver swaps emoji in text for line icons (`AP_EMOJI` → `mwIcon`, register new paths with `mwIconAdd`; options lose
-  the emoji; `#calendarGrid` and `[data-noicon]` are skipped; program.html keeps its emoji). Color roles: orange = brand / the key
+  the emoji; `#calendarGrid` and `[data-noicon]` are skipped; program.html has its own set in `js/athlete-look.js`). Color roles: orange = brand / the key
   move (`.ap-btn-key`, `.ap-send`), red-amber-green = status only, buttons neutral (`.ap-btn`). Text floor 11 px in `.content`,
   `--text3` lighter. Ctrl+K / ⌘K quick find (`apKOpen`: pages, athletes, actions). `body[data-page]` hides the sidebar athlete
   card except on the Athlete Profile. Sync indicator says "Saving to cloud…" for changes < 2 min old; warns only when one is stuck.

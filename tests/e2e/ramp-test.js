@@ -61,7 +61,7 @@ const RAMP = { v: 1, importedAt: '2026-12-01T00:00:00Z', plans: { 'Middle IF': p
   ok('Mon shows logged + check in strip', await ap.evaluate(() => /Logged \(as planned\)/.test(document.querySelector('.rp-log .st').textContent) && !!document.querySelector('.rp-d.on .ck')));
 
   // Tue: typed values, hard swing, sore arm
-  await ap.evaluate(() => rampSel('2027-01-05')); await wait(300);
+  await ap.evaluate(() => rampSel('2027-01-05')); await wait(300); await ap.click('.rp-log .q .ch'); await wait(200);
   const tue = await ap.evaluate(() => ({ run: !!document.getElementById('rl-run-yd'), thr: !!document.getElementById('rl-thr-n') }));
   ok('Tue form: no running box (not planned)', tue.thr && !tue.run, tue);
   await ap.fill('#rl-thr-n', '45'); await ap.fill('#rl-thr-ft', '110'); await ap.fill('#rl-hit-n', '75'); await ap.fill('#rl-hit-mph', '70');
@@ -74,7 +74,7 @@ const RAMP = { v: 1, importedAt: '2026-12-01T00:00:00Z', plans: { 'Middle IF': p
 
   // Wed: offline save, then back online on next open
   db.api.offline = true;
-  await ap.evaluate(() => rampSel('2027-01-06')); await wait(300);
+  await ap.evaluate(() => rampSel('2027-01-06')); await wait(300); await ap.click('.rp-log .q .ch'); await wait(200);
   await ap.fill('#rl-run-yd', '240'); await ap.evaluate(() => { document.getElementById('rl-run-rpe').value = '5'; rampPain('none'); document.querySelector('.rp-log .sv').click(); }); await wait(800);
   ok('offline: kept on phone, not in cloud', !db.T.ramp_logs.find(r => r.day === '2027-01-06') && await ap.evaluate(() => /will send/.test(document.querySelector('.rp-log .st').textContent)));
   db.api.offline = false;
@@ -83,6 +83,8 @@ const RAMP = { v: 1, importedAt: '2026-12-01T00:00:00Z', plans: { 'Middle IF': p
   ok('back online: sent on next open', saved && saved.log.run.yd === 240 && saved.log.run.rpe === 5, saved && saved.log);
   await ap.evaluate(() => { setTab('ramp'); rampSel('2027-01-05'); }); await wait(300);
   ok('reopen shows his saved values', await ap.evaluate(() => document.getElementById('rl-hit-mph').value === '70' && document.getElementById('rl-note').value === 'Arm tight at the end' && document.querySelector('#rl-pain button.on').getAttribute('data-p') === 'arm'));
+  const look = await ap.evaluate(() => { const o = { big: (document.querySelector('.rp-big') || {}).textContent, emoji: /[⚾🎯🏏📊📋]/u.test(document.getElementById('hero').textContent + document.getElementById('tabbar').textContent) }; setTab('profile'); o.chart = document.querySelectorAll('#hero svg[role=img] g').length; setTab('ramp'); return o; });
+  ok('new look: big number, line icons, ramp chart on his profile', look.big === '45' && !look.emoji && look.chart >= 3, look);
   ok('athlete page no errors', errs.length === 0, errs);
 
   // Bad token can't write
@@ -142,6 +144,8 @@ const RAMP = { v: 1, importedAt: '2026-12-01T00:00:00Z', plans: { 'Middle IF': p
   });
   const cloudRamp = JSON.parse(db.T.cubs_sc_data.find(r => r.key === 'cubs_sc_ramp_v1').value);
   ok('running weeks wait for page load, then reach the cloud', rw.during === 0 && (rw.after || []).join() === '2027-01-04' && ((cloudRamp.athletes['Pete Crow-Armstrong'] || {}).runWeeks || []).join() === '2027-01-04', { rw, cloud: cloudRamp.athletes });
+  const chart = await p.evaluate(async () => { selectPlayer('Pete Crow-Armstrong'); enterApp('dashboard'); await new Promise(r => setTimeout(r, 1800)); return { card: !!document.querySelector('.rc-card svg'), page: /<table>/.test(rcPageHTML('Pete Crow-Armstrong')) && !/undefined|NaN/.test(rcPageHTML('Pete Crow-Armstrong')) }; });
+  ok('ramp chart on Athlete Profile and one-pager', chart.card && chart.page, chart);
   ok('coach no errors', c.errors.length === e0, c.errors.slice(e0));
   console.log(JSON.stringify(R, null, 1));
   console.log(Object.values(R).every(v => v === 'PASS') ? 'ALL PASSED' : 'SOME FAILED');
