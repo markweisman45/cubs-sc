@@ -42,6 +42,19 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   await push('Michael Busch', '2026-11-30', 3, 'Today Test Busch');
   const nico = db.T.athlete_programs.find(r => r.athlete === 'Nico Hoerner'), busch = db.T.athlete_programs.find(r => r.athlete === 'Michael Busch');
   ok('programs pushed', !!nico && !!busch);
+  // Inbox overlap alert: queued next block = no alert; two running = Fix (never lists the queued one); queued too early = dates only
+  const ov = await p.evaluate(async () => {
+    await loadProgramRows(); if (!document.getElementById("of-board")) { enterApp("inbox"); await new Promise(r => setTimeout(r, 500)); }
+    const keep = PROGRAM_ROWS.slice(), mk = (id, start, weeks) => { const r = JSON.parse(JSON.stringify(keep.find(x => x.athlete === 'Nico Hoerner'))); r.id = id; r.name = id; r.athlete = 'Dansby Swanson'; r.pb.startDate = start; r.pb.weekData = Array.from({ length: weeks }, () => JSON.parse(JSON.stringify(r.pb.weekData[0]))); r.log = {}; return r; };
+    const run = L => { PROGRAM_ROWS = L; renderRosterBoard(); return [...document.querySelectorAll('.of-dupe')].map(x => x.textContent); };
+    const o = { queued: run([mk('Now', '2026-12-07', 3), mk('Next', '2026-12-28', 4), mk('After', '2027-01-25', 4)]), two: run([mk('Now', '2026-12-07', 3), mk('Now 2', '2026-12-14', 2), mk('Next', '2026-12-28', 4)]), early: run([mk('Now', '2026-12-07', 3), mk('Next', '2026-12-21', 4)]) };
+    PROGRAM_ROWS = [mk('Now', '2026-12-07', 3), mk('Now 2', '2026-12-14', 2), mk('Next', '2026-12-28', 4)];
+    const _c = window.confirm; window.confirm = m => { o.ask = m; return false; }; ofFixDupes('Dansby Swanson'); window.confirm = _c;
+    PROGRAM_ROWS = keep; renderRosterBoard(); return o;
+  });
+  ok('queued blocks are not flagged', ov.queued.length === 0, ov);
+  ok('two running: counted right, Fix never lists the queued block', ov.two.length === 1 && /has 2 programs running/.test(ov.two[0]) && /Fix$/.test(ov.two[0]) && /• Now \(/.test(ov.ask) && !/Next/.test(ov.ask), ov);
+  ok('queued too early: shows dates, no take-down', ov.early.length === 1 && /overlap/.test(ov.early[0]) && !/Fix/.test(ov.early[0]), ov);
 
   // B. His link: ✉️ Message coach (and the coach preview never sends)
   const ath = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });

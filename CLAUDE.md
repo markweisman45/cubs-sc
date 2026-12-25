@@ -160,6 +160,8 @@ ship them, and tell him in plain language what changed.
   only claims changes beyond the smallest worthwhile change. Plan has one menu (`PLAN_TABS` + `PLAN_TOOLS`); builder tools sit
   above a full-width week. Pages open at the top. Pain has ✓ Resolved (`phResolve`) — clears that report on Team / Spring /
   Today; a new report shows again. Tests: `tests/e2e/design-test.js`.
+- Overlap alert (`ofOverlaps`, offseason.js; Inbox): only programs whose dates overlap. A block queued for after the current one is normal and
+  must never be flagged or offered for take-down (take-down can't be undone).
 - Data trust (`js/data-trust.js`, `dt…`): 1RM dates in `cubs_sc_1rm_dates_v1` (src test / est; 1RMs already on file on
   2026-12-16 are `known:false` "on file since"), retest due after 12 weeks; newest VALD session date; Team marks session
   load "partial" when finished sessions lack RPE × minutes (and hides the % change).
