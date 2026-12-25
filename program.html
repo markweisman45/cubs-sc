@@ -1044,7 +1044,7 @@ function exHTML(wi, di, bi, ei, block, ex, tag){
   var hasWhy = enr.mechanism_text || (Array.isArray(enr.sport_transfer) && enr.sport_transfer.length);
   h += '<div class="ex-actions"><button class="link" onclick="toggleEl(\'nb' + id + '\')">' + (note ? '✎ Edit note' : '+ Note for coach') + '</button>'
     + (hasWhy ? '<button class="link" onclick="toggleEl(\'why' + id + '\')">Why this exercise</button>' : '') + '</div>';
-  h += '<div class="note-box' + (note ? ' open' : '') + '" id="nb' + id + '"><textarea placeholder="How did it feel? Anything your coach should know?" oninput="setNote(\'' + id + '\',this.value)">' + esc(note) + '</textarea></div>';
+  h += '<div class="note-box' + (note ? ' open' : '') + '" id="nb' + id + '"><textarea placeholder="How did it feel?" oninput="setNote(\'' + id + '\',this.value)">' + esc(note) + '</textarea></div>';
   if (hasWhy) {
     var bt = Array.isArray(enr.sport_transfer) ? enr.sport_transfer.find(function(t){ return t.sport === 'Baseball'; }) : null;
     h += '<div class="why" id="why' + id + '">'
@@ -1491,7 +1491,7 @@ function saveFinish(){
   var mins = Math.round(parseFloat(F.min) || 0);
   if (!F.rpe) { alert('Rate how hard the session was (1–10).'); return; }
   if (!(mins >= 1 && mins <= 300)) { alert('Enter how many minutes the session took.'); return; }
-  if (F.pain === null) { alert('Let your coach know: did anything hurt today?'); return; }
+  if (F.pain === null) { alert('Did anything hurt today?'); return; }
   if (F.pain && !F.areas.length) { alert('Pick where it hurt.'); return; }
   var wi = S.week, di = S.day, day = PROG.weekData[wi].days[di];
   if (F.markRest) fillDayAsWritten(wi, di, false);
@@ -1546,7 +1546,7 @@ async function init(){
   }
   var pb = null;
   try { pb = typeof row.pb_state === 'string' ? JSON.parse(row.pb_state) : row.pb_state; } catch(e) {}
-  if (!pb || !pb.weekData || !pb.weekData.length) { document.getElementById('root').innerHTML = '<div class="err">This program has no weeks yet. Ask your coach to re-send it.</div>'; return; }
+  if (!pb || !pb.weekData || !pb.weekData.length) { document.getElementById('root').innerHTML = '<div class="err">This program has no weeks yet.</div>'; return; }
   PROG = { id: String(id), athlete: row.athlete, name: row.name, weekData: pb.weekData, startDate: pb.startDate || null, note: pb.pushNote || row.notes || '', messages: pb.messages || [], speed: pb.speedSummary || null,
     ver: pb.structVer || 0, updatedAt: row.updated_at || null, lastChange: pb.lastChange || null, pb: pb };
   if (PROG.note && /^[a-z_]+ · \d+ weeks · /.test(PROG.note)) PROG.note = '';   // auto-generated summary, not a coach message
@@ -1729,6 +1729,6 @@ var THROW = null, THROW_LOADED = false;
 <script src="js/athlete-look.js?v=ebf93594"></script>
 <script src="js/ramp-chart.js?v=e3c01c0c"></script>
 <script src="js/ramp-start.js?v=d1abd681"></script>
-<script src="js/ramp-athlete.js?v=8f80fe77"></script>
+<script src="js/ramp-athlete.js?v=8e83a456"></script>
 </body>
 </html>
