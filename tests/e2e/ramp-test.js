@@ -133,6 +133,15 @@ const RAMP = { v: 1, importedAt: '2026-12-01T00:00:00Z', plans: { 'Middle IF': p
     return { track: a.track, peak: a.peakSwings, codes: rampData().plans.CF.map(d => d[1]).join(''), wk: rampWeekAgg('Pete Crow-Armstrong')['2027-02-15'].throws };
   });
   ok('import: spring and lockout days kept apart, lockout by default', im.track === 'L' && im.peak === 110 && im.codes === 'LS' && im.wk === 50, im);
+  // Running weeks: a save made during page load would never reach the cloud, so it waits
+  const rw = await p.evaluate(async () => {
+    PROGRAM_ROWS.push({ id: 'rw', athlete: 'Pete Crow-Armstrong', name: 'Speed', log: {}, pb: { startDate: '2027-01-04', weekData: [{ days: [{ day: 'Mon', type: 'lift', blocks: [{ blockType: 'speed', exercises: [{ type: 'speed', name: '2pt Start (LSV)', cat: 'Acceleration', sets: '3', reps: '1', distance: '20yd', pct: '95%' }] }] }] }] } });
+    _syncBooting = true; rampSyncRunWeeks(); const during = (rampData().athletes['Pete Crow-Armstrong'].runWeeks || []).length;
+    _syncBooting = false; await new Promise(r => setTimeout(r, 5000));
+    return { during, after: rampData().athletes['Pete Crow-Armstrong'].runWeeks };
+  });
+  const cloudRamp = JSON.parse(db.T.cubs_sc_data.find(r => r.key === 'cubs_sc_ramp_v1').value);
+  ok('running weeks wait for page load, then reach the cloud', rw.during === 0 && (rw.after || []).join() === '2027-01-04' && ((cloudRamp.athletes['Pete Crow-Armstrong'] || {}).runWeeks || []).join() === '2027-01-04', { rw, cloud: cloudRamp.athletes });
   ok('coach no errors', c.errors.length === e0, c.errors.slice(e0));
   console.log(JSON.stringify(R, null, 1));
   console.log(Object.values(R).every(v => v === 'PASS') ? 'ALL PASSED' : 'SOME FAILED');
