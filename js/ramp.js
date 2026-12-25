@@ -168,6 +168,8 @@
   }
   // Athletes whose running is their strength program: the weeks that program has speed work
   function syncRunWeeks() {
+    // Saves made while the page is still loading aren't sent to the cloud — wait until it's done
+    if (typeof _syncBooting !== 'undefined' && _syncBooting) { setTimeout(syncRunWeeks, 2000); return; }
     if (!R || !R.athletes || typeof PROGRAM_ROWS === 'undefined' || !PROGRAM_ROWS.length || typeof mrWeekSpeed !== 'function') return;
     var changed = false;
     Object.keys(R.athletes).forEach(function (n) {
