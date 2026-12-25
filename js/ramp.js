@@ -210,6 +210,8 @@
     });
     return W;
   }
+  window.rampDays = function (name) { var a = R && R.athletes[name]; return a ? daysFor(a) : []; };
+  window.rampStartText = function (n) { return R && R.athletes[n] ? startLabel(n).replace(/^ · /, '') : ''; };
   window.rampWeekAgg = function (name) { var a = R && R.athletes[name]; return a ? weekAgg(daysFor(a)) : {}; };
 
   // ── Athletes' logs: what they actually did (ramp_logs; saved from their link) ──
@@ -232,6 +234,7 @@
     return RL_LOADING;
   }
   window.rampLogsReload = function () { return rlLoad(true); };
+  Hooks.emit('ramp:changed');   // this file loads late: anything already on screen can add the ramp
   setTimeout(function () { rlLoad(); }, 2500);
   setInterval(function () { if (document.visibilityState === 'visible') rlLoad(true); }, 5 * 60 * 1000);
 
@@ -471,5 +474,5 @@
 
   // Cloud data loads after first paint — pick up the ramp key when it lands
   var _seen = localStorage.getItem(KEY);
-  setInterval(function () { var v = localStorage.getItem(KEY); if (v !== _seen) { _seen = v; load(); rerender(); } }, 3000);
+  setInterval(function () { var v = localStorage.getItem(KEY); if (v !== _seen) { _seen = v; load(); rerender(); Hooks.emit('ramp:changed'); } }, 3000);
 })();

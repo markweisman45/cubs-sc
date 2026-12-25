@@ -23,37 +23,31 @@
 
   var st = document.createElement('style');
   st.textContent = ''
-    + '.rp-wk{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px;}'
-    + '.rp-wk button{background:var(--surface2);border:1px solid var(--border);color:var(--text2);border-radius:10px;padding:6px 12px;font-size:14px;cursor:pointer;}'
-    + '.rp-wk span{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);}'
-    + '.rp-days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:14px;}'
-    + '.rp-d{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:7px 0 6px;text-align:center;cursor:pointer;}'
-    + '.rp-d .a{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.08em;}'
-    + '.rp-d .b{font-family:"Bebas Neue",sans-serif;font-size:20px;color:#fff;line-height:1.1;}'
-    + '.rp-d i{display:block;height:4px;border-radius:2px;margin:3px 8px 0;background:var(--c,transparent);}'
-    + '.rp-d.on{border-color:var(--blue-l);background:rgba(91,140,245,.14);}'
-    + '.rp-d.td .a{color:var(--blue-l);}'
-    + '.rp-d.off{opacity:.45;}'
-    + '.rp-c{margin:0 0 12px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--k,var(--blue-l));}'
-    + '.rp-c .h{display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:6px;}'
-    + '.rp-c .t{font-size:15px;color:#fff;line-height:1.45;}'
-    + '.rp-c .g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}'
-    + '.rp-c .g div{background:var(--surface2);border-radius:10px;padding:8px 10px;}'
-    + '.rp-c .g b{display:block;font-family:"DM Mono",monospace;font-size:17px;color:#fff;font-weight:500;}'
-    + '.rp-c .g span{font-size:10px;color:var(--text3);font-weight:600;letter-spacing:.04em;}'
-    + '.rp-lv{display:inline-block;padding:2px 8px;border-radius:100px;font-size:10px;font-weight:700;letter-spacing:.04em;background:rgba(255,255,255,.08);color:var(--text2);}'
-    + '.rp-note{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:rgba(252,211,77,.1);border:1px solid rgba(252,211,77,.3);color:#FCD34D;font-size:13px;font-weight:600;}'
-    + '.rp-off{padding:28px 14px;text-align:center;color:var(--text2);font-size:15px;border-radius:16px;background:var(--surface);border:1px solid var(--border);margin-bottom:12px;}'
-    + '.rp-key{font-size:11px;color:var(--text3);line-height:1.6;margin:6px 2px 90px;}'
-    + '.rp-key b{color:var(--text2);}'
-    + '.rp-d .ck{position:absolute;top:3px;right:5px;font-size:9px;color:#4ade80;}'
-    + '.rp-d{position:relative;}'
-    + '.rp-log{margin:0 0 12px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--border);border-left:3px solid #4ade80;}'
-    + '.rp-log .h{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}'
-    + '.rp-log .q{display:flex;gap:8px;margin-bottom:12px;}'
-    + '.rp-log .q button{flex:1;padding:10px 6px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:#fff;font-size:13px;font-weight:700;cursor:pointer;}'
-    + '.rp-log .q button.pl{background:rgba(74,222,128,.14);border-color:rgba(74,222,128,.45);color:#4ade80;}'
-    + '.rp-log .sec{font-size:11px;font-weight:700;color:var(--text2);margin:10px 0 6px;}'
+    + '.rp-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;}.rp-top .hero-date{letter-spacing:0;text-transform:none;font-size:13px;color:var(--text2);}'
+    + '.rp-wkn{text-align:right;}.rp-wkn b{display:block;font:400 23px/1 "Bebas Neue",sans-serif;color:var(--blue-l);letter-spacing:.02em;}.rp-wkn span{font-size:13px;color:var(--text2);}'
+    + '.rp-days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:16px;}'
+    + '.rp-d{position:relative;text-align:center;cursor:pointer;padding:6px 3px 5px;border-radius:10px;border:1px solid transparent;}'
+    + '.rp-d .v{height:42px;display:flex;align-items:flex-end;}.rp-d i{display:block;width:100%;border-radius:3px;background:#454B59;}'
+    + '.rp-d .a{font-size:12px;color:var(--text2);margin-top:6px;}.rp-d .b{font:400 20px/1.1 "Bebas Neue",sans-serif;color:#fff;}'
+    + '.rp-d.on{border-color:rgba(249,115,22,.6);background:rgba(249,115,22,.1);}.rp-d.on i{background:var(--blue-l);}.rp-d.on .a{color:#fff;}.rp-d.td .a{color:#fff;font-weight:700;}.rp-d.off .b{color:var(--text3);}'
+    + '.rp-d .ck{position:absolute;top:2px;right:4px;font-size:12px;font-weight:800;color:#4ade80;}'
+    + '.rp-wk{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px;font-size:12px;color:var(--text3);}.rp-wk button{background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:10px;width:44px;height:36px;font-size:18px;cursor:pointer;}'
+    + '.rp-c{margin:0 0 10px;padding:15px;border-radius:14px;background:var(--surface);border:1px solid var(--border);}'
+    + '.rp-c .l{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--text);}.rp-c .l .al-i{color:var(--blue-l);}'
+    + '.rp-c .h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--text2);}.rp-c .h>span:last-child{text-align:right;}'
+    + '.rp-c .m{display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px;}.rp-big{font:400 54px/.9 "Bebas Neue",sans-serif;color:#fff;}.rp-u{font-size:14px;color:var(--text2);}'
+    + '.rp-c .s{text-align:right;}.rp-c .s b{display:block;font:400 30px/1 "Bebas Neue",sans-serif;color:#fff;}.rp-c .s span{font-size:13px;color:var(--text2);}'
+    + '.rp-c .p{height:6px;border-radius:3px;background:var(--surface3);margin-top:12px;overflow:hidden;}.rp-c .p i{display:block;height:100%;background:var(--blue-l);}.rp-c .c{font-size:12.5px;color:var(--text2);margin-top:6px;}'
+    + '.rp-c .t{font-size:15px;line-height:1.45;color:var(--text);margin-top:10px;}'
+    + '.rp-rows>div{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;font-size:14px;line-height:1.4;}.rp-rows>div+div{border-top:1px solid var(--border);margin-top:12px;padding-top:12px;}.rp-rows>div>span:last-child{text-align:right;}'
+    + '.rp-rows>div.lg{display:block;}.rp-rows>div.lg>span:last-child{display:block;text-align:left;margin-top:8px;}ul.t{list-style:none;}ul.t li{padding:7px 0;border-top:1px solid var(--border);}ul.t li:first-child{border-top:none;padding-top:2px;}ul.t li:last-child{padding-bottom:0;}'
+    + '.rp-ms{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;margin-top:14px;font-size:13px;font-weight:600;}.rp-ms b{display:inline-flex;width:17px;height:17px;border-radius:50%;background:var(--text);color:#14161D;font-size:11px;align-items:center;justify-content:center;margin-right:7px;}.rp-ms span{display:block;margin-left:24px;font-weight:400;color:var(--text2);}'
+    + '.rp-note{margin:0 0 10px;padding:12px 14px;border-radius:12px;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-size:14px;line-height:1.4;}'
+    + '.rp-off{padding:30px 14px;text-align:center;color:var(--text2);font-size:15px;border-radius:14px;background:var(--surface);border:1px solid var(--border);margin-bottom:12px;}'
+    + '.rp-key{font-size:13px;color:var(--text2);line-height:1.55;margin:14px 2px 60px;}.rp-key summary{display:flex;align-items:center;gap:7px;cursor:pointer;padding:8px 0;list-style:none;}.rp-key summary::-webkit-details-marker{display:none;}.rp-key p{margin:6px 0;}.rp-key b{color:var(--text);}'
+    + '.rp-log{margin:14px 0 12px;}.rp-log .more{display:none;margin-top:10px;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--border);}.rp-log.open .more{display:block;}'
+    + '.rp-log .q button{font-size:14px;font-weight:600;cursor:pointer;border:none;background:none;color:var(--text2);padding:12px 8px;}.rp-log .q .pl{width:100%;padding:16px;border-radius:14px;background:var(--blue-l);color:var(--on-key);font-size:17px;font-weight:700;}.rp-log .q .pl.did{background:none;border:1px solid var(--border2);color:var(--text);font-size:15px;padding:12px;}.rp-log .q2{display:flex;justify-content:center;gap:22px;margin-top:4px;}'
+    + '.rp-log .sec{font-size:13px;font-weight:700;color:var(--text);margin:14px 0 6px;}.rp-log .more .sec:first-child{margin-top:0;}'
     + '.rp-log .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}'
     + '.rp-log label{display:block;font-size:10px;color:var(--text3);font-weight:600;letter-spacing:.04em;}'
     + '.rp-log input,.rp-log select,.rp-log textarea{width:100%;box-sizing:border-box;margin-top:3px;padding:9px 8px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:#fff;font-size:16px;font-family:inherit;}'
@@ -63,7 +57,7 @@
     + '.rp-log .chips button{padding:7px 12px;border-radius:100px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:12px;font-weight:700;cursor:pointer;}'
     + '.rp-log .chips button.on{background:rgba(248,113,113,.18);border-color:#f87171;color:#fca5a5;}'
     + '.rp-log .chips button.on.ok{background:rgba(74,222,128,.14);border-color:#4ade80;color:#4ade80;}'
-    + '.rp-log .sv{margin-top:12px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-l);color:#fff;font-size:15px;font-weight:800;cursor:pointer;}'
+    + '.rp-log .sv{margin-top:12px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-l);color:var(--on-key);font-size:15px;font-weight:800;cursor:pointer;}'
     + '.rp-log .st{font-size:11px;color:var(--text3);text-align:center;margin-top:8px;}'
     + '.rp-log .st.ok{color:#4ade80;}'
     + '.rp-log .st.bad{color:#fbbf24;}';
@@ -105,7 +99,7 @@
   function dayOf(dk) { for (var i = 0; i < DAYS.length; i++) if (DAYS[i][IX.date] === dk) return DAYS[i]; return null; }
   function tabBtn() {
     var bar = document.getElementById('tabbar'); if (!bar || document.getElementById('tab-ramp') || !DAYS.length) return;
-    var b = document.createElement('button'); b.id = 'tab-ramp'; b.innerHTML = '<span class="ti">⚾</span>BASEBALL';
+    var b = document.createElement('button'); b.id = 'tab-ramp'; b.innerHTML = '<span class="ti" data-ico="ball"></span>Baseball';
     b.onclick = function () { setTab('ramp'); };
     var prof = document.getElementById('tab-profile'); bar.insertBefore(b, prof || null);
   }
@@ -209,68 +203,80 @@
     var status = st === 'saving' ? '<div class="st">Saving…</div>'
       : (st === 'bad' || PENDING[dk]) ? '<div class="st bad">Saved on your phone — will send when you\'re back online.</div>'
       : saved ? '<div class="st ok">✓ Logged ' + (L.skip ? '(skipped) ' : L.plan ? '(as planned) ' : '') + saved + '</div>' : '';
-    var h = '<div class="rp-log"><div class="h"><span>📝 What you did</span>' + (L.at ? '<span style="color:#4ade80;">✓ LOGGED</span>' : '') + '</div>';
+    var h = '<div class="rp-log' + (OPEN || preview ? ' open' : '') + '">';
     if (preview) h += '<div class="st" style="margin:0 0 10px;">Coach preview — athletes log this on their link.</div>';
-    else h += '<div class="q"><button class="pl" onclick="rampLogPlanned()">✓ Did it as planned</button><button onclick="rampLogSkip()">Skipped today</button></div>';
-    if (P.thr) h += '<div class="sec">🎯 Throwing</div><div class="row">' + inp('rl-thr-n', 'THROWS', pv(L.thr, 'n'), P.thr.n || '') + '</div>' + inp('rl-thr-ft', 'LONGEST (FT)', pv(L.thr, 'ft'), P.thr.ft || '') + '</div>' + mph('thr', pv(L.thr, 'mph'), A.maxThrow) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-thr-rpe', pv(L.thr, 'rpe')) + '</div>';
-    if (P.hit) h += '<div class="sec">🏏 Hitting</div><div class="row">' + inp('rl-hit-n', 'SWINGS', pv(L.hit, 'n'), P.hit.n || '') + '</div>' + (P.hit.live ? inp('rl-hit-live', 'LIVE PITCHES', pv(L.hit, 'live'), P.hit.live) + '</div>' : '<div></div>') + mph('hit', pv(L.hit, 'mph'), A.maxBat) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-hit-rpe', pv(L.hit, 'rpe')) + '</div>';
-    if (P.run) h += '<div class="sec">🏃 Running</div><div class="row">' + inp('rl-run-yd', 'SPRINT YD', pv(L.run, 'yd'), P.run.yd || '') + '</div><div></div>' + mph('run', pv(L.run, 'mph'), A.maxSprint) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-run-rpe', pv(L.run, 'rpe')) + '</div>';
+    else h += '<div class="q"><button class="pl' + (L.at ? ' did' : '') + '" onclick="rampLogPlanned()">' + (L.at ? 'Log again as planned' : 'Did it as planned') + '</button><div class="q2"><button class="ch" onclick="rampLogOpen()" aria-expanded="' + OPEN + '">' + (OPEN ? 'Hide details' : 'Change something') + '</button><button onclick="rampLogSkip()">Skipped today</button></div></div>';
+    h += status + '<div class="more">';
+    if (P.thr) h += '<div class="sec">Throwing</div><div class="row">' + inp('rl-thr-n', 'THROWS', pv(L.thr, 'n'), P.thr.n || '') + '</div>' + inp('rl-thr-ft', 'LONGEST (FT)', pv(L.thr, 'ft'), P.thr.ft || '') + '</div>' + mph('thr', pv(L.thr, 'mph'), A.maxThrow) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-thr-rpe', pv(L.thr, 'rpe')) + '</div>';
+    if (P.hit) h += '<div class="sec">Hitting</div><div class="row">' + inp('rl-hit-n', 'SWINGS', pv(L.hit, 'n'), P.hit.n || '') + '</div>' + (P.hit.live ? inp('rl-hit-live', 'LIVE PITCHES', pv(L.hit, 'live'), P.hit.live) + '</div>' : '<div></div>') + mph('hit', pv(L.hit, 'mph'), A.maxBat) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-hit-rpe', pv(L.hit, 'rpe')) + '</div>';
+    if (P.run) h += '<div class="sec">Running</div><div class="row">' + inp('rl-run-yd', 'SPRINT YD', pv(L.run, 'yd'), P.run.yd || '') + '</div><div></div>' + mph('run', pv(L.run, 'mph'), A.maxSprint) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-run-rpe', pv(L.run, 'rpe')) + '</div>';
     var chip = function (p, t) { var on = (L.pain || '') === p; return '<button data-p="' + p + '" class="' + (on ? 'on' + (p === 'none' ? ' ok' : '') : '') + '"' + (preview ? ' disabled' : ' onclick="rampPain(\'' + p + '\')"') + '>' + t + '</button>'; };
     h += '<div class="sec">Anything sore or tight?</div><div class="chips" id="rl-pain">' + chip('none', 'All good') + chip('arm', 'Arm / shoulder') + chip('leg', 'Hamstring / leg') + chip('other', 'Other') + '</div>';
     h += '<div class="sec">Note (optional)</div><textarea id="rl-note" rows="2" maxlength="500" placeholder="Anything your coach should know"' + (preview ? ' disabled' : '') + '>' + e(L.note || '') + '</textarea>';
     if (!preview) h += '<button class="sv" onclick="rampLogSave()">Save</button>';
-    return h + status + '</div>';
+    return h + '</div></div>';
   }
 
   // ── View ───────────────────────────────────────────────────────────────
-  var KC = ['#5A6680', '#5EEAD4', '#2DD4BF', '#5B8CF5', '#A78BFA', '#F87171', '#F87171'];
   var HL = ['', 'Tee & flips', 'Front toss / BP', 'Velo machine', 'Mixed pitch / Trajekt', 'Live arm', 'Game / sim'];
   var TL = ['', 'Catch play / long toss', 'Position throws', 'Off fielding', 'To bases', 'Game'];
   var RL = ['', 'Linear', 'Curved / decels', 'Reaction', 'Game-speed reads', 'Game running'];
-  function target(pct, max, dec) {
-    if (!pct) return '';
-    var mph = max ? (pct * max).toFixed(dec || 0) + ' mph' : '';
-    return '<div class="g"><div><b>' + Math.round(pct * 100) + '%</b><span>OF MAX</span></div><div><b>' + (mph || '—') + '</b><span>TARGET</span></div><div><b>' + rpe(pct) + '</b><span>RPE /10</span></div></div>';
-  }
-  function card(icon, label, k, text, extra, lv, lvl) {
-    if (!text) return '';
-    return '<div class="rp-c" style="--k:' + KC[lv || 0] + ';"><div class="h"><span>' + icon + ' ' + label + '</span>' + (lv ? '<span class="rp-lv">Lvl ' + lv + ' · ' + e(lvl[lv] || '') + '</span>' : '') + '</div><div class="t">' + e(text) + '</div>' + (extra || '') + '</div>';
+  var OPEN = false, ic = function (n, z) { return typeof alIcon === 'function' ? alIcon(n, z || 18) : ''; };
+  var nm = function (n, u) { return '<span class="rp-big">' + Number(n).toLocaleString() + '</span> <span class="rp-u">' + u + '</span>'; };
+  var plain = function (t) { return String(t || '').replace(/ · \d+$/, ''); };
+  // One card: the number that matters, his target, then what to do
+  function card(o) {
+    if (!o.text) return '';
+    var pc = Math.round((o.pct || 0) * 100);
+    return '<div class="rp-c"><div class="h"><span class="l">' + ic(o.icon) + o.label + '</span><span>' + (o.lv ? e(o.lv) : '') + (o.pct ? (o.lv ? ' · ' : '') + 'RPE ' + rpe(o.pct) : '') + '</span></div>'
+      + (o.main || o.side ? '<div class="m"><div>' + (o.main || '') + '</div>' + (o.side ? '<div class="s"><b>' + o.side[0] + '</b><span>' + e(o.side[1]) + '</span></div>' : '') + '</div>' : '')
+      + (pc ? '<div class="p"><i style="width:' + pc + '%"></i></div><div class="c">' + (o.cap ? e(o.cap) : pc + '% of your ' + (o.max ? o.max + ' mph ' : '') + 'max') + (o.extra ? ' · ' + e(o.extra) : '') + '</div>' : '')
+      + (function (L) { return L.length > 2 ? '<ul class="t">' + L.map(function (x) { return '<li>' + e(x.charAt(0).toUpperCase() + x.slice(1)) + '</li>'; }).join('') + '</ul>' : '<div class="t">' + e(o.text) + '</div>'; })(String(o.text).split(' + ')) + '</div>';
   }
   function rampHTML() {
-    var A = RAMP.athlete, d = dayOf(SEL), sel = D(SEL), ws = monday(sel), td = todayISO();
-    var trk = (A.track || 'L') === 'L' ? 'Lockout track' : 'Spring track';
-    var h = '<div class="hero"><div class="hero-date">⚾ BASEBALL RAMP' + (SEL === td ? ' <span class="today-pill">TODAY</span>' : '') + '</div>'
-      + '<div class="hero-name">' + e(sel.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })) + '</div>'
-      + '<div class="hero-prog">' + (d ? 'Week ' + d[IX.week] + ' · ' + e(d[IX.phase]) + ' · ' : '') + trk + '</div>';
-    h += '<div class="rp-wk"><button onclick="rampNav(-7)">‹</button><span>Week of ' + e(ws.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '</span><button onclick="rampNav(7)">›</button></div><div class="rp-days">';
-    for (var i = 0; i < 7; i++) {
+    var A = RAMP.athlete, d = dayOf(SEL), sel = D(SEL), ws = monday(sel), td = todayISO(), wks = DAYS.length ? DAYS[DAYS.length - 1][IX.week] : 0, tot = [], mx = 1, i;
+    for (i = 0; i < 7; i++) { var x0 = dayOf(iso(add(ws, i))); tot.push(x0 ? x0[IX.throws] + x0[IX.swings] : 0); mx = Math.max(mx, tot[i]); }
+    var h = '<div class="hero"><div class="rp-top"><div><div class="hero-date">' + e(sel.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })) + (SEL === td ? ' <span class="today-pill">Today</span>' : '') + '</div><div class="hero-name">Baseball</div></div>'
+      + (d ? '<div class="rp-wkn"><b>Week ' + d[IX.week] + ' of ' + wks + '</b><span>' + e(String(d[IX.phase]).replace(/^Lockout:\s*/, '').replace(/\s*[—(].*$/, '').replace(/^./, function (c) { return c.toUpperCase(); })) + '</span></div>' : '') + '</div>';
+    h += '<div class="rp-days">';
+    for (i = 0; i < 7; i++) {
       var dt = add(ws, i), dk = iso(dt), x = dayOf(dk), work = x && (x[IX.throws] || x[IX.swings] || x[IX.sprintYd] || x[IX.running] || x[IX.defense]);
-      var c = !x ? 'transparent' : /game|sim/i.test(x[IX.throwing] + x[IX.hitting]) ? '#F87171' : work ? '#5B8CF5' : 'rgba(255,255,255,.12)';
-      h += '<div class="rp-d' + (dk === SEL ? ' on' : '') + (dk === td ? ' td' : '') + (!work ? ' off' : '') + '" style="--c:' + c + ';" onclick="rampSel(\'' + dk + '\')">' + (LOGS[dk] ? '<span class="ck">✓</span>' : '') + '<div class="a">' + dt.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase() + '</div><div class="b">' + dt.getDate() + '</div><i></i></div>';
+      h += '<div class="rp-d' + (dk === SEL ? ' on' : '') + (dk === td ? ' td' : '') + (!work ? ' off' : '') + '" onclick="rampSel(\'' + dk + '\')" role="button" tabindex="0" aria-label="' + dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + '"><div class="v"><i style="height:' + (tot[i] ? Math.max(6, Math.round(tot[i] / mx * 40)) : 3) + 'px"></i></div>' + (LOGS[dk] ? '<span class="ck">✓</span>' : '') + '<div class="a">' + dt.toLocaleDateString('en-US', { weekday: 'short' }) + '</div><div class="b">' + dt.getDate() + '</div></div>';
     }
-    h += '</div>';
+    h += '</div><div class="rp-wk"><button onclick="rampNav(-7)" aria-label="Previous week">‹</button><span>Bar height = throws + swings</span><button onclick="rampNav(7)" aria-label="Next week">›</button></div>';
     if (!d) {
       h += '<div class="rp-off">' + (DAYS.length && SEL < DAYS[0][IX.date] ? 'The ramp starts ' + D(DAYS[0][IX.date]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '.' : 'Nothing on the ramp this day.') + '</div>';
     } else {
-      if (d[IX.note] && !/^off$/i.test(d[IX.note])) h += '<div class="rp-note">📌 ' + e(d[IX.note]) + '</div>';
+      if (d[IX.note] && !/^off$/i.test(d[IX.note])) h += '<div class="rp-note">' + e(d[IX.note]) + '</div>';
       var prog = rsStart((PROG && PROG.athlete) || '', A).run === 'program' && (A.runWeeks || []).indexOf(iso(ws)) >= 0 && !/^off$/i.test(d[IX.note]);
       var rest = !prog && !d[IX.throwing] && !d[IX.hitting] && !d[IX.running] && !d[IX.defense];
-      if (rest) h += '<div class="rp-off">🛌 Off — recover.</div>';
+      if (rest) h += '<div class="rp-off">Off. Recover well.</div>';
       else {
-        var thr = String(d[IX.throwing] || '').replace(/position cap/i, A.cap ? A.cap + ' ft' : 'position cap');
-        h += card('🎯', 'Throwing', 'tc', thr, target(d[IX.tp], A.maxThrow, 0) + (d[IX.throws] ? '<div class="g"><div><b>' + d[IX.throws] + '</b><span>THROWS</span></div><div><b>' + e(/^\d+$/.test(d[IX.maxThrow]) ? d[IX.maxThrow] + ' ft' : (String(d[IX.maxThrow]) === 'cap' && A.cap ? A.cap + ' ft' : (String(d[IX.maxThrow] || '—').replace(/^\w/, function (c) { return c.toUpperCase(); })))) + '</b><span>LONGEST</span></div><div><b>' + (A.maxThrow || '—') + '</b><span>YOUR MAX MPH</span></div></div>' : ''), d[IX.tc], TL);
-        h += card('🧤', 'Defense', '', d[IX.defense], '', 0, TL);
-        h += card('🏏', 'Hitting', 'hc', d[IX.hitting], target(d[IX.sp], A.maxBat, 0) + (d[IX.swings] ? '<div class="g"><div><b>' + d[IX.swings] + '</b><span>SWINGS</span></div><div><b>' + (d[IX.pitches] || '—') + '</b><span>LIVE PITCHES</span></div><div><b>' + (A.maxBat || '—') + '</b><span>YOUR MAX MPH</span></div></div>' : ''), d[IX.hc], HL);
-        if (prog) h += card('🏃', 'Running', '', 'Follow the speed work in your strength program (TODAY tab).', '', 0, RL);
-        else h += card('🏃', 'Running', 'rc', d[IX.running], target(d[IX.rp], A.maxSprint, 1) + (d[IX.sprintYd] || d[IX.accels] ? '<div class="g"><div><b>' + (d[IX.sprintYd] || 0) + '</b><span>SPRINT YD</span></div><div><b>' + (d[IX.accels] || 0) + '</b><span>ACCELS</span></div><div><b>' + (d[IX.curved] || 0) + '</b><span>CURVED</span></div></div>' : ''), d[IX.rc], RL);
+        var ft = planned(d).thr, mph = function (p, m, dec) { return m ? (p * m).toFixed(dec || 0) + ' mph' : Math.round(p * 100) + '%'; };
+        h += card({ icon: 'ball', label: 'Throwing', lv: TL[d[IX.tc]], text: plain(String(d[IX.throwing] || '').replace(/position cap/i, A.cap ? A.cap + ' ft' : 'position cap')), main: d[IX.throws] ? nm(d[IX.throws], 'throws') : '', side: d[IX.tp] ? [mph(d[IX.tp], A.maxThrow), ft && ft.ft ? 'out to ' + ft.ft + ' ft' : 'top velo'] : null, pct: d[IX.tp], max: A.maxThrow });
+        h += card({ icon: 'bat', label: 'Hitting', lv: HL[d[IX.hc]], text: d[IX.hitting], main: d[IX.swings] ? nm(d[IX.swings], 'swings') : '', side: d[IX.sp] ? [mph(d[IX.sp], A.maxBat), 'bat speed'] : null, pct: d[IX.sp], max: A.maxBat, extra: d[IX.pitches] ? d[IX.pitches] + ' live pitches' : '' });
+        // Short accels can't reach a % of top speed, so running leads with effort; the mph is for flys and longer runs
+        if (!prog) h += card({ icon: 'run', label: 'Running', lv: RL[d[IX.rc]], text: d[IX.running], main: d[IX.running] && d[IX.sprintYd] ? nm(d[IX.sprintYd], 'sprint yd') : '', side: d[IX.running] && d[IX.rp] ? [Math.round(d[IX.rp] * 100) + '%', 'effort'] : null, pct: d[IX.running] ? d[IX.rp] : 0, cap: Math.round(d[IX.rp] * 100) + '% effort' + (/fly|Tempo|curved/i.test(d[IX.running]) && A.maxSprint ? ' · about ' + (d[IX.rp] * A.maxSprint).toFixed(1) + ' mph on the longer runs (max ' + A.maxSprint + ')' : '') });
+        var rows = [];
+        if (d[IX.defense]) rows.push(['glove', 'Defense', d[IX.defense]]);
+        if (prog) rows.push(['run', 'Running', 'In your strength program']);
+        if (rows.length) h += '<div class="rp-c rp-rows">' + rows.map(function (r) { return '<div' + (r[2].length > 38 ? ' class="lg"' : '') + '><span class="l">' + ic(r[0]) + r[1] + '</span><span>' + e(r[2]) + '</span></div>'; }).join('') + '</div>';
         h += logHTML(d);
       }
     }
-    h += '<div class="rp-key"><b>Target</b> = % of your max and the mph that means for you. <b>No radar, bat sensor or GPS?</b> Go by RPE (1–10, 10 = all-out): it\'s set lower than the % because a "75% effort" throw or swing usually comes out much harder than 75%. <b>Lvl</b> = how game-like the work is. <b>Live pitches</b> = pitches where you have to decide (takes and check swings count). Any arm or hamstring issue — stop, tap it in <b>What you did</b>, and tell your coach. <b>Did it as planned</b> logs the day\'s numbers in one tap; change any box and Save if it was different.</div>';
+    h += '<details class="rp-key"><summary>' + ic('info', 15) + 'How to read this</summary><p><b>Target</b> is a % of your own max. No radar or bat sensor? Go by RPE (10 = all-out). It is set lower than the % because a throw or swing that feels like 75% usually comes out much harder.</p><p><b>Live pitches</b> are pitches where you have to decide. Takes and check swings count.</p><p><b>Any arm or hamstring issue:</b> stop, log it below your numbers, and tell your coach.</p></details>';
     return h + '</div>';
   }
+  window.rampLogOpen = function () { OPEN = !OPEN; renderAll(); };
+  // Profile tab: the whole ramp in one picture
+  window.rampProfileHTML = function () {
+    if (!DAYS.length || typeof rcSVG !== 'function') return '';
+    var A = RAMP.athlete, prog = rsStart((PROG && PROG.athlete) || '', A).run === 'program' ? A.runWeeks || [] : [], W = rcWeeks(DAYS);
+    return '<div class="rp-c" style="margin-top:14px;"><div class="h"><span class="l">' + ic('ball') + 'Your ramp</span><span>' + W.length + ' weeks</span></div><div style="margin-top:12px;">' + rcSVG(W, { w: 330, now: todayISO(), prog: prog, bg: '#14161D' }) + '</div>' + rcKey(false, prog.length)
+      + '<div class="rp-ms">' + RC_MARKS.map(function (m, i) { return '<div><b>' + (i + 1) + '</b>' + m[1] + '<span>' + m[2] + '</span></div>'; }).join('') + '</div></div>';
+  };
   window.rampNav = function (n) { SEL = iso(add(D(SEL), n)); renderAll(); window.scrollTo({ top: 0 }); };
-  window.rampSel = function (dk) { SEL = dk; renderAll(); };
+  window.rampSel = function (dk) { SEL = dk; OPEN = false; renderAll(); };
 
   // ── Hooks into program.html (js/app/00-hooks.js) ───────────────────────
   Hooks.on('page:hero', function () {
