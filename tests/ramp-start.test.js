@@ -28,6 +28,7 @@ test('sprint work from zero starts at 60% with stops matching starts', () => {
 test('slightly above plan never passes week-4 intent', () => {
   const D = rampPersonal('Miguel Amaya', { cap: 190 }, base());
   assert.equal(at(D, 0)[X.throws], 55); assert.equal(at(D, 0)[X.rp], 0.85); assert.equal(at(D, 1)[X.tp], 0.65);
+  assert.ok(at(D, 0)[X.sprintYd] < 180 && at(D, 0)[X.sprintYd] > 100, 'sprint work starts under the plan');   // no sprints in his program yet
 });
 test('long toss: ≤ 30 ft a session, to his cap, no throws to bases', () => {
   const D = rampPersonal('Pete Crow-Armstrong', { cap: 300 }, base());

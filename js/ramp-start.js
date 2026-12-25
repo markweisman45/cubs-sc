@@ -8,6 +8,7 @@
 //      run: 'program' running is his strength program in weeks it has speed work
 //                     (athlete.runWeeks, kept current by js/ramp.js); ramp otherwise
 //      run: 'zero'   sprint work starts at 60% of the plan and builds ≤ 18% a week to the plan
+//      run: 'build'  sprint work starts at about 3/4 of the plan (no sprints in his current program)
 //      all: 'plus'   volume +10% / intent +5 points to start, on plan by week 4
 //  • Swings build to his peak-day target (Sheet › Roster › Swings), ≤ 15% a week.
 //  • Long toss goes up ≤ 30 ft a session to his cap; no throws to bases those days.
@@ -16,7 +17,7 @@
 var RS_START = {
   'Nico Hoerner': { run: 'program' }, 'Pete Crow-Armstrong': { run: 'program' },
   'Michael Busch': { run: 'program', hit: 'ahead' }, 'BJ Murray': { run: 'program', hit: 'ahead' },
-  'Miguel Amaya': { all: 'plus' }, 'Dansby Swanson': { run: 'zero' },
+  'Miguel Amaya': { all: 'plus', run: 'build' }, 'Dansby Swanson': { run: 'zero' },
   // no current program from Mark → lower starting point
   'James Triantos': { run: 'zero' }, 'Matt Shaw': { run: 'zero' }, 'Kevin Alcantara': { run: 'zero' }, 'Pedro Ramirez': { run: 'zero' }
 };
@@ -87,7 +88,7 @@ function rampPersonal(name, a, days) {
       if (d[X.throws]) { var add = 0; d[X.throwing] = d[X.throwing].replace(/· (\d+)$/, function (m, n) { add = Math.round(n * f) - n; return '· ' + Math.round(n * f); }); d[X.throws] += add; }
       if (d[X.throwing] && !/^Recovery/.test(d[X.throwing])) { d[X.tp] = rsPct(d[X.tp], pts, 80); d[X.throwing] = rsBump(d[X.throwing], pts, 80); }
       if (d[X.swings]) { var h = rsScaleHit(d[X.hitting], f); d[X.hitting] = rsBump(h.text, pts, 85); d[X.swings] = h.n; d[X.sp] = rsPct(d[X.sp], pts, 85); }
-      var r = d[X.running] ? rsScaleRun(d[X.running], f) : null;
+      var r = d[X.running] ? rsScaleRun(d[X.running], S.run ? 1 : f) : null;
       if (r) { d[X.sprintYd] += rsRunYd(r.text) - rsRunYd(d[X.running]); d[X.accels] = r.starts; d[X.curved] = r.curved; d[X.running] = rsBump(r.text, pts, 90); d[X.rp] = rsPct(d[X.rp], pts, 90); }
     }
     // Running
@@ -144,7 +145,8 @@ function rampPersonal(name, a, days) {
     var h = rsScaleHit(d[X.hitting], f, d[X.swings]); return { n: h.n, set: function () { d[X.hitting] = h.text; d[X.swings] = h.n; } };
   });
   // Sprint work from zero: 60% the first week, then up to the plan
-  if (S.run === 'zero') build(1, 0.6, 1.18, function (d, f) {
+  var from = { zero: 0.6, build: 0.75 }[S.run];
+  if (from) build(1, from, 1.18, function (d, f) {
     var z = d[X.running] && f < 1 ? rsScaleRun(d[X.running], f) : null; if (!z) return { n: d[X.sprintYd] };
     var was = rsRunYd(d[X.running]), yd = Math.max(0, Math.round((d[X.sprintYd] - (was ? Math.min(was, d[X.sprintYd]) : 0)) + (was ? Math.min(was, d[X.sprintYd]) * rsRunYd(z.text) / was : 0)));
     return { n: yd, set: function () { d[X.sprintYd] = yd; d[X.accels] = z.starts; d[X.curved] = z.curved; d[X.running] = z.text; } };
