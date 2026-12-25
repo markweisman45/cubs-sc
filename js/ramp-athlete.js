@@ -212,7 +212,7 @@
     if (P.run) h += '<div class="sec">Running</div><div class="row">' + inp('rl-run-yd', 'SPRINT YD', pv(L.run, 'yd'), P.run.yd || '') + '</div><div></div>' + mph('run', pv(L.run, 'mph'), A.maxSprint) + '</div><div class="row" style="margin-top:6px;">' + rpeSel('rl-run-rpe', pv(L.run, 'rpe')) + '</div>';
     var chip = function (p, t) { var on = (L.pain || '') === p; return '<button data-p="' + p + '" class="' + (on ? 'on' + (p === 'none' ? ' ok' : '') : '') + '"' + (preview ? ' disabled' : ' onclick="rampPain(\'' + p + '\')"') + '>' + t + '</button>'; };
     h += '<div class="sec">Anything sore or tight?</div><div class="chips" id="rl-pain">' + chip('none', 'All good') + chip('arm', 'Arm / shoulder') + chip('leg', 'Hamstring / leg') + chip('other', 'Other') + '</div>';
-    h += '<div class="sec">Note (optional)</div><textarea id="rl-note" rows="2" maxlength="500" placeholder="How did it feel?"' + (preview ? ' disabled' : '') + '>' + e(L.note || '') + '</textarea>';
+    h += '<div class="sec">Note (optional)</div><textarea id="rl-note" rows="2" maxlength="500" placeholder="Anything your coach should know"' + (preview ? ' disabled' : '') + '>' + e(L.note || '') + '</textarea>';
     if (!preview) h += '<button class="sv" onclick="rampLogSave()">Save</button>';
     return h + '</div></div>';
   }
@@ -264,7 +264,7 @@
         h += logHTML(d);
       }
     }
-    h += '<details class="rp-key"><summary>' + ic('info', 15) + 'How to read this</summary><p><b>Target</b> is a % of your own max. No radar or bat sensor? Go by RPE (10 = all-out). It is set lower than the % because a throw or swing that feels like 75% usually comes out much harder.</p><p><b>Live pitches</b> are pitches where you have to decide. Takes and check swings count.</p><p><b>Any arm or hamstring issue:</b> stop, log it with your numbers, and get it checked before you go again.</p></details>';
+    h += '<details class="rp-key"><summary>' + ic('info', 15) + 'How to read this</summary><p><b>Target</b> is a % of your own max. No radar or bat sensor? Go by RPE (10 = all-out). It is set lower than the % because a throw or swing that feels like 75% usually comes out much harder.</p><p><b>Live pitches</b> are pitches where you have to decide. Takes and check swings count.</p><p><b>Any arm or hamstring issue:</b> stop, log it below your numbers, and tell your coach.</p></details>';
     return h + '</div>';
   }
   window.rampLogOpen = function () { OPEN = !OPEN; renderAll(); };

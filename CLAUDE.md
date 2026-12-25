@@ -94,7 +94,6 @@ ship them, and tell him in plain language what changed.
 - Athlete page look (Dec 24): program.html matches the dashboard — orange = the action (`--blue*` variables hold it now, dark text on it: `--on-key`),
   green / amber / red = status only, DM Sans + Bebas Neue, line icons (`js/athlete-look.js`, `al…`). No gradients. Baseball tab = one big number a card,
   "Did it as planned" as the one key button, details behind "Change something".
-  Page wording never tells athletes to contact the coach (lockout, Mark Dec 24); the Message coach button itself stays.
 - Ramp chart (`js/ramp-chart.js`, `rc…`, shared; `js/ramp-chart-coach.js` = Athlete Profile card + `rcPrint` one-pager): throws / swings / sprint yards
   by week with `RC_MARKS`; gray = sprints in his strength program. Team → Photos (`dzPhotosOpen`) = every athlete's picture in one window.
 - 🧍 Athlete rules (`js/athlete-rules.js`, My Rules → 🧍 Athlete rules): per-athlete likes / won't-do (`cubs_sc_athlete_rules_v1`,
