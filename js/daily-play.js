@@ -108,7 +108,7 @@ function dpOrder(name) {
 
 // ── Goal of the day (auto draft) ────────────────────────────────────────────
 function dpDayAt(name, iso) {
-  var rows = dpRowsFor(name, iso);
+  var rows = dpRowsFor(name, iso).sort(function (a, b) { return a.pb.startDate < b.pb.startDate ? 1 : -1; });   // two programs on one day → the newer block, as on his link
   for (var i = 0; i < rows.length; i++) {
     var pb = rows[i].pb;
     for (var wi = 0; wi < (pb.weekData || []).length; wi++) for (var di = 0; di < (pb.weekData[wi].days || []).length; di++) {
@@ -118,51 +118,8 @@ function dpDayAt(name, iso) {
   }
   return null;
 }
-function dpMain(day, french) {
-  var want = french ? 'A' : 'B', found = null;
-  (day.blocks || []).forEach(function (b) { if (found || /^(speed|prep|mobility|esd|session-header)$/.test(b.blockType || '')) return; (b.exercises || []).forEach(function (e) { if (!found && e && e.name && e.type !== 'speed' && String(e.pair || '').charAt(0).toUpperCase() === want) found = e.name; }); });
-  if (!found) (day.blocks || []).forEach(function (b) { if (found || /^(speed|prep|mobility|esd|session-header)$/.test(b.blockType || '')) return; (b.exercises || []).forEach(function (e) { if (!found && e && e.name && e.type === 'lift' && /squat|deadlift|bench|press|lunge|clean|rdl|pull/i.test(e.name)) found = e.name; }); });
-  return found;
-}
-function dpDraft(name, iso) {
-  var x = dpDayAt(name, iso), pit = dpPitcher(name);
-  var work = x && typeof TC !== 'undefined' && TC.dayHasWork ? TC.dayHasWork(x.day) : !!(x && x.day && (x.day.blocks || []).length);
-  if (!x || !work) return 'Recovery day. Sleep, hydrate and get your mobility in — the work you put in this week sticks when you recover well.';
-  var lbl = [x.day.label, x.day.title, x.day.name].join(' ');
-  var th = /accel/i.test(lbl) ? 'acc' : /max\s*-?v|top speed|max velocity/i.test(lbl) ? 'maxv' : /agil|change of direction|\bcod\b|decel/i.test(lbl) ? 'agility' : /curv|base ?run/i.test(lbl) ? 'curve' : /esd|condition|aerobic|tempo|bike/i.test(lbl) ? 'esd' : /mobility|recover/i.test(lbl) ? 'mob' : 'lift';
-  var phase = (x.pb.mrRules && x.pb.mrRules.phase) || String(x.pb.phase || '').toLowerCase();
-  if (/transmut/.test(phase)) phase = 'intensification';
-  if (/french/i.test(x.pb.name || '') ) phase = 'french';
-  var deload = !!x.wk.isDeload, main = dpMain(x.day, phase === 'french' || !!(x.pb.mrRules && x.pb.mrRules.days === 6));
-  var S1 = {
-    acc: 'Acceleration day — win your first three steps: push the ground back, stay low and drive out.',
-    maxv: 'Max-velocity day — get to top speed and hold it: tall, fast feet, relaxed shoulders.',
-    agility: 'Agility day — sharp cuts: plant, sink the hips and re-accelerate.',
-    curve: 'Curved-running day — lean into the turn and carry your speed around the base.',
-    esd: 'Conditioning day — build the engine that keeps you sharp late in games and late in the season.',
-    mob: 'Mobility and recovery day — move well and leave feeling better than you came in.',
-    lift: (/upper/i.test(lbl) ? 'Upper-body strength day.' : /lower/i.test(lbl) ? 'Lower-body strength day.' : 'Strength day.')
-  }[th];
-  var S2 = '';
-  if (main && /dynamic effort/i.test(lbl)) S2 = 'The bar is light on purpose — move ' + main + ' as fast as you can on every rep.';
-  else if (main && /higher-rep/i.test(lbl)) S2 = 'Lighter weights, higher reps in the lift — clean, controlled work.';
-  else if (main && th !== 'esd' && th !== 'mob') S2 = deload ? 'Lighter week on ' + main + ' — move well and leave some in the tank.'
-    : phase === 'accumulation' ? main + ' is the main lift — control the way down and own every rep.'
-    : phase === 'intensification' ? main + ' goes heavier today — every rep crisp and fast.'
-    : phase === 'realization' ? 'Heavy ' + main + ' — fewer reps, full intent on every one.'
-    : phase === 'french' ? main + ', then straight into the jumps — move the weight with intent, then explode.'
-    : main + ' — quality reps, full intent.';
-  var S3 = (pit ? {
-    acc: 'That burst is the same drive you put into the mound.', maxv: 'Top-end speed keeps your body robust for a full season.',
-    agility: 'That\'s fielding your position off the mound.', curve: 'Athletic, fast and balanced — that carries to every pitch.',
-    lift: 'Strength now is velocity and durability all season.'
-  } : {
-    acc: 'That first-step burst is your jump on a steal and your first step in the field.', maxv: 'That\'s the speed that turns a single into a double.',
-    agility: 'Those cuts are your reads and breaks on defense.', curve: 'That\'s first to third and scoring from second.',
-    lift: 'Strength you build now is bat speed and durability in-season.'
-  })[th] || '';
-  return [S1, S2, S3].filter(Boolean).join(' ');   // 2–3 sentences: focus · main lift · why it matters on the field
-}
+// Written the way Mark writes them: phase / week → focus → what changed → stick to the process (js/daily-note.js)
+function dpDraft(name, iso) { return dnNote(name, iso, dpDayAt(name, iso)); }
 
 // ── Plan: a goal + a clip for each of the next 14 days ──────────────────────
 function dpPlan() { return dpGet(DP_PLAN); }
@@ -368,7 +325,7 @@ function dpRender() {
       + '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">'
       + '<button onclick="dpApprove(\'' + jsq(a) + '\')" style="padding:5px 12px;border:none;border-radius:6px;background:#16a34a;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer;">' + (e.ok ? 'Save' : '✓ Approve') + '</button>'
       + (e.ok ? '<button onclick="dpUnapprove(\'' + jsq(a) + '\')" style="padding:5px 10px;border:1px solid rgba(255,255,255,.15);border-radius:6px;background:transparent;color:#cbd5e1;font-size:11.5px;cursor:pointer;">Take off his link</button>' : '')
-      + '<button onclick="dpRedraft(\'' + jsq(a) + '\')" title="Write it again from today\'s session" style="padding:5px 10px;border:1px solid rgba(255,255,255,.15);border-radius:6px;background:transparent;color:#cbd5e1;font-size:11.5px;cursor:pointer;">↺ Re-write</button></div></div>'
+      + '<button onclick="dpRedraft(\'' + jsq(a) + '\')" title="Write it again from that day\'s session" style="padding:5px 10px;border:1px solid rgba(255,255,255,.15);border-radius:6px;background:transparent;color:#cbd5e1;font-size:11.5px;cursor:pointer;">↺ Re-write</button></div></div>'
       + '<div>' + vid + '<div style="font-size:11.5px;color:#e2e8f0;margin-top:5px;">' + (c ? (DP_KIND[c.k] || {}).ico + ' ' + escHtml(c.title || '') : '') + '</div>'
       + (c && c.sub && c.sub !== c.title ? '<div style="font-size:10.5px;color:var(--text3);">' + escHtml(c.sub) + '</div>' : '')
       + '<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap;">'
@@ -379,7 +336,7 @@ function dpRender() {
   m.innerHTML = '<div style="max-width:980px;margin:0 auto;background:#0C1018;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:18px;">'
     + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="font-family:\'Bebas Neue\',sans-serif;font-size:26px;letter-spacing:.04em;color:#fff;">🎬 Daily Play</div>'
     + '<button onclick="document.getElementById(\'dp-modal\').remove()" style="margin-left:auto;background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">×</button></div>'
-    + '<div style="font-size:12px;color:var(--text2);line-height:1.55;margin-bottom:10px;">Every time an athlete opens his link he sees the goal of the day and one highlight of him — a new one each day. Goals are written from that day\'s session; <b>only approved goals reach his link</b> (the clip shows either way). Clips come from Baseball Savant and refresh every week.</div>'
+    + '<div style="font-size:12px;color:var(--text2);line-height:1.55;margin-bottom:10px;">Every time an athlete opens his link he sees the goal of the day and one highlight of him — a new one each day. Goals are written from that day\'s session: the focus, what changed from last week (or what is new in a new phase) and a note to stick to the process; <b>only approved goals reach his link</b> (the clip shows either way). Clips come from Baseball Savant and refresh every week.</div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">' + chips
     + '<button onclick="dpApproveAll()" style="margin-left:auto;padding:6px 12px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">✓ Approve all drafts for ' + (day === t ? 'today' : dpFmt(day)) + '</button>'
     + '<button onclick="dpRefresh()" title="Pull everyone\'s clips from Savant again" style="padding:6px 10px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:transparent;color:#cbd5e1;font-size:12px;cursor:pointer;">↻ Refresh clips</button></div>'

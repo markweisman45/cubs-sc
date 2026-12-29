@@ -123,7 +123,9 @@ ship them, and tell him in plain language what changed.
   lift missing from a middle week → "Add it to Week N". **Tempo is flagged only when a lift's tempo changes across the weeks** —
   no time-under-tension, slow-plyo or slow-eccentric flags (Mark: 20+ a program of noise).
 - 🎬 Daily Play (`js/daily-play.js`, sidebar under Today; athlete side `dpShow` in program.html): every time his link opens, the
-  goal of the day (2–3 sentences, drafted by `dpDraft` from that day's session) + one highlight of HIM from Baseball Savant
+  goal of the day (drafted by `dnNote` in `js/daily-note.js`, in Mark's own style from the 60 notes he edited in Dec 2026:
+  where he is in the phase → focus → what changed from the same day last week, or what is new vs the previous program in
+  week 1 → a "stick to the process" line; never asks the athlete to message back; tests: `tests/daily-note.test.js`) + one highlight of HIM from Baseball Savant
   (HR / XBH / 3–5★ catch; strikeouts for pitchers). The dashboard reads Savant player pages + `sporty-videos` directly (CORS
   OK); videos play from MLB's clip server, never copied (cleared with the club's video staff). A clip is used only if Savant's
   title names him (`dpIsHim`). Only APPROVED text goes to the athlete; the clip shows either way. Pushed as `pb_state.daily`
