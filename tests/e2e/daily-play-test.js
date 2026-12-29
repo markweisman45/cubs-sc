@@ -67,7 +67,7 @@ async function savantRoutes(ctx) {
     return { days: Object.keys(P).length, today: P[t], tomorrow: P[dpAdd(t, 1)], fri: P[dpAdd(t, 2)], off: dpGet(DP_OFF)['Pete Crow-Armstrong'] || {}, sat: P[dpAdd(t, 3)].text, satClip: P[dpAdd(t, 3)].clip || null, sunClip: P[dpAdd(t, 4)].clip || null, clips: [0, 1, 2, 5].map(i => (P[dpAdd(t, i)].clip || {}).title) };
   });
   ok('14 days planned', plan.days === 14, plan.days);
-  ok('today\'s draft: max-velocity + his main lift + why (2–3 sentences)', /^Max-velocity day/.test(plan.today.text) && /Snatch Grip Deadlift is the main lift/.test(plan.today.text) && /single into a double/.test(plan.today.text) && !plan.today.ok, plan.today.text);
+  ok('today\'s draft: phase + max-velocity focus + his main lift + a closing note', /max-velocity reps/.test(plan.today.text) && /LB lift is built around the Snatch Grip Deadlift/.test(plan.today.text) && /First week of the new phase/.test(plan.today.text) && !plan.today.ok, plan.today.text);
   ok('off day draft = recovery', /^Recovery day/.test(plan.sat), plan.sat);
   ok('clip not naming him dropped for good; best HR first, then catch, then double', plan.off[U(8)] === 1 && /two-run home run/.test(plan.today.clip.title) && plan.today.clip.mp4 === 'https://sporty-clips.mlb.com/' + U(1) + '.mp4'
     && /sliding catch/.test(plan.tomorrow.clip.title) && /RBI double/.test(plan.fri.clip.title), plan.clips);
