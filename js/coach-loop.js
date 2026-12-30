@@ -1027,7 +1027,7 @@ function inboxToggleDone(id) { if (INBOX_DONE[id]) delete INBOX_DONE[id]; else I
 function inboxAll() { inboxItems().forEach(function (i) { if (i.pri > 2 && !INBOX_DONE[i.id]) INBOX_DONE[i.id] = Date.now(); }); saveInboxDone(); renderInbox(); }
 async function inboxAccept1RM(id) {
   var i = inboxItems().find(function (x) { return x.id === id; }); if (!i) return;
-  if (!confirm('Save ' + i.lift + ' 1RM = ' + i.est + ' lbs for ' + i.athlete + '?\n\nThe sessions he has left on his program update to match (this lift only).')) return;
+  if (!confirm('Save ' + i.lift + ' 1RM = ' + i.est + ' lbs for ' + i.athlete + '?\n\nEvery program he has follows it from today on.')) return;
   ATHLETE_1RM[i.athlete] = ATHLETE_1RM[i.athlete] || {};
   ATHLETE_1RM[i.athlete][i.lift] = i.est;
   if (typeof dtRmMark === 'function') dtRmMark(i.athlete, i.lift, 'est');   // from a lift, not a test
@@ -1036,10 +1036,7 @@ async function inboxAccept1RM(id) {
   var said = '✅ ' + i.athlete + ' · ' + i.lift + ' 1RM saved as ' + i.est + ' lbs';
   showStatus(said + ' · updating his program…');
   try {   // the loads on a sent program are baked in — carry the new 1RM into the days he has left
-    var done = await rmRefreshLivePrograms(i.athlete, false, i.lift), bad = done.filter(function (r) { return r.err; });
-    if (bad.length) throw new Error(bad[0].err);
-    var ch = done.reduce(function (a, r) { return a.concat(r.changes); }, []);
-    showStatus(said + (ch.length ? ' · his program: ' + ch.slice(0, 3).map(function (c) { return c.name + ' ' + (c.from ? c.from + ' → ' : '') + c.to; }).join(', ') : ' · no sessions left that use it'));
+    showStatus(said + ' · ' + rmLiveText(await rmLiveFlush(i.athlete), i.athlete));
   } catch (e) { __errLog.caught(e, 'inbox · 1RM → program'); alert('1RM saved, but his program did NOT update: ' + (e.message || e)); }
 }
 // Replies are stored on the athlete's program (pb_state.messages) and show on his page
