@@ -40,6 +40,19 @@ const NOW = '2026-12-14T15:00:00';   // Monday
     persist1RM(); return { diff: rmLiveDiff({ A: { x: 1, y: 2 } }, { A: { x: 1, y: 3 }, B: { z: 4 } }), q: Object.keys(RM_LIVE.q).length };
   });
   ok('any 1RM save updates his program on its own', /^270\/75 370\//.test(lbs()) && !/310/.test(lbs()) && any.q === 0 && JSON.stringify(any.diff) === '{"A":["y"],"B":["z"]}', { lbs: lbs(), any });
+  // Live edit → the master in My Programs matches; a re-send brings back the edit; a shared master is left alone
+  const ms = await p.evaluate(async () => {
+    const db = getSupaClient(), row = PROGRAM_ROWS.find(r => r.athlete === 'Nico Hoerner'), src = String(row.pb.sourceProgramId), M = () => SAVED_PROGRAMS.find(x => String(x.id) === src);
+    const ex = st => st.weekData[1].days[1].blocks[0].exercises[0];
+    const edit = async load => { const q = await db.from('athlete_programs').select('pb_state').eq('id', row.id).maybeSingle(), st = peParse(q.data.pb_state); ex(st).load = load; await peWriteProgram(db, row.id, st, { by: 'edit' }); return st; };
+    const o = { was: ex(M().pbState).load }; const st = await edit('60%');
+    o.master = ex(M().pbState).load; o.uid = ex(M().pbState).uid === ex(st).uid && !!ex(st).uid;
+    o.clean = !['startDate', 'messages', 'daily', 'structVer', 'sourceProgramId'].some(k => k in M().pbState) && !('calcWeight' in ex(M().pbState)) && M().pbState.athlete === 'Nico Hoerner';
+    o.resend = ex(prepareForAthlete(M().pbState, 'Nico Hoerner', { startDate: '2026-12-14' }).st).calcWeight;
+    const cut = JSON.parse(JSON.stringify(st)); ex(cut).load = '30%'; ex(cut).rtpNote = 'Load reduced for your rehab'; o.rehab = ex(msState(cut, M().pbState)).load;
+    M().pushes = (M().pushes || []).concat([{ athlete: 'Michael Busch', id: 'x' }]); await edit('65%'); o.shared = ex(M().pbState).load; return o;
+  });
+  ok('live edit is saved to his master too, ready to re-send; a shared master is not touched', ms.was === '80%' && ms.master === '60%' && ms.uid && ms.clean && +ms.resend === 280 && ms.rehab === '60%' && ms.shared === '60%', ms);
   ok('no page errors', !errs.length, errs);
   let fail = 0; for (const k of Object.keys(R)) { console.log((R[k] === 'PASS' ? '✓ ' : '✗ ') + k + (R[k] === 'PASS' ? '' : ' — ' + R[k])); if (R[k] !== 'PASS') fail++; }
   console.log(fail ? fail + ' FAILED' : 'ALL PASSED');

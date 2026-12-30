@@ -172,6 +172,9 @@ ship them, and tell him in plain language what changed.
 - **One 1RM per lift, every program follows it** (`js/rm-live.js`, Mark Dec 29): any 1RM save (1RM page, builder, Inbox) goes through `persist1RM`, which
   finds the lifts that changed and updates the % loads that use them (own 1RM or a ratio of it) on all his sent and queued programs — days from
   today on that aren't finished. Past days, logs and other lifts stay. A 1RM still only changes when Mark saves one. Tests: `tests/e2e/rm-inbox-test.js`.
+- **Master and live program match** (`js/master-sync.js`, Mark Dec 29): `peWriteProgram` by `edit` / `restore` also saves the change to the master in My Programs
+  (`msSync`), only when that master is this athlete's alone. Master → live stays a deliberate Send. Any other write that changes a live program's
+  exercises must go through `peWriteProgram`. Tests: `tests/e2e/rm-inbox-test.js`.
 - Cloud backup (`supabase/backups-health.sql`): pg_cron `weekly-backup` Sundays 08:10 UTC → `public.cubs_sc_backups`
   (newest 6 kept; only old backup rows are removed). Restore by hand with Mark's OK.
 - 📚 References (`js/references.js`, sidebar): links to Mark's docs + dashboard pages; adds/hides in `cubs_sc_docs_v1`.
