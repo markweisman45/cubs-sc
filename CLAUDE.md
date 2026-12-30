@@ -131,6 +131,8 @@ ship them, and tell him in plain language what changed.
   title names him (`dpIsHim`). Only APPROVED text goes to the athlete; the clip shows either way. Pushed as `pb_state.daily`
   (next 14 days) to his live/upcoming rows. Keys: `cubs_sc_dp_clips_v1`, `cubs_sc_dp_plan_v1`, `cubs_sc_dp_off_v1`. Clips refresh
   weekly in the background (`dpAuto` after `programs:rowsLoaded`). Tests: `tests/e2e/daily-play-test.js` (mocked Savant).
+- ⚡ Bar speed (`js/vbt.js`, `vbt…`): a lift with `ex.vel` (zone or exact m/s, typed in the ⋯ panel) or a VBT method gets an m/s box per set on his link → log `e.vel`
+  (best rep; never auto-filled) → Inbox item + the builder's "Last …" line. It never moves a 1RM. Tests: `tests/e2e/vbt-test.js`.
 - ☀️ Today (`js/today.js`, `td…`): the landing page and first sidebar item. Needs you now (athlete messages, unhandled pain,
   red check-ins, red rows) · This week (amber rows) · Going out (Daily Play approvals, blocks starting, block-ending items) ·
   Training today · Can I trust the numbers? · System (`coach_health()` RPC). Every line carries its action. Sidebar is

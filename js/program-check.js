@@ -82,12 +82,17 @@
     var cur = ex.vel || '', opts = '<option value="">—</option>', known = VEL_ZONES.some(function (z) { return z[0] === cur; });
     if (cur && !known) opts += '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>';
     VEL_ZONES.forEach(function (z) { opts += '<option value="' + esc(z[0]) + '"' + (z[0] === cur ? ' selected' : '') + '>' + esc(z[0] + ' · ' + z[1]) + '</option>'; });
+    opts += '<option value="__own">✎ Type exact m/s…</option>';
     return '<span style="margin-left:4px;">⚡ Velocity</span>'
-      + '<select onchange="pcSetVel(' + at.bi + ',' + at.ei + ',this.value)" title="Target bar speed — athletes see it only when set" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:1px 4px;color:' + (cur ? '#67e8f9' : 'var(--text3)') + ';font-size:9.5px;max-width:150px;">' + opts + '</select>';
+      + '<select onchange="pcSetVel(' + at.bi + ',' + at.ei + ',this.value)" title="Target bar speed — when set, he sees it and gets an m/s box on every set" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:1px 4px;color:' + (cur ? '#67e8f9' : 'var(--text3)') + ';font-size:9.5px;max-width:150px;">' + opts + '</select>';
   }
   window.pcSetVel = function (bi, ei, val) {
     var a = activeDay(); if (!a) return;
     var ex = a.d.blocks[bi].exercises[ei]; if (!ex) return;
+    if (val === '__own') {
+      var t = prompt('Target bar speed in m/s (e.g. 0.65 or 0.60–0.70):', String(ex.vel || '').replace(/\s*m\/s/, ''));
+      val = t === null ? ex.vel || '' : t.trim() ? vbtNorm(t) || ex.vel || '' : '';
+    }
     if (val) ex.vel = val; else delete ex.vel;
     if (typeof pbRenderDayGrid === 'function') pbRenderDayGrid();
     if (typeof pbOpenDay === 'function') pbOpenDay(PB_ACTIVE_DAY.weekIdx, PB_ACTIVE_DAY.dayIdx);

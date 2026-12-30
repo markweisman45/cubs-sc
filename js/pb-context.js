@@ -176,7 +176,7 @@ function pbcHistory(who) {
           for (var s = 0; s < TC.setCount(ex); s++) {
             var e = log[TC.lk(wi, di, bi, ei, s)]; if (!e || !e.done) continue;
             if (e.auto) { auto = true; continue; }
-            if (parseFloat(e.weight) > 0 || parseInt(e.actual_reps, 10) > 0 || parseFloat(e.time) > 0) sets.push({ w: parseFloat(e.weight) || 0, r: parseInt(e.actual_reps, 10) || 0, t: parseFloat(e.time) || 0 });
+            if (parseFloat(e.weight) > 0 || parseInt(e.actual_reps, 10) > 0 || parseFloat(e.time) > 0) sets.push({ w: parseFloat(e.weight) || 0, r: parseInt(e.actual_reps, 10) || 0, t: parseFloat(e.time) || 0, v: parseFloat(e.vel) || 0 });
           }
           var k = ex.name.toLowerCase(), db = pbcDb(ex.name), rec = { date: iso, ex: ex, sets: sets, rpe: rpe, deload: TC.isDeloadWeek(wk), auto: auto };
           if (sets.length) { keep(out.log, k, rec); if (db && db.liftKey) keep(out.lift, db.liftKey.toLowerCase(), rec); }
@@ -199,7 +199,7 @@ function pbcLastText(who, ex) {
   var H = pbcHistory(who), k = String(ex.name || '').toLowerCase(), db = pbcDb(ex.name);
   var r = H.log[k], alt = '';
   if (!r && db && db.liftKey && H.lift[db.liftKey.toLowerCase()]) { r = H.lift[db.liftKey.toLowerCase()]; if (r.ex.name.toLowerCase() !== k) alt = r.ex.name + ' '; }
-  if (r) return { logged: true, text: 'Last ' + ofFmt(r.date) + ': ' + alt + pbcSetsText(r) + (r.rpe ? ' · session RPE ' + r.rpe : '') + (r.deload ? ' · deload' : '') };
+  if (r) return { logged: true, text: 'Last ' + ofFmt(r.date) + ': ' + alt + pbcSetsText(r) + (r.sets.some(function (x) { return x.v; }) ? ' · ' + r.sets.map(function (x) { return x.v ? x.v.toFixed(2) : '–'; }).join(', ') + ' m/s' : '') + (r.rpe ? ' · session RPE ' + r.rpe : '') + (r.deload ? ' · deload' : '') };
   r = H.wrote[k];
   if (r) return { logged: false, text: 'Last written ' + ofFmt(r.date) + ': ' + TC.rxText(r.ex) + (r.ex.calcWeight ? ' (' + r.ex.calcWeight + (TC.loadSuffix(r.ex) || ' lbs') + ')' : '') + (r.auto ? ' · done as written' : ' · no numbers logged') };
   return null;
