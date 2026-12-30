@@ -258,14 +258,25 @@ function _rmProgEnded(st) {
   return end < new Date(new Date().toDateString());
 }
 
+// Does this exercise's load come from `lift` (its own 1RM, or a % of it)?
+function rmUses(athlete, name, lift, depth) {
+  var r = (depth || 0) > 4 ? null : resolve1RM(athlete, name); if (!r) return false;
+  return r.liftKey === lift || (!!r.parent && (r.parent.toLowerCase() === String(lift).toLowerCase() || rmUses(athlete, r.parent, lift, (depth || 0) + 1)));
+}
+
+// only = { lift, log } → just that lift, on days from today on that he hasn't finished (Inbox → Save as 1RM).
 // Recalculate one pb_state in place. Returns [{ name, from, to }] — one per exercise whose lbs changed.
-function rmRecalcState(st, athlete) {
-  var changed = {}, out = [];
-  (st.weekData || []).forEach(function (wk) {
-    (wk.days || []).forEach(function (day) {
+function rmRecalcState(st, athlete, only) {
+  var changed = {}, out = [], today = isoDate(new Date());
+  (st.weekData || []).forEach(function (wk, wi) {
+    (wk.days || []).forEach(function (day, di) {
+      if (only) {
+        var dt = TC.dayDate(st, wi, di);
+        if ((dt && isoDate(dt) < today) || ((only.log || {})['day:' + wi + '-' + di] || {}).done) return;
+      }
       (day.blocks || []).forEach(function (block) {
         (block.exercises || []).forEach(function (ex) {
-          if (!ex || !ex.name) return;
+          if (!ex || !ex.name || (only && !rmUses(athlete, ex.name, only.lift))) return;
           var before = ex.calcWeight || null;
           var r = applyRatioLoad(ex, athlete);
           if (!r) return;
@@ -281,17 +292,18 @@ function rmRecalcState(st, athlete) {
 }
 
 // dryRun: just report. Otherwise writes. → [{ id, name, changes: [...] , err? }]
-async function rmRefreshLivePrograms(athlete, dryRun) {
+async function rmRefreshLivePrograms(athlete, dryRun, lift) {
   var db = typeof getSupaClient === 'function' ? getSupaClient() : null;
   if (!db || !athlete) return [];
-  var q = await db.from('athlete_programs').select('id,name,pb_state').eq('athlete', athlete);
+  var q = await db.from('athlete_programs').select('id,name,pb_state,completion_log').eq('athlete', athlete);
   if (q.error) throw q.error;
   var results = [];
   for (var i = 0; i < (q.data || []).length; i++) {
     var row = q.data[i];
     var st = typeof peParse === 'function' ? peParse(row.pb_state) : (typeof row.pb_state === 'string' ? JSON.parse(row.pb_state) : row.pb_state);
     if (!st || !st.weekData || _rmProgEnded(st)) continue;
-    var changes = rmRecalcState(st, athlete);
+    var log = typeof row.completion_log === 'string' ? JSON.parse(row.completion_log || '{}') : row.completion_log;
+    var changes = rmRecalcState(st, athlete, lift ? { lift: lift, log: log || {} } : null);
     if (!changes.length) continue;
     var res = { id: String(row.id), name: row.name || 'Program', changes: changes };
     if (!dryRun) {
