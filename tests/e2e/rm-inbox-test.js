@@ -27,13 +27,19 @@ const NOW = '2026-12-14T15:00:00';   // Monday
   const before = lbs();
   // Monday done with 345×4 where 270 was written; the bench 1RM on file has since changed but was not saved from the Inbox
   row().completion_log = { 'day:0-0': { done: true, date: '2026-12-14', rpe: 7, min: 60, t: 1 }, '0-0-0-0-0': { done: true, weight: '345', actual_reps: '4', t: 1 } };
-  const r = await p.evaluate(async () => { await loadProgramRows(); ATHLETE_1RM['Nico Hoerner']['DB Bench Press'] = 90; const i = inboxItems().find(x => x.type === 'strength'); await inboxAccept1RM(i.id); return { est: i.est, rm: get1RM('Nico Hoerner', 'Safety Bar Squat') }; });
+  const r = await p.evaluate(async () => { await loadProgramRows(); ATHLETE_1RM['Nico Hoerner']['DB Bench Press'] = 90; localStorage.setItem(RM_KEY, JSON.stringify(ATHLETE_1RM)); const i = inboxItems().find(x => x.type === 'strength'); await inboxAccept1RM(i.id); return { est: i.est, rm: get1RM('Nico Hoerner', 'Safety Bar Squat') }; });
   const after = lbs();
   ok('1RM saved', r.est === 390 && r.rm === 390, r);
   ok('sent at the old 1RM', before.split(' ')[0] === '270/75' && !/310/.test(before), before);
   ok('days left updated; the finished day and other lifts untouched', after === '270/75 310/75 310/75 310/75 310/75 | 310/75 310/75 310/75 310/75 310/75', { before, after });
   const st = JSON.parse(row().pb_state);
   ok('he is told what changed; his log is kept', /Safety Bar Squat 270 → 310/.test(JSON.stringify(st.lastChange)) && row().completion_log['0-0-0-0-0'].weight === '345', st.lastChange);
+  // Any other save does the same: builder / 1RM page (persist1RM), only the lift that changed, a ratio lift follows its parent
+  const any = await p.evaluate(async () => {
+    ATHLETE_1RM['Nico Hoerner']['Safety Bar Squat'] = 465; persist1RM(); await new Promise(r => setTimeout(r, 3500));
+    persist1RM(); return { diff: rmLiveDiff({ A: { x: 1, y: 2 } }, { A: { x: 1, y: 3 }, B: { z: 4 } }), q: Object.keys(RM_LIVE.q).length };
+  });
+  ok('any 1RM save updates his program on its own', /^270\/75 370\//.test(lbs()) && !/310/.test(lbs()) && any.q === 0 && JSON.stringify(any.diff) === '{"A":["y"],"B":["z"]}', { lbs: lbs(), any });
   ok('no page errors', !errs.length, errs);
   let fail = 0; for (const k of Object.keys(R)) { console.log((R[k] === 'PASS' ? '✓ ' : '✗ ') + k + (R[k] === 'PASS' ? '' : ' — ' + R[k])); if (R[k] !== 'PASS') fail++; }
   console.log(fail ? fail + ' FAILED' : 'ALL PASSED');

@@ -169,8 +169,9 @@ ship them, and tell him in plain language what changed.
 - Data trust (`js/data-trust.js`, `dt…`): 1RM dates in `cubs_sc_1rm_dates_v1` (src test / est; 1RMs already on file on
   2026-12-16 are `known:false` "on file since"), retest due after 12 weeks; newest VALD session date; Team marks session
   load "partial" when finished sessions lack RPE × minutes (and hides the % change).
-- Inbox → Save as 1RM also updates his sent programs (`rmRefreshLivePrograms(athlete, false, lift)`): that lift only (and lifts set as a % of it),
-  days from today on that he hasn't finished. Tests: `tests/e2e/rm-inbox-test.js`.
+- **One 1RM per lift, every program follows it** (`js/rm-live.js`, Mark Dec 29): any 1RM save (1RM page, builder, Inbox) goes through `persist1RM`, which
+  finds the lifts that changed and updates the % loads that use them (own 1RM or a ratio of it) on all his sent and queued programs — days from
+  today on that aren't finished. Past days, logs and other lifts stay. A 1RM still only changes when Mark saves one. Tests: `tests/e2e/rm-inbox-test.js`.
 - Cloud backup (`supabase/backups-health.sql`): pg_cron `weekly-backup` Sundays 08:10 UTC → `public.cubs_sc_backups`
   (newest 6 kept; only old backup rows are removed). Restore by hand with Mark's OK.
 - 📚 References (`js/references.js`, sidebar): links to Mark's docs + dashboard pages; adds/hides in `cubs_sc_docs_v1`.

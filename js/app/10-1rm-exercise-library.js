@@ -108,7 +108,7 @@ function save1RMs() {
   const msg = document.getElementById('rm-save-msg');
   msg.textContent = `✓ Saved ${Object.values(ATHLETE_1RM[athlete]).filter(Boolean).length} lifts for ${athlete}`;
   setTimeout(() => { msg.textContent = ''; }, 3000);
-  if (typeof rmOfferRefresh === 'function') rmOfferRefresh(athlete);   // new 1RM → offer to update his live programs
+  if (typeof rmShowRefresh === 'function') rmShowRefresh(athlete);   // new 1RM → his programs follow
 }
 
 

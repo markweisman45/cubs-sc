@@ -264,7 +264,7 @@ function rmUses(athlete, name, lift, depth) {
   return r.liftKey === lift || (!!r.parent && (r.parent.toLowerCase() === String(lift).toLowerCase() || rmUses(athlete, r.parent, lift, (depth || 0) + 1)));
 }
 
-// only = { lift, log } → just that lift, on days from today on that he hasn't finished (Inbox → Save as 1RM).
+// only = { lifts, log } → just those lifts, on days from today on that he hasn't finished (Inbox → Save as 1RM).
 // Recalculate one pb_state in place. Returns [{ name, from, to }] — one per exercise whose lbs changed.
 function rmRecalcState(st, athlete, only) {
   var changed = {}, out = [], today = isoDate(new Date());
@@ -276,7 +276,7 @@ function rmRecalcState(st, athlete, only) {
       }
       (day.blocks || []).forEach(function (block) {
         (block.exercises || []).forEach(function (ex) {
-          if (!ex || !ex.name || (only && !rmUses(athlete, ex.name, only.lift))) return;
+          if (!ex || !ex.name || (only && !only.lifts.some(function (l) { return rmUses(athlete, ex.name, l); }))) return;
           var before = ex.calcWeight || null;
           var r = applyRatioLoad(ex, athlete);
           if (!r) return;
@@ -292,7 +292,7 @@ function rmRecalcState(st, athlete, only) {
 }
 
 // dryRun: just report. Otherwise writes. → [{ id, name, changes: [...] , err? }]
-async function rmRefreshLivePrograms(athlete, dryRun, lift) {
+async function rmRefreshLivePrograms(athlete, dryRun, lifts) {
   var db = typeof getSupaClient === 'function' ? getSupaClient() : null;
   if (!db || !athlete) return [];
   var q = await db.from('athlete_programs').select('id,name,pb_state,completion_log').eq('athlete', athlete);
@@ -303,7 +303,7 @@ async function rmRefreshLivePrograms(athlete, dryRun, lift) {
     var st = typeof peParse === 'function' ? peParse(row.pb_state) : (typeof row.pb_state === 'string' ? JSON.parse(row.pb_state) : row.pb_state);
     if (!st || !st.weekData || _rmProgEnded(st)) continue;
     var log = typeof row.completion_log === 'string' ? JSON.parse(row.completion_log || '{}') : row.completion_log;
-    var changes = rmRecalcState(st, athlete, lift ? { lift: lift, log: log || {} } : null);
+    var changes = rmRecalcState(st, athlete, lifts ? { lifts: [].concat(lifts), log: log || {} } : null);
     if (!changes.length) continue;
     var res = { id: String(row.id), name: row.name || 'Program', changes: changes };
     if (!dryRun) {
@@ -322,29 +322,13 @@ async function rmRefreshLivePrograms(athlete, dryRun, lift) {
   return results;
 }
 
-// After saving 1RMs: offer a one-click update if any live program would change.
-async function rmOfferRefresh(athlete) {
-  var msg = document.getElementById('rm-save-msg');
-  if (!msg) return;
+// 1RM page → Save: his programs follow on their own (js/rm-live.js); show what changed.
+async function rmShowRefresh(athlete) {
+  var msg = document.getElementById('rm-save-msg'); if (!msg) return;
   var box = document.getElementById('rm-refresh-box');
-  if (!box) { box = document.createElement('div'); box.id = 'rm-refresh-box'; box.style.cssText = 'font-size:11px;margin-top:6px;line-height:1.5;'; msg.parentNode.insertBefore(box, msg.nextSibling); }
-  box.innerHTML = '<span style="color:var(--text3);">Checking ' + athlete + '\'s live programs…</span>';
-  var found;
-  try { found = await rmRefreshLivePrograms(athlete, true); }
-  catch (e) { box.innerHTML = '<span style="color:var(--yellow);">⚠ Couldn\'t check live programs: ' + (e.message || e) + '</span>'; return; }
-  if (!found.length) { box.innerHTML = '<span style="color:var(--text3);">No live programs for ' + athlete + ' need new loads.</span>'; return; }
-  var n = found.reduce(function (s, r) { return s + r.changes.length; }, 0);
-  var ex = found[0].changes.slice(0, 3).map(function (c) { return c.name + ' ' + (c.from ? c.from + '→' : '') + c.to; }).join(', ');
-  box.innerHTML = '<div style="color:var(--yellow);">' + n + ' load' + (n === 1 ? '' : 's') + ' change in ' + found.length + ' live program' + (found.length === 1 ? '' : 's') + (ex ? ' (' + ex + (n > 3 ? ', …' : '') + ')' : '') + '</div>'
-    + '<button id="rm-refresh-go" class="generate-btn" style="padding:6px 12px;margin-top:4px;font-size:11px;">↻ Update ' + athlete.split(' ')[0] + '\'s program' + (found.length === 1 ? '' : 's') + '</button>';
-  document.getElementById('rm-refresh-go').onclick = async function () {
-    this.disabled = true; this.textContent = 'Updating…';
-    try {
-      var done = await rmRefreshLivePrograms(athlete, false);
-      var bad = done.filter(function (r) { return r.err; });
-      box.innerHTML = bad.length
-        ? '<span style="color:#f87171;">⚠ ' + bad.length + ' update' + (bad.length === 1 ? '' : 's') + ' failed: ' + bad.map(function (r) { return r.name + ' — ' + r.err; }).join('; ') + '</span>'
-        : '<span style="color:var(--green);">✅ Updated ' + done.length + ' program' + (done.length === 1 ? '' : 's') + ' — ' + athlete.split(' ')[0] + ' sees the new loads (and a note saying why) next time he opens his link.</span>';
-    } catch (e) { box.innerHTML = '<span style="color:#f87171;">⚠ Update failed: ' + (e.message || e) + '</span>'; }
-  };
+  if (!box) { box = document.createElement('div'); box.id = 'rm-refresh-box'; box.style.cssText = 'font-size:12px;margin-top:6px;line-height:1.5;'; msg.parentNode.insertBefore(box, msg.nextSibling); }
+  var say = function (c, t) { box.innerHTML = '<span style="color:var(' + c + ');">' + escHtml(t) + '</span>'; };
+  say('--text3', 'Updating ' + athlete + '\'s programs…');
+  try { say('--green', rmLiveText(await rmLiveFlush(athlete), athlete)); }
+  catch (e) { say('--yellow', '1RMs saved, but his programs did NOT update: ' + (e.message || e)); }
 }
