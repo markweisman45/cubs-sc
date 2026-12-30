@@ -4,7 +4,7 @@
 // (completion_log). No DOM, no storage.
 //
 // Log keys (written by program.html):
-//   "wi-di-bi-ei-si" → { weight, actual_reps, time, done, t }   one set
+//   "wi-di-bi-ei-si" → { weight, actual_reps, time, vel, done, t }   one set
 //   "n:wi-di-bi-ei"  → { text, t }                             exercise note
 //   "day:wi-di"      → { done, at, date, week, day, dayLabel, note, pain }
 //   "ready:wi-di"    → { sleep, sore, energy, jump, level, points, date, t }

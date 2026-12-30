@@ -8,7 +8,7 @@
 <script src="js/error-log.js?v=4d9d9897"></script>
 <script src="js/app/00-hooks.js?v=2b916044"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-<script src="js/training-core.js?v=40c536f3"></script>
+<script src="js/training-core.js?v=01755473"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -128,6 +128,11 @@ input,textarea{font-family:inherit;}
 .sets{margin-top:12px;display:flex;flex-direction:column;gap:8px;}
 .set{display:grid;grid-template-columns:34px 1fr 1fr 52px;gap:8px;align-items:center;}
 .set.simple{grid-template-columns:34px 1fr 52px;}
+.set.vbt{grid-template-columns:20px 1.15fr 1fr 1fr 48px;gap:6px;}
+.set.vbt .chk{width:48px;}
+.set.vbt .fld input,.set.vbt .fld.wide input{height:52px;font-size:16px;padding:0 2px 14px;}
+.set.vbt .fld .u{right:0;left:0;top:auto;bottom:5px;transform:none;text-align:center;}
+.vbt-hint{font-size:12px;color:var(--text3);}
 .set-n{font-family:'DM Mono',monospace;font-size:12px;color:var(--text3);text-align:center;}
 .fld{position:relative;}
 .fld input{width:100%;height:46px;border-radius:12px;border:1px solid var(--border2);background:var(--surface2);color:#fff;font-size:17px;font-weight:600;text-align:center;padding:0 28px 0 8px;font-family:'DM Mono',monospace;-moz-appearance:textfield;}
@@ -520,6 +525,9 @@ function chipsHTML(ex, li){
   if (ex.rest) c.push('Rest '+esc(ex.rest));
   return c.length ? '<div class="ex-chips">'+c.map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div>' : '';
 }
+
+// ⚡ A lift programmed with a bar speed (or a VBT method) gets an m/s box on every set
+function vbtOn(block, ex){ return !!(ex.vel || /^vbt/i.test(ex.method || '')) && ex.type !== 'speed' && !TC.isRunEx(block, ex); }
 
 // ── Log storage (phone first, cloud when online) ───────────────────────────
 function logKey(){ return 'clog_' + PROG.id; }
@@ -1006,12 +1014,13 @@ function exHTML(wi, di, bi, ei, block, ex, tag){
   var last = lastTime(ex.name, wi, di);
   if (last) {
     var s0 = last.sets[last.sets.length - 1];
-    var txt = (s0.weight ? s0.weight + ' lbs' + TC.loadSuffix(ex) : '') + (s0.weight && s0.actual_reps ? ' × ' : '') + (s0.actual_reps ? s0.actual_reps : '');
+    var txt = (s0.weight ? s0.weight + ' lbs' + TC.loadSuffix(ex) : '') + (s0.weight && s0.actual_reps ? ' × ' : '') + (s0.actual_reps ? s0.actual_reps : '') + (s0.vel ? ' · ' + s0.vel + ' m/s' : '');
     if (txt) h += '<div class="ex-last">Last time (Wk ' + (last.wi + 1) + '): <b>' + esc(txt) + '</b></div>';
   }
   // Set rows — drills with nothing to enter (no load, no reps box, not timed) get one check for all sets
-  h += '<div class="sets">';
-  var oneCheck = nSets > 1 && !showLoad && !timed && Array.apply(null, Array(nSets)).every(function (_, s) { return !(targetReps(ex, s) !== null && !TC.isRunEx(block, ex)); });
+  var vbt = vbtOn(block, ex);
+  h += '<div class="sets">' + (vbt ? '<div class="vbt-hint">Bar speed: your best rep of each set</div>' : '');
+  var oneCheck = nSets > 1 && !vbt && !showLoad && !timed && Array.apply(null, Array(nSets)).every(function (_, s) { return !(targetReps(ex, s) !== null && !TC.isRunEx(block, ex)); });
   if (oneCheck) {
     var allDone = true; for (var s1 = 0; s1 < nSets; s1++) if (!(LOG[lk(wi, di, bi, ei, s1)] || {}).done) allDone = false;
     h += '<div class="set simple' + (allDone ? ' done' : '') + '" id="setall' + id + '"><div class="set-n">' + nSets + '×</div>'
@@ -1022,8 +1031,8 @@ function exHTML(wi, di, bi, ei, block, ex, tag){
     var k = lk(wi, di, bi, ei, s), e = LOG[k] || {};
     var tr = targetReps(ex, s);
     var repsField = tr !== null && !TC.isRunEx(block, ex);
-    var simple = !showLoad && !repsField;
-    h += '<div class="set' + (simple ? ' simple' : '') + (e.done ? ' done' : '') + '" id="set' + k + '">';
+    var simple = !showLoad && !repsField && !vbt;
+    h += '<div class="set' + (simple ? ' simple' : vbt ? ' vbt' : '') + (e.done ? ' done' : '') + '" id="set' + k + '">';
     h += '<div class="set-n">' + (s + 1) + '</div>';
     if (simple && timed) {
       h += '<div class="fld"><input data-f="time" type="number" step="0.01" inputmode="decimal" placeholder="' + esc('time' + ([ex.distance || ex.reps].filter(Boolean).length ? ' for ' + [ex.distance || ex.reps].join('') : '')) + '" value="' + esc(e.time || '') + '" oninput="setVal(\'' + k + '\',\'time\',this.value)"><span class="u">sec</span></div>';
@@ -1034,6 +1043,7 @@ function exHTML(wi, di, bi, ei, block, ex, tag){
       else h += '<div class="set-rx">' + (isBodyweight(ex) ? 'Bodyweight' : esc(ex.distance || '—')) + '</div>';
       if (repsField) h += '<div class="fld"><input data-f="actual_reps" type="number" inputmode="numeric" placeholder="' + tr + '" value="' + esc(e.actual_reps || '') + '" oninput="setVal(\'' + k + '\',\'actual_reps\',this.value)"><span class="u">reps' + repsSuffix(ex) + '</span></div>';
       else h += '<div class="set-rx">' + esc(ex.reps || ex.distance || '—') + '</div>';
+      if (vbt) h += '<div class="fld"><input data-f="vel" type="number" step="0.01" min="0" inputmode="decimal" placeholder="—" aria-label="Bar speed, set ' + (s + 1) + '" value="' + esc(e.vel || '') + '" oninput="setVal(\'' + k + '\',\'vel\',this.value)"><span class="u">m/s</span></div>';
     }
     h += '<button class="chk' + (e.done ? ' done' : '') + '" id="chk' + k + '" onclick="toggleSet(' + wi + ',' + di + ',' + bi + ',' + ei + ',' + s + ')" aria-label="Set ' + (s + 1) + ' done">✓</button>';
     h += '</div>';
