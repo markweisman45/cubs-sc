@@ -368,11 +368,11 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
   var GROUPS = [
     { id: 'review', label: 'Year in Review', ico: 'award', tabs: ['review'] },
     { id: 'perf', label: 'Performance', ico: 'trend', tabs: ['overview', 'value'] },
-    { id: 'test', label: 'Testing', ico: 'zap', tabs: ['jumps', 'heruns', 'maxstrength'] },
+    { id: 'test', label: 'Testing', ico: 'zap', tabs: ['jumps', 'heruns', 'maxstrength', 'drives'] },
     { id: 'load', label: 'Load', ico: 'gauge', tabs: ['workload', 'throwing'] },
     { id: 'plan', label: 'Programs', ico: 'cal', tabs: ['programs', 'pcal'] }
   ];
-  var SUBLABEL = { review: 'Year in Review', overview: 'In-Season', value: 'Value Added', jumps: 'Jumps', heruns: 'HE Runs', maxstrength: '1RM', workload: 'Workload', throwing: 'Throwing', programs: 'Programs', pcal: 'Calendar' };
+  var SUBLABEL = { review: 'Year in Review', overview: 'In-Season', value: 'Value Added', jumps: 'Jumps', heruns: 'HE Runs', maxstrength: '1RM', drives: 'What Moves Together', workload: 'Workload', throwing: 'Throwing', programs: 'Programs', pcal: 'Calendar' };
   var lastSub = {};
   function tabOf(b) { var m = (b.getAttribute('onclick') || '').match(/switchDashTab\('(\w+)'/); return m ? m[1] : null; }
   function groupOf(tab) { return GROUPS.find(function (g) { return g.tabs.indexOf(tab) >= 0; }); }

@@ -8,7 +8,7 @@ var currentDashTab = "review";   // Year in Review is the player landing tab
 // Home = the Team view (the old tile menu is gone; the sidebar has every page)
 function showLandingScreen() { enterApp(document.getElementById('nav-today') ? 'today' : 'team'); }
 
-var PLAN_SUBS = ['program', 'programs', 'calendar', 'timeline'];
+var PLAN_SUBS = ['program', 'programs', 'week', 'calendar', 'timeline'];
 function enterApp(page) {
   var root = document.getElementById('app-root'); if (root) root.style.display = '';
   // Reuse switchTab entirely rather than duplicate its logic — it needs the
@@ -75,7 +75,7 @@ function switchDashTabCore(tab, btn) {
   currentDashTab = tab;
   document.querySelectorAll('#dashTabs .tab-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  ['review','overview','performance','cmj','wellness','workload','heruns','maxstrength','programs','jumps','value'].forEach(t => {
+  ['review','overview','performance','cmj','wellness','workload','heruns','maxstrength','programs','jumps','value','drives'].forEach(t => {
     const el = document.getElementById('dash-'+t);
     if(el) { el.classList.remove('active'); el.classList.add('page'); el.style.display = 'none'; }
   });

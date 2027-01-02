@@ -89,6 +89,14 @@ function renderToday() {
     now.push(tdLine('#ef4444', r.name, escHtml(r.why[0] || 'Red'), escHtml(r.why.slice(1).join(' · ')), [tdBtn('Open', 'tvOpen(\'' + jsq(r.name) + '\')')]));
   });
 
+  // Rehab: overdue follow-ups and passed return dates now, delays and missing dates this week (js/rtp-dates.js)
+  var rehabWk = [];
+  rdActive().forEach(function (a) {
+    var is = rdIssues(a.p); if (!is.length) return;
+    var red = is.some(function (i) { return i.lvl === 'red'; });
+    (red ? now : rehabWk).push(tdLine(red ? '#ef4444' : '#f59e0b', a.name, 'Rehab: ' + escHtml(is[0].text), escHtml([a.p.injury, a.phase.name].concat(is.slice(1).map(function (i) { return i.text; })).filter(Boolean).join(' · ')), [tdBtn('Open rehab', 'rdOpen(\'' + jsq(a.name) + '\')')]));
+  });
+
   // ── 2. This week (amber) ───────────────────────────────────────────────────
   var week = rows.filter(function (r) { return r.lvl === 'amber'; }).map(function (r) {
     var b = [];
@@ -97,6 +105,7 @@ function renderToday() {
     b.push(tdBtn('Open', 'tvOpen(\'' + jsq(r.name) + '\')'));
     return tdLine('#f59e0b', r.name, escHtml(r.why.filter(function (w) { return !/^Pain/.test(w); })[0] || r.why[0] || ''), escHtml(r.why.slice(1).join(' · ')), b);
   });
+  week = week.concat(rehabWk);
   var watchN = rows.filter(function (r) { return r.lvl === 'watch'; }).length;
   open.filter(function (i) { return i.type === 'missed'; }).forEach(function (i) { shown[i.id] = 1; });
 

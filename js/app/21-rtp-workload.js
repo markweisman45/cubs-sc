@@ -545,7 +545,7 @@ function rtpPlanWorkload() {
   var drows = '';
   var dtypes = ['Training','Game','Travel/Rest','Active Recovery','Practice Only'];
   days.forEach(function(date, di) {
-    var dn = new Date(date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    var dn = new Date(String(date).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
     var ex = existing[date]||{};
     var opts = dtypes.map(function(t){ return '<option'+(ex.dayType===t?' selected':'')+'>'+t+'</option>'; }).join('');
     drows += '<tr style="border-top:1px solid rgba(255,255,255,0.04);">'
@@ -1533,7 +1533,7 @@ function rtpRenderDetail() {
   var phase = p.phases[p._viewPhase] || p.phases[p.currentPhase] || p.phases[0];
 
   var daysIn = Math.floor((Date.now() - new Date(p.created).getTime()) / 86400000);
-  var injDate = p.injuryDate ? new Date(p.injuryDate).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '—';
+  var injDate = p.injuryDate ? new Date(String(p.injuryDate).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '—';
 
   var viewingOtherPhase = p._viewPhase !== p.currentPhase;
   var planningBanner = viewingOtherPhase
@@ -1870,7 +1870,7 @@ function rtpSaveWorkloadLog(btn, editPhaseIdx, editLogIdx) {
   rtpSave();
   btn.closest('div[style*="fixed"]').remove();
   rtpRenderDetail();
-  showStatus((isEdit?'✅ Updated workload log for ':'✅ Workload logged for ') + new Date(entry.date).toLocaleDateString());
+  showStatus((isEdit?'✅ Updated workload log for ':'✅ Workload logged for ') + new Date(String(entry.date).slice(0, 10) + 'T12:00:00').toLocaleDateString());
 }
 
 function rtpDeleteWorkloadLog(phaseIdx, logIdx, btn) {
