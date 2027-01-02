@@ -179,6 +179,8 @@ ship them, and tell him in plain language what changed.
   **status strip** on the athlete page (`js/profile-strip.js`, `ps…`), **body weight** (`js/body-weight.js`, `bw…`: real only beyond his band and with two weigh-ins;
   > 2% in a week = check the scale), **rehab dates** (`js/rtp-dates.js`, `rd…`: `p.expReturn`, `p.outlook`, `p.miles` on the RTP protocol → Today), **What Moves
   Together** (`js/drives.js`, `dv…`, Testing tab: within-athlete correlation over 2-week windows, strict interval for 24 pairs). Tests: `tests/e2e/ivy-ideas-test.js`.
+- **Athlete page opens on Profile** (`js/profile-tab.js`, `ptb…`, Mark Jan 2): this week, last sessions with his notes, ramp chart. Year in Review is its own last tab and never the
+  landing tab. Tests: `tests/e2e/ivy-ideas-test.js`.
 - Cloud backup (`supabase/backups-health.sql`): pg_cron `weekly-backup` Sundays 08:10 UTC → `public.cubs_sc_backups`
   (newest 6 kept; only old backup rows are removed). Restore by hand with Mark's OK.
 - 📚 References (`js/references.js`, sidebar): links to Mark's docs + dashboard pages; adds/hides in `cubs_sc_docs_v1`.
