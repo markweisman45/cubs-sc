@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// Year in Review · Off-Season — the player landing tab.
+// Year in Review · Off-Season — its own tab on the athlete page (Profile is the landing tab).
 // Last three seasons side by side for everything S&C touches, each vs the league
 // where public data exists (MLB percentile), otherwise vs the roster.
 //   Summary   games (of 162), PA, SB/CS, IL stints        MLB Stats API (public)
@@ -329,15 +329,14 @@ async function renderYearInReview() {
   var B = yrBuild(name), id = B.sv && B.sv.id, mlb = id ? YR.mlb[id] : null;
   var draw = function () {
     if (currentPlayer !== name) return;
-    body.innerHTML = (typeof dzVerdict === 'function' ? dzVerdict(name, mlb, ys, B) : '') + (typeof rcCardHTML === 'function' ? rcCardHTML(name) : '') + yrNote(name, ys[2]) + yrSummary(name, mlb, ys, B) + B.sections.map(function (s) { return yrSection(s, ys); }).join('') + yrShape(name, ys)
+    body.innerHTML = (typeof dzVerdict === 'function' ? dzVerdict(name, mlb, ys, B) : '') + yrNote(name, ys[2]) + yrSummary(name, mlb, ys, B) + B.sections.map(function (s) { return yrSection(s, ys); }).join('') + yrShape(name, ys)
       + '<div style="font-size:10px;color:var(--text3);margin:4px 2px 20px;line-height:1.6;">MLB percentile = where that season ranks among all MLB players (Baseball Savant) or, for CMJ, against MLB players at his position (VALD 2025 norms). Team # = rank on the current roster that season (internal data, no public league number). Change = first to latest season shown. ▲/▼ = a real change: bigger than the smallest worthwhile change (0.2 × the roster\'s between-athlete spread, Hopkins). ≈ = within noise. Green is better.</div>';
   };
   draw();
   if (id && !mlb) { mlb = await yrMLB(id); draw(); }
 }
 
-// Year in Review is the default tab, but the first player is picked before this
-// script loads — draw it whenever the Dashboard opens on this tab.
+// Draw it whenever the athlete page opens on this tab.
 (function () {
   if (typeof document === 'undefined') return;
   var draw = function () {
@@ -345,6 +344,5 @@ async function renderYearInReview() {
     if (el && el.classList.contains('active') && typeof currentPlayer !== 'undefined' && currentPlayer) renderYearInReview();
   };
   Hooks.on('nav:tab', function (page) { if (page === 'dashboard') setTimeout(draw, 0); }, 'year in review · draw');
-  Hooks.on('ramp:changed', function () { if (typeof YR !== 'undefined' && !YR.edit) setTimeout(draw, 0); }, 'year in review · ramp chart');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(draw, 0); }); else setTimeout(draw, 0);
 })();

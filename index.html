@@ -689,7 +689,7 @@ body.offseason #acwrRecs { display: none; }
     <button class="nav-btn in-season-only" onclick="switchTab('brief', this)" data-ico="brief">Daily Brief</button>
     <button class="nav-btn" onclick="switchTab('inbox', this)" data-ico="inbox">Inbox<span id="inbox-badge" style="display:none;"></span></button>
     <div class="mw-nav-label">Athlete</div>
-    <button class="nav-btn" onclick="switchTab('dashboard', this)" data-ico="dash" title="One athlete: Year in Review, testing, load and his programs">Athlete Profile</button>
+    <button class="nav-btn" onclick="switchTab('dashboard', this)" data-ico="dash" title="One athlete: his week, testing, load, programs and Year in Review">Athlete Profile</button>
     <div class="mw-nav-label">Plan</div>
     <button class="nav-btn" id="nav-plan" onclick="planOpen()" data-ico="bar">Plan</button>
     <div class="mw-nav-label">Team</div>
@@ -722,7 +722,8 @@ body.offseason #acwrRecs { display: none; }
       </div>
     </div>
     <div class="tab-bar" id="dashTabs">
-      <button class="tab-btn active" onclick="switchDashTab('review', this)" style="color:#facc15;">📅 Year in Review</button>
+      <button class="tab-btn active" onclick="switchDashTab('profile', this)">Profile</button>
+      <button class="tab-btn" onclick="switchDashTab('review', this)" style="color:#facc15;">📅 Year in Review</button>
       <button class="tab-btn" onclick="switchDashTab('overview', this)">⚾ In-Season</button>
       <button class="tab-btn" onclick="switchDashTab('jumps', this)" style="color:#fb923c;">🦘 Jumps</button>
 
@@ -746,8 +747,11 @@ body.offseason #acwrRecs { display: none; }
 <div id="page-dashboard" class="page">
 
 
-      <!-- YEAR IN REVIEW / OFF-SEASON TAB (player landing page) -->
-      <div id="dash-review" class="page active">
+      <!-- PROFILE TAB (landing, js/profile-tab.js) -->
+      <div id="dash-profile" class="page active"></div>
+
+      <!-- YEAR IN REVIEW TAB -->
+      <div id="dash-review" class="page">
         <div style="max-width:1400px;margin:0 auto;">
           <div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:12px;"><span id="review-year"></span> year in review</div>
           <div id="review-body"></div>
@@ -2807,7 +2811,7 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/app/01-sync-storage.js?v=71add000"></script>
 <script src="js/app/02-program-history.js?v=b872d40d"></script>
 <script src="js/app/04-periodization.js?v=0a642967"></script>
-<script src="js/app/05-nav-init-dashboard.js?v=07303d6a"></script>
+<script src="js/app/05-nav-init-dashboard.js?v=5384f20d"></script>
 <script src="js/app/06-flags-load-core.js?v=e301eeca"></script>
 <script src="js/app/07-charts-wellness.js?v=7fec0464"></script>
 <script src="js/app/08-team-brief-pdf.js?v=b8f7aba7"></script>
@@ -2906,7 +2910,7 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/jump-lma.js?v=bda92811"></script>
 <script src="js/sci.js?v=570240d5"></script>
 <script src="js/data-fixes.js?v=df81dfe4"></script>
-<script src="js/year-review.js?v=4cefeacb"></script>
+<script src="js/year-review.js?v=0461b53a"></script>
 <script src="js/year-goals.js?v=2185d4bd"></script>
 <script src="js/athlete-kpi.js?v=5b8604cf"></script>
 <script src="js/data-check.js?v=5a07aa60"></script>
@@ -2915,7 +2919,7 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/year-writeup.js?v=67b879a9"></script>
 <script src="js/roster.js?v=eaad7a61"></script>
 <script src="js/srpe.js?v=7fa24863"></script>
-<script src="js/ui-refresh.js?v=1164852c"></script>
+<script src="js/ui-refresh.js?v=141ffa5c"></script>
 <script src="js/throwing-parse.js?v=a23c3167"></script>
 <script src="js/ramp-chart.js?v=e3c01c0c"></script>
 <script src="js/ramp-start.js?v=d1abd681"></script>
@@ -2949,10 +2953,11 @@ body.offseason #acwrRecs { display: none; }
 <script src="js/today.js?v=59f2ed4b"></script>
 <script src="js/ams-polish.js?v=c193bc74"></script>
 <script src="js/design.js?v=d11a305d"></script>
-<script src="js/team-week.js?v=3cac6f81"></script>
+<script src="js/team-week.js?v=9c6b8485"></script>
 <script src="js/body-weight.js?v=fa59df81"></script>
 <script src="js/rtp-dates.js?v=d3ccb73e"></script>
 <script src="js/profile-strip.js?v=707edf27"></script>
+<script src="js/profile-tab.js?v=c27c0f2d"></script>
 <script src="js/drives.js?v=5e291c93"></script>
 </body>
 </html>

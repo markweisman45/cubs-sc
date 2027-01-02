@@ -366,13 +366,14 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
 
   // ═══ ATHLETE HEADER: grouped tabs + ⋯ menu ══════════════════════════════
   var GROUPS = [
-    { id: 'review', label: 'Year in Review', ico: 'award', tabs: ['review'] },
+    { id: 'profile', label: 'Profile', ico: 'user', tabs: ['profile'] },
     { id: 'perf', label: 'Performance', ico: 'trend', tabs: ['overview', 'value'] },
     { id: 'test', label: 'Testing', ico: 'zap', tabs: ['jumps', 'heruns', 'maxstrength', 'drives'] },
     { id: 'load', label: 'Load', ico: 'gauge', tabs: ['workload', 'throwing'] },
-    { id: 'plan', label: 'Programs', ico: 'cal', tabs: ['programs', 'pcal'] }
+    { id: 'plan', label: 'Programs', ico: 'cal', tabs: ['programs', 'pcal'] },
+    { id: 'review', label: 'Year in Review', ico: 'award', tabs: ['review'] }
   ];
-  var SUBLABEL = { review: 'Year in Review', overview: 'In-Season', value: 'Value Added', jumps: 'Jumps', heruns: 'HE Runs', maxstrength: '1RM', drives: 'What Moves Together', workload: 'Workload', throwing: 'Throwing', programs: 'Programs', pcal: 'Calendar' };
+  var SUBLABEL = { profile: 'Profile', review: 'Year in Review', overview: 'In-Season', value: 'Value Added', jumps: 'Jumps', heruns: 'HE Runs', maxstrength: '1RM', drives: 'What Moves Together', workload: 'Workload', throwing: 'Throwing', programs: 'Programs', pcal: 'Calendar' };
   var lastSub = {};
   function tabOf(b) { var m = (b.getAttribute('onclick') || '').match(/switchDashTab\('(\w+)'/); return m ? m[1] : null; }
   function groupOf(tab) { return GROUPS.find(function (g) { return g.tabs.indexOf(tab) >= 0; }); }
@@ -409,7 +410,7 @@ body.offseason #mw-pick-panel .status-dot, body.offseason #mw-pick-btn .status-d
   };
   function syncTabs() {
     var bar = document.getElementById('dashTabs'), mw = document.getElementById('mwTabs'); if (!bar || !mw) return;
-    var cur = typeof currentDashTab !== 'undefined' ? currentDashTab : 'review', g = groupOf(cur) || GROUPS[0];
+    var cur = typeof currentDashTab !== 'undefined' ? currentDashTab : 'profile', g = groupOf(cur) || GROUPS[0];
     lastSub[g.id] = cur;
     var visible = 0;
     bar.querySelectorAll('.tab-btn').forEach(function (b) {

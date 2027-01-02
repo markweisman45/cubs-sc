@@ -48,6 +48,11 @@ function twRows(from) {
   return tvRoster().filter(function (n) { return (TW.grp === 'all' || tvGroupOf(n) === TW.grp) && (!TW.q || n.toLowerCase().indexOf(TW.q.toLowerCase()) >= 0); }).map(function (n) { return twRow(n, from); });
 }
 function twSet(k, v) { TW[k] = v; twDraw(k === 'q'); }
+function twCell(name, iso, x, st) {   // one session box, also on the Profile tab
+  var t = tvISO(), lbl = { d: 'logged', v: 'opened, nothing logged', n: 'not opened' + (iso === t ? ' yet' : ''), f: 'planned', u: 'nothing logged' }[st];
+  var p = twParts(x.d);
+  return '<button type="button" class="tw-c ' + st + '" title="' + escHtml(p.l + ' · ' + lbl) + '" aria-label="' + escHtml(name + ', ' + tvFmt(iso) + ': ' + p.l + ', ' + lbl) + '" onclick="twOpen(\'' + jsq(x.row.id) + '\',' + x.wi + ',' + x.di + ')"><b>' + escHtml(p.l) + '</b>' + (p.main ? '<span>' + escHtml(p.main) + '</span>' : '') + '<small>' + p.n + ' exercise' + (p.n === 1 ? '' : 's') + '</small></button>';
+}
 function twDraw(keep) {
   var el = document.getElementById('page-week'); if (!el) return;
   var t = tvISO(), from = tvAdd(twMonday(t), TW.off * 7), all = twRows(from), days = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return tvAdd(from, i); });
@@ -62,11 +67,8 @@ function twDraw(keep) {
       + (r.ending ? '<div class="tw-end">Ends ' + escHtml(tvFmt(r.end)) + ', nothing next</div>' : '') + '</div></div></th>'
       + days.map(function (iso, i) {
         var L = r.S[iso]; if (!L) return '<td class="' + (iso === t ? 'now' : '') + '"><span class="tw-off" aria-label="Nothing planned">–</span></td>';
-        var st = twState(r.name, iso, L, op), lbl = { d: 'logged', v: 'opened, nothing logged', n: 'not opened' + (iso === t ? ' yet' : ''), f: 'planned', u: 'nothing logged' }[st];
-        return '<td class="' + (iso === t ? 'now' : '') + '">' + L.map(function (x) {
-          var p = twParts(x.d);
-          return '<button type="button" class="tw-c ' + st + '" title="' + escHtml(p.l + ' · ' + lbl) + '" aria-label="' + escHtml(r.name + ', ' + tvFmt(iso) + ': ' + p.l + ', ' + lbl) + '" onclick="twOpen(\'' + jsq(x.row.id) + '\',' + x.wi + ',' + x.di + ')"><b>' + escHtml(p.l) + '</b>' + (p.main ? '<span>' + escHtml(p.main) + '</span>' : '') + '<small>' + p.n + ' exercise' + (p.n === 1 ? '' : 's') + '</small></button>';
-        }).join('') + '</td>';
+        var st = twState(r.name, iso, L, op);
+        return '<td class="' + (iso === t ? 'now' : '') + '">' + L.map(function (x) { return twCell(r.name, iso, x, st); }).join('') + '</td>';
       }).join('') + '</tr>';
   }).join('');
   var k = function (c, l) { return '<span><i class="' + c + '"></i>' + l + '</span>'; };

@@ -43,6 +43,17 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   ok('weight: steady / real with two weigh-ins / one alone is not enough / a 3-day drop = check the scale', !bw.steady.real && /^Steady/.test(bw.steady.say) && bw.real.real && !bw.one.real && /Weigh him again/.test(bw.one.say) && bw.fast.fast && !bw.fast.real && /Check the scale/.test(bw.fast.say), bw);
   ok('strip: five boxes for the athlete on screen', bw.boxes.length === 5 && /Available/.test(bw.boxes[0]) && /Upper \| Not opened yet/.test(bw.boxes[1]) && /^Jump testing/.test(bw.boxes[2]) && /191\.0 lb/.test(bw.boxes[3]) && /None active/.test(bw.boxes[4]), bw.boxes);
   ok('weight box opens the chart and closes it', bw.chart && bw.shut);
+  // ── Profile is the landing tab; Year in Review is its own tab
+  const pf = await p.evaluate(async () => {
+    const z = ms => new Promise(r => setTimeout(r, ms)), tab = () => document.querySelector('#mwTabs .mw-tab.on, #mwTabs .mw-tab.active'), o = {};
+    enterApp('team'); enterApp('dashboard'); await z(300); const el = document.getElementById('dash-profile');
+    o.first = document.querySelector('#mwTabs .mw-tab').textContent; o.cur = currentDashTab; o.boxes = el.querySelectorAll('.ptb-d').length; o.last = el.querySelector('.ptb-r').innerText; o.text = el.innerText; o.yr = !!document.getElementById('dash-review').offsetParent;
+    o.week = /week 2 of 2 · ends Dec 18/.test(el.innerText) && /Nothing queued/.test(el.innerText);
+    psTab('review'); await z(300); o.rev = !!document.getElementById('dash-review').offsetParent && !el.offsetParent; enterApp('team'); enterApp('dashboard'); await z(200); o.back = currentDashTab;
+    psTab('jumps'); enterApp('team'); enterApp('dashboard'); o.keep = currentDashTab; psTab('review'); const pit = Object.keys(PLAYERS).find(n => isPitcherPos(PLAYERS[n].pos)); selectPlayer(pit); await z(200); o.pit = currentDashTab; selectPlayer('Nico Hoerner'); psTab('profile'); return o;
+  });
+  ok('athlete page opens on Profile: his week and last sessions', pf.first === 'Profile' && pf.cur === 'profile' && pf.boxes === 7 && /Dec 14[\s\S]*Upper[\s\S]*RPE 6 · 60 min/.test(pf.last) && pf.week && !pf.yr, pf);
+  ok('Year in Review opens on its own tab and never stays the landing tab', pf.rev && pf.back === 'profile' && pf.keep === 'jumps' && pf.pit === 'profile', pf);
   // ── Rehab dates
   const rd = await p.evaluate(async () => {
     const ph = n => ({ index: 0, name: n, status: 'active', criteria: [], exercises: [] });
@@ -70,7 +81,7 @@ const NOW = '2026-12-16T15:00:00';   // Wednesday
   ok('a true link is found, in the group and for one athlete', dv.link.lvl === 'yes' && dv.link.r > .7 && dv.one.lvl === 'yes', dv);
   ok('athletes who simply differ from each other do not make a link', dv.noise.lvl !== 'yes' && dv.none.lvl === 'few', dv);
   ok('plain words on the page', /Linked\. In weeks when/.test(dv.text) && /doesn't mean one causes the other/.test(dv.text), dv.text);
-  ok('no text under 12 px on the new pages', await p.evaluate(async () => { let n = 0; for (const go of [() => planOpen('week'), () => enterApp('dashboard')]) { go(); await new Promise(r => setTimeout(r, 300)); n += [...document.querySelectorAll('#page-week *, #ps-strip *, #dash-drives *')].filter(e => e.offsetParent && [...e.childNodes].some(x => x.nodeType === 3 && x.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12).length; } return n === 0; }));
+  ok('no text under 12 px on the new pages', await p.evaluate(async () => { let n = 0; for (const go of [() => planOpen('week'), () => enterApp('dashboard')]) { go(); await new Promise(r => setTimeout(r, 300)); n += [...document.querySelectorAll('#page-week *, #ps-strip *, #dash-profile *, #dash-drives *')].filter(e => e.offsetParent && [...e.childNodes].some(x => x.nodeType === 3 && x.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12).length; } return n === 0; }));
   ok('no page errors', !errs.length, errs);
   let fail = 0; for (const k of Object.keys(R)) { console.log((R[k] === 'PASS' ? '✓ ' : '✗ ') + k + (R[k] === 'PASS' ? '' : ' — ' + R[k])); if (R[k] !== 'PASS') fail++; }
   console.log(fail ? fail + ' FAILED' : 'ALL PASSED');

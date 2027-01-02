@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════
 // NAVIGATION — kept at top so always loads
 // ══════════════════════════════════════════════
-var currentDashTab = "review";   // Year in Review is the player landing tab
+var currentDashTab = "profile";   // the athlete page opens on Profile (js/profile-tab.js)
 
 // Home = the Team view (the old tile menu is gone; the sidebar has every page)
 function showLandingScreen() { enterApp(document.getElementById('nav-today') ? 'today' : 'team'); }
@@ -75,7 +75,7 @@ function switchDashTabCore(tab, btn) {
   currentDashTab = tab;
   document.querySelectorAll('#dashTabs .tab-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  ['review','overview','performance','cmj','wellness','workload','heruns','maxstrength','programs','jumps','value','drives'].forEach(t => {
+  ['profile','review','overview','performance','cmj','wellness','workload','heruns','maxstrength','programs','jumps','value','drives'].forEach(t => {
     const el = document.getElementById('dash-'+t);
     if(el) { el.classList.remove('active'); el.classList.add('page'); el.style.display = 'none'; }
   });
@@ -645,15 +645,14 @@ function applyPitcherTabs() {
   return r;
 }
 function applyPitcherTabsCore(name) {
-  var pit = !!(PLAYERS[name] && isPitcherPos(PLAYERS[name].pos)), cli = isClient(name), jumpsBtn = null, progBtn = null;
+  var pit = !!(PLAYERS[name] && isPitcherPos(PLAYERS[name].pos)), cli = isClient(name), home = null;
   var hide = cli ? CLIENT_HIDDEN_TABS : pit ? PITCHER_HIDDEN_TABS : [];
   document.querySelectorAll('#dashTabs .tab-btn').forEach(function(b) {
     var m = (b.getAttribute('onclick') || '').match(/switchDashTab\('(\w+)'/); if (!m) return;
-    if (m[1] === 'jumps') jumpsBtn = b;
-    if (m[1] === 'programs') progBtn = b;
+    if (m[1] === 'profile') home = b;
     b.style.display = hide.indexOf(m[1]) >= 0 ? 'none' : '';
   });
-  if (hide.indexOf(currentDashTab) >= 0) { var to = cli ? progBtn : jumpsBtn; if (to) switchDashTab(cli ? 'programs' : 'jumps', to); }
+  if (hide.indexOf(currentDashTab) >= 0) { if (home) switchDashTab('profile', home); }
 }
 
 // The athlete list is the picker in the top bar (js/ui-refresh.js draws it on players:list).
