@@ -3,7 +3,7 @@
 // Timeline are sub tabs on top of the page. The button reopens the last one used.
 // (switchTabCore points every Plan page at the #nav-plan button — see PLAN_SUBS.)
 // ═════════════════════════════════════════════════════════════════════════════
-var PLAN_TABS = [['program', 'Program Builder'], ['programs', 'My Programs'], ['calendar', 'Calendar'], ['timeline', 'Timeline']];
+var PLAN_TABS = [['program', 'Program Builder'], ['programs', 'My Programs'], ['week', 'Team Week'], ['calendar', 'Calendar'], ['timeline', 'Timeline']];
 // Tools that live inside the Program Builder page (switchProgTab) — same menu, one row
 var PLAN_TOOLS = [['annual', 'Annual Plan'], ['1rm', '1RM'], ['library', 'Exercises'], ['rtp', 'RTP'], ['workload', 'Workload']], PLAN_TOOL = 'builder';
 function planTool(k) {
